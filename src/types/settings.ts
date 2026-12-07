@@ -18,6 +18,7 @@ export type SiteSettings = {
   demoMode: boolean;
   emailEnabled: boolean;
   signupsEnabled: boolean;
+  emailVerificationRequired?: boolean;
   offline: boolean;
   version: VersionInfo;
 };

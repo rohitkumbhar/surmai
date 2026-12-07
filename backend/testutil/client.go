@@ -94,6 +94,16 @@ func (c *Client) Request(method, url, body string, auth *core.Record) *httptest.
 	return recorder
 }
 
+// Serve sends a prepared request, for headers the other helpers do not set.
+func (c *Client) Serve(request *http.Request) *httptest.ResponseRecorder {
+	c.t.Helper()
+
+	recorder := httptest.NewRecorder()
+	c.mux.ServeHTTP(recorder, request)
+
+	return recorder
+}
+
 // Body returns the response body as a string.
 func Body(t testing.TB, recorder *httptest.ResponseRecorder) string {
 	t.Helper()

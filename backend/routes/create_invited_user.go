@@ -54,6 +54,8 @@ func CreateInvitedUser(e *core.RequestEvent) error {
 		record.Set("name", name)
 		record.Set("password", password)
 		record.Set("emailVisibility", true)
+		// an administrator sent the invitation to this address
+		record.SetVerified(true)
 		if txErr := txApp.Save(record); txErr != nil {
 			return txErr
 		}

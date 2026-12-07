@@ -3,18 +3,25 @@ import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
 import type { User } from '@src/types/auth.ts';
 import type { ClientResponseError } from 'pocketbase';
 
+// signs an administrator, already signed in as one, in to the user account with that email
+export const signInAsUser = async (email: string) => {
+  const result = await pbAdmin.send('/impersonate', {
+    method: 'POST',
+    body: { email: email },
+  });
+  pb.authStore.save(result.token, result.record);
+  return result.record;
+};
+
+export const requestEmailVerification = (email: string) => {
+  return pb.collection('users').requestVerification(email);
+};
+
 export const authWithUsernameAndPassword = async ({ email, password }: { email: string; password: string }) => {
   return pbAdmin
     .collection('_superusers')
     .authWithPassword(email, password)
-    .then(async () => {
-      const result = await pbAdmin.send('/impersonate', {
-        method: 'POST',
-        body: { email: email },
-      });
-      pb.authStore.save(result.token, result.record);
-      return result.record;
-    })
+    .then(() => signInAsUser(email))
     .catch(async () => {
       const result = await pb.collection('users').authWithPassword(email, password);
       return result.record;

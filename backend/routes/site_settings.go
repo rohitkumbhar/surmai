@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"backend/settings"
 	"backend/types"
 	"github.com/pocketbase/pocketbase/core"
 	"net/http"
@@ -13,13 +14,19 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 		return riErr
 	}
 	data := map[string]any{
-		"emailEnabled":   e.App.Settings().SMTP.Enabled,
-		"demoMode":       demoMode,
-		"signupsEnabled": signupsEnabled(e),
-		"version":        version,
+		"emailEnabled":              e.App.Settings().SMTP.Enabled,
+		"demoMode":                  demoMode,
+		"signupsEnabled":            signupsEnabled(e),
+		"emailVerificationRequired": emailVerificationRequired(e),
+		"version":                   version,
 	}
 	return e.JSON(http.StatusOK, data)
 
+}
+
+func emailVerificationRequired(e *core.RequestEvent) bool {
+	usersCollection, err := e.App.FindCollectionByNameOrId("users")
+	return err == nil && settings.RequiresVerifiedEmail(usersCollection)
 }
 
 func signupsEnabled(e *core.RequestEvent) bool {

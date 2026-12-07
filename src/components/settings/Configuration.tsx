@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NewUserSignups } from '@src/components/settings/NewUserSignups.tsx';
 import { OAuth2SettingsForm } from '@src/components/settings/OAuth2SettingsForm.tsx';
 import { PasswordAuthLogin } from '@src/components/settings/PasswordAuthLogin.tsx';
+import { RequireVerifiedEmail } from '@src/components/settings/RequireVerifiedEmail.tsx';
 import { SmtpSettingsForm } from '@src/components/settings/SmtpSettingsForm.tsx';
 import { getUsersMetadata } from '@src/lib/api';
 
@@ -28,6 +29,7 @@ export const Configuration = () => {
         />
       </div>
       <NewUserSignups userModel={userModel} refetch={refetch} />
+      <RequireVerifiedEmail userModel={userModel} refetch={refetch} />
       <PasswordAuthLogin userModel={userModel} refetch={refetch} />
       {userModel && <OAuth2SettingsForm oauthConfig={userModel?.oauth2} refetch={refetch} />}
       <SmtpSettingsForm />
