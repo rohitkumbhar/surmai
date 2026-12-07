@@ -182,6 +182,8 @@ export const exportCalendar = ({ tripId }: { tripId: string }) => {
   return pb
     .send(`/api/surmai/trip/${tripId}/calendar`, {
       method: 'POST',
+      // Trip dates are stored as the browser's local midnight/end of day
+      body: { timezone: dayjs.tz.guess() },
     })
     .then((response) => {
       return response;

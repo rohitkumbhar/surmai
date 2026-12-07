@@ -73,6 +73,45 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 	}
 }
 
+// The UI stores trip dates as the browser's local midnight and end of day and
+// sends the browser zone with the export.
+func TestCalendarTripDaysFollowTheBrowserTimezone(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	client := testutil.NewClient(t, app)
+
+	for _, tc := range []struct {
+		timezone, startDate, endDate string
+	}{
+		{"Europe/Paris", "2026-05-31 22:00:00.000Z", "2026-06-10 21:59:59.000Z"},
+		{"UTC", "2026-06-01 00:00:00.000Z", "2026-06-10 23:59:59.000Z"},
+		{"America/New_York", "2026-06-01 04:00:00.000Z", "2026-06-11 03:59:59.000Z"},
+		{"Asia/Kolkata", "2026-05-31 18:30:00.000Z", "2026-06-10 18:29:59.000Z"},
+	} {
+		t.Run(tc.timezone, func(t *testing.T) {
+			trip := testutil.CreateTrip(t, app, owner, map[string]any{
+				"name":      "June 1 to 10",
+				"startDate": tc.startDate,
+				"endDate":   tc.endDate,
+			})
+
+			recorder := client.Request(http.MethodPost, "/api/surmai/trip/"+trip.Id+"/calendar",
+				`{"timezone":"`+tc.timezone+`"}`, owner)
+			var payload calendarResponse
+			if err := json.Unmarshal([]byte(testutil.Body(t, recorder)), &payload); err != nil {
+				t.Fatal(err)
+			}
+			ics, _ := base64.StdEncoding.DecodeString(payload.Data)
+
+			for _, want := range []string{"DTSTART;VALUE=DATE:20260601", "DTEND;VALUE=DATE:20260611"} {
+				if !strings.Contains(string(ics), want) {
+					t.Errorf("calendar is missing %q\n%s", want, ics)
+				}
+			}
+		})
+	}
+}
+
 func TestCalendarIncludesEachEntry(t *testing.T) {
 	app := testutil.NewApp(t)
 	owner := testutil.CreateUser(t, app, "owner@example.com")
