@@ -11,6 +11,7 @@ import { AttachmentsUploadField } from '@src/components/trip/attachments/Attachm
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { saveTransportation } from '@src/lib/api';
+import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
@@ -125,7 +126,7 @@ export const BikeForm = ({
       await saveTransportation(trip.id, payload, files);
       onSuccess();
     } catch (error) {
-      console.error('Error saving transportation:', error);
+      showSaveErrorNotification({ error, title: t('transportation_save_failed', 'Unable to save Transportation') });
     } finally {
       setSaving(false);
     }
