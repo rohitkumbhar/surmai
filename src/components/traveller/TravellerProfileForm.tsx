@@ -137,7 +137,8 @@ export const TravellerProfileForm = ({
             placeholder="traveller@example.com"
             description={t('traveller_email_desc', 'Email address of the traveler')}
             required
-            readOnly={readOnlyEmail}
+            // the server only lets the owner of an existing profile change its email
+            readOnly={readOnlyEmail || (!!initialValues?.id && !isOwner)}
             {...form.getInputProps('email')}
           />
         )}
