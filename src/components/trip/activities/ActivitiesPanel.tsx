@@ -43,7 +43,7 @@ export const ActivitiesPanel = ({
     return <LoadingOverlay visible={true} zIndex={1000} overlayProps={{ radius: 'sm', blur: 2 }} />;
   }
 
-  if (isError) {
+  if (isError && !data) {
     throw new Error(error.message);
   }
 

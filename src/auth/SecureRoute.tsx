@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { AuthContext } from '@src/auth/AuthContext';
-import { authRefresh, currentUser, isSessionRejected, watchUserChanges } from '@src/lib/api';
+import { authRefresh, currentUser, endSession, isSessionRejected, watchUserChanges } from '@src/lib/api';
+import { checkServer } from '@src/lib/offline/connectivity.ts';
 
 import type { User } from '@src/types/auth.ts';
 
@@ -21,7 +22,11 @@ export const SecureRoute = ({ children }: { children: React.ReactNode }) => {
       authRefresh().catch((error) => {
         // An unreachable server says nothing about the session
         if (isSessionRejected(error)) {
+          endSession();
           navigate('/login');
+        } else {
+          // The only request that notices a dead server once the session has expired
+          void checkServer();
         }
       });
     }

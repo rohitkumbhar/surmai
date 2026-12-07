@@ -17,6 +17,8 @@ import '@src/lib/i18n';
 import { SurmaiApp } from '@src/app/Surmai.tsx';
 import { apiUrl } from '@src/lib/api';
 import { configureI18next } from '@src/lib/i18n.ts';
+import { watchConnectivity } from '@src/lib/offline/connectivity.ts';
+import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
 
 import type { SiteSettings } from '@src/types/settings.ts';
 
@@ -30,7 +32,11 @@ dayjs.extend(relativeTime);
 // must run rather than wait for the browser to report that it is back online.
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { networkMode: 'always' },
+    queries: {
+      networkMode: 'always',
+      // Asking again will not put a copy on the device
+      retry: (failures, error) => !(error instanceof NotSavedError) && failures < 3,
+    },
     mutations: { networkMode: 'always' },
   },
 });
@@ -51,6 +57,10 @@ const loadSiteSettings = async (): Promise<SiteSettings> => {
       : { demoMode: false, emailEnabled: false, signupsEnabled: false, offline: false, version: { tag: 'dev' } };
   }
 };
+
+watchConnectivity();
+// Left behind by earlier versions, which cached API responses
+globalThis.caches?.delete('surmai-cache');
 
 loadSiteSettings().then(async (settings) => {
   // Translations are needed with or without a server

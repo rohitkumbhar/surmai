@@ -1,7 +1,7 @@
 import { ActionIcon, AspectRatio, Badge, Card, Group, Image, Overlay, Text } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
 import { openContextModal } from '@mantine/modals';
-import { IconPencil, IconPhoto } from '@tabler/icons-react';
+import { IconCircleCheck, IconPencil, IconPhoto } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { nanoid } from 'nanoid';
 import { useState } from 'react';
@@ -32,7 +32,7 @@ export const TripCoverImage = ({ trip, onSave }: { trip: Trip; onSave: () => voi
           <IconPhoto stroke={1.5} />
         </ActionIcon>
       )}
-      {hovered && (
+      {hovered && trip.canUpdate !== false && (
         <Overlay color="#000" backgroundOpacity={0.05}>
           <ActionIcon
             variant={'filled'}
@@ -67,8 +67,17 @@ export const TripCoverImage = ({ trip, onSave }: { trip: Trip; onSave: () => voi
   );
 };
 
-export function TripCard({ trip, onSave }: { trip: Trip; onSave: () => void }) {
+export function TripCard({
+  trip,
+  onSave,
+  savedOffline = false,
+}: {
+  trip: Trip;
+  onSave: () => void;
+  savedOffline?: boolean;
+}) {
   const navigateFunction = useNavigate();
+  const { t } = useTranslation();
   const { id, name, destinations } = trip;
 
   const destinationBadge = destinations?.map((destination) => (
@@ -111,6 +120,14 @@ export function TripCard({ trip, onSave }: { trip: Trip; onSave: () => void }) {
         <Group gap={7} mt={'md'}>
           {destinationBadge}
         </Group>
+        {savedOffline && (
+          <Group gap={4} mt={'sm'}>
+            <IconCircleCheck size={14} color="var(--mantine-color-green-6)" />
+            <Text size="xs" c="dimmed">
+              {t('offline_available', 'Available offline')}
+            </Text>
+          </Group>
+        )}
       </Card.Section>
     </Card>
   );
