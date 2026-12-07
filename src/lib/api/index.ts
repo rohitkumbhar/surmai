@@ -2,6 +2,7 @@ export {
   authWithUsernameAndPassword,
   currentUser,
   logoutCurrentUser,
+  isSessionRejected,
   createUserWithPassword,
   isAdmin,
   getUserByEmail,

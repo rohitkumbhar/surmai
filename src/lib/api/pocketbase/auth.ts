@@ -32,11 +32,16 @@ export const currentUser = async () => {
 };
 
 export const logoutCurrentUser = async () => {
-  return new Promise<void>((resolve) => {
-    pb.authStore.clear();
-    pbAdmin.authStore.clear();
-    resolve();
-  });
+  pb.authStore.clear();
+  pbAdmin.authStore.clear();
+  // Responses saved by the service worker would otherwise outlive the session
+  await globalThis.caches?.delete('surmai-cache');
+};
+
+/** True when the server answered and refused the session. */
+export const isSessionRejected = (error: unknown) => {
+  const status = (error as ClientResponseError | undefined)?.status;
+  return status === 401 || status === 403 || status === 404;
 };
 
 export const createUserWithPassword = async ({

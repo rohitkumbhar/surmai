@@ -69,6 +69,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 4194304,
+          // The app has to start without a server, which takes the
+          // translations and the PDF worker as well as the code
+          globPatterns: ['**/*.{js,mjs,css,html,json,png,svg,ico,webmanifest}'],
           // Don't return index.html for any API calls
           navigateFallbackDenylist: [/^\/api/],
 

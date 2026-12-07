@@ -26,29 +26,37 @@ dayjs.extend(localizedFormat);
 dayjs.extend(duration);
 dayjs.extend(relativeTime);
 
-const queryClient = new QueryClient();
+// The api layer decides what to do without a connection, so queries and saves
+// must run rather than wait for the browser to report that it is back online.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+});
 
-fetch(`${apiUrl}/site-settings.json`, { signal: AbortSignal.timeout(2000) })
-  .then((result) => result.json())
-  .then(async (settings: SiteSettings) => {
-    // This fetch call is cached by the service worker.
-    // Setting the offline value from the browser state
-    const siteSettings = { ...settings, offline: !navigator.onLine };
-    await configureI18next();
-    launchApp(siteSettings);
-  })
+const SETTINGS_KEY = 'surmai-site-settings';
 
-  .catch((error) => {
-    // We still need the app in offline mode
-    console.log('Could not load site settings', error);
-    launchApp({
-      demoMode: false,
-      emailEnabled: false,
-      signupsEnabled: false,
-      offline: true,
-      version: { tag: 'dev' },
-    });
-  });
+const loadSiteSettings = async (): Promise<SiteSettings> => {
+  try {
+    const response = await fetch(`${apiUrl}/site-settings.json`, { signal: AbortSignal.timeout(2000) });
+    const settings = (await response.json()) as SiteSettings;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    return settings;
+  } catch (error) {
+    console.log('Could not load site settings, using the last known ones', error);
+    const saved = localStorage.getItem(SETTINGS_KEY);
+    return saved
+      ? (JSON.parse(saved) as SiteSettings)
+      : { demoMode: false, emailEnabled: false, signupsEnabled: false, offline: false, version: { tag: 'dev' } };
+  }
+};
+
+loadSiteSettings().then(async (settings) => {
+  // Translations are needed with or without a server
+  await configureI18next();
+  launchApp(settings);
+});
 
 const launchApp = (settings: SiteSettings) => {
   ReactDOM.createRoot(document.getElementById('root')!).render(
