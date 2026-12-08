@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
@@ -73,42 +74,50 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 	}
 }
 
-// The UI stores trip dates as the browser's local midnight and end of day and
-// sends the browser zone with the export.
-func TestCalendarTripDaysFollowTheBrowserTimezone(t *testing.T) {
-	app := testutil.NewApp(t)
-	owner := testutil.CreateUser(t, app, "owner@example.com")
-	client := testutil.NewClient(t, app)
+// The UI stores trip dates as local midnight and end of day in the zone the
+// trip was created in. The exported days must not depend on that zone or on
+// the zone of whoever exports it.
+func TestCalendarTripDaysDoNotDependOnTheZone(t *testing.T) {
+	created := []string{"Pacific/Honolulu", "America/Los_Angeles", "America/New_York", "UTC",
+		"Europe/Paris", "Asia/Kolkata", "Asia/Tokyo", "Pacific/Auckland", "Pacific/Tongatapu"}
+	exported := []string{"America/Los_Angeles", "Europe/Paris", "Asia/Tokyo"}
 
-	for _, tc := range []struct {
-		timezone, startDate, endDate string
-	}{
-		{"Europe/Paris", "2026-05-31 22:00:00.000Z", "2026-06-10 21:59:59.000Z"},
-		{"UTC", "2026-06-01 00:00:00.000Z", "2026-06-10 23:59:59.000Z"},
-		{"America/New_York", "2026-06-01 04:00:00.000Z", "2026-06-11 03:59:59.000Z"},
-		{"Asia/Kolkata", "2026-05-31 18:30:00.000Z", "2026-06-10 18:29:59.000Z"},
-	} {
-		t.Run(tc.timezone, func(t *testing.T) {
-			trip := testutil.CreateTrip(t, app, owner, map[string]any{
-				"name":      "June 1 to 10",
-				"startDate": tc.startDate,
-				"endDate":   tc.endDate,
-			})
+	local := time.Local
+	t.Cleanup(func() { time.Local = local })
 
-			recorder := client.Request(http.MethodPost, "/api/surmai/trip/"+trip.Id+"/calendar",
-				`{"timezone":"`+tc.timezone+`"}`, owner)
-			var payload calendarResponse
-			if err := json.Unmarshal([]byte(testutil.Body(t, recorder)), &payload); err != nil {
-				t.Fatal(err)
-			}
-			ics, _ := base64.StdEncoding.DecodeString(payload.Data)
+	for _, from := range created {
+		loc, err := time.LoadLocation(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const layout = "2006-01-02 15:04:05.000Z"
+		start := time.Date(2026, 6, 1, 0, 0, 0, 0, loc).UTC().Format(layout)
+		end := time.Date(2026, 6, 10, 23, 59, 59, 0, loc).UTC().Format(layout)
 
-			for _, want := range []string{"DTSTART;VALUE=DATE:20260601", "DTEND;VALUE=DATE:20260611"} {
-				if !strings.Contains(string(ics), want) {
-					t.Errorf("calendar is missing %q\n%s", want, ics)
+		for _, to := range exported {
+			t.Run(from+" exported from "+to, func(t *testing.T) {
+				exportLoc, err := time.LoadLocation(to)
+				if err != nil {
+					t.Fatal(err)
 				}
-			}
-		})
+				time.Local = exportLoc
+
+				app := testutil.NewApp(t)
+				owner := testutil.CreateUser(t, app, "owner@example.com")
+				trip := testutil.CreateTrip(t, app, owner, map[string]any{
+					"name":      "June 1 to 10",
+					"startDate": start,
+					"endDate":   end,
+				})
+
+				ics, _ := calendarFor(t, app, trip, owner)
+				for _, want := range []string{"DTSTART;VALUE=DATE:20260601", "DTEND;VALUE=DATE:20260611"} {
+					if !strings.Contains(ics, want) {
+						t.Errorf("calendar is missing %q\n%s", want, ics)
+					}
+				}
+			})
+		}
 	}
 }
 

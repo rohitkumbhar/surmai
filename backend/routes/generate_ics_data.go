@@ -40,7 +40,7 @@ func GenerateIcsData(e *core.RequestEvent) error {
 	cal.SetMethod(ics.MethodPublish)
 
 	// Add a trip as a full-day event, not busy
-	addFullDatTripEvent(e, cal, &trip, requestTimezone(e))
+	addFullDatTripEvent(e, cal, &trip)
 
 	// Add transportation events
 	for _, transportation := range transportations {
@@ -278,40 +278,20 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 
 }
 
-// requestTimezone returns the zone the browser sent with the export, or nil.
-func requestTimezone(e *core.RequestEvent) *time.Location {
-	info, err := e.RequestInfo()
-	if err != nil {
-		return nil
-	}
-	name, _ := info.Body["timezone"].(string)
-	if name == "" {
-		return nil
-	}
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		return nil
-	}
-	return loc
-}
-
-func addFullDatTripEvent(e *core.RequestEvent, cal *ics.Calendar, trip *bt.Trip, loc *time.Location) {
+func addFullDatTripEvent(e *core.RequestEvent, cal *ics.Calendar, trip *bt.Trip) {
 	tripEvent := cal.AddEvent(fmt.Sprintf("trip-%s@surmai.app", trip.Id))
 	tripEvent.SetCreatedTime(time.Now())
 	tripEvent.SetDtStampTime(time.Now())
 	tripEvent.SetModifiedAt(time.Now())
-	if loc != nil {
-		// Trip dates are the browser's local midnight and end of day, so the
-		// days are the dates in that zone. DTEND of an all-day event is the
-		// day after the last one.
-		start := trip.StartDate.Time().In(loc)
-		end := trip.EndDate.Time().In(loc)
-		tripEvent.SetAllDayStartAt(time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC))
-		tripEvent.SetAllDayEndAt(time.Date(end.Year(), end.Month(), end.Day()+1, 0, 0, 0, 0, time.UTC))
-	} else {
-		tripEvent.SetAllDayStartAt(trip.StartDate.Time())
-		tripEvent.SetAllDayEndAt(trip.EndDate.Time())
+	// Trip dates are stored as local midnight and end of day in the zone they
+	// were created in. day returns the date of that midnight for zones from
+	// UTC-10 to UTC+13, whoever is exporting.
+	day := func(t time.Time) time.Time {
+		return t.UTC().Add(13 * time.Hour).Truncate(24 * time.Hour)
 	}
+	tripEvent.SetAllDayStartAt(day(trip.StartDate.Time()))
+	// DTEND of an all-day event is the day after the last one.
+	tripEvent.SetAllDayEndAt(day(trip.EndDate.Time().Add(time.Second)))
 	tripEvent.SetSummary(trip.Name)
 	tripEvent.SetDescription(trip.Description)
 
