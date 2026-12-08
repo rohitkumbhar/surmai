@@ -27,6 +27,10 @@ ARG TARGETARCH
 
 WORKDIR /build
 
+# Go's json v2 makes PocketBase overflow the stack, killing the server, when a
+# collection is updated over the API, as the signup and sign-in settings do.
+ENV GOEXPERIMENT=nojsonv2
+
 # Copy the go.mod and go.sum files to the /build directory
 COPY backend/go.mod .
 COPY backend/go.sum .
