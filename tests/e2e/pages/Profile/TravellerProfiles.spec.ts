@@ -58,6 +58,24 @@ test.describe('Traveller profiles', () => {
     await expect(page.getByText('Rear Admiral Hopper')).toBeVisible();
   });
 
+  test('lets a manager rename a profile but not change its email', async ({ page, user, signIn, api }) => {
+    const owner = await api.createUser(`${unique()}@example.com`);
+    const legalName = `Managed ${unique()}`;
+    await api.createTravellerProfile(owner, { legalName, managers: [user.record.id] });
+
+    await signIn(page, user);
+    await page.goto('/travellers');
+    await page.getByText(legalName).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Email')).not.toBeEditable();
+    await dialog.getByLabel('Official Name').fill(`${legalName} renamed`);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText(`${legalName} renamed`)).toBeVisible();
+  });
+
   test('deletes a profile once the deletion is confirmed', async ({ page, user, signIn, api, apiAs }) => {
     const legalName = `Doomed ${unique()}`;
     await api.createTravellerProfile(user, { legalName });
