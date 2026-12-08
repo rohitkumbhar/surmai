@@ -66,6 +66,27 @@ test.describe('SignUp Page', () => {
     await expect(page.url()).toContain('/login');
   });
 
+  test('asks a new user to verify their email when that is required', async ({ page }) => {
+    await page.route('*/**/site-settings.json', (route) =>
+      route.fulfill({
+        json: { signupsEnabled: true, emailEnabled: true, emailVerificationRequired: true, offline: false },
+      })
+    );
+    await page.route('**/api/collections/users/records', (route) => route.fulfill({ json: { id: '123' } }));
+    await page.route('**/api/collections/users/request-verification', (route) => route.fulfill({ status: 204 }));
+    await page.reload();
+
+    await page.getByLabel('Name').fill('Test User');
+    await page.getByLabel('Email').fill('new@surmai.app');
+    await page.getByRole('textbox', { name: 'Password' }).fill('Password123!');
+    const requested = page.waitForRequest(/request-verification/);
+    await page.getByRole('button', { name: 'Create An Account' }).click();
+    await requested;
+
+    await expect(page.getByText('Check your email')).toBeVisible();
+    await expect(page.getByText(/new@surmai\.app/)).toBeVisible();
+  });
+
   test('should disable signup when signups are disabled', async ({ page }) => {
     // Mock the context to disable signups
     await page.route('*/**/site-settings.json', async (route) => {

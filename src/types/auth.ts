@@ -62,6 +62,7 @@ export interface PasswordAuthSettings {
 }
 
 export type UserModel = {
+  authRule?: string;
   createRule?: string;
   oauth2?: OAuthSettings;
   passwordAuth?: PasswordAuthSettings;

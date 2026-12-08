@@ -14,6 +14,7 @@ export {
   listAuthMethods,
   startOAuthFlow,
   sendResetPasswordRequest,
+  requestEmailVerification,
   watchUserChanges,
 } from '@src/lib/api/pocketbase/auth.ts';
 
@@ -73,6 +74,7 @@ export {
   areSignupsEnabled,
   disableUserSignups,
   enableUserSignups,
+  setEmailVerificationRequired,
   disablePasswordAuth,
   enablePasswordAuth,
   disableOAuth2Provider,

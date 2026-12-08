@@ -29,6 +29,24 @@ test.describe('SignIn Page', () => {
     await expect(page.getByText('Invalid email address')).toBeVisible();
   });
 
+  test('offers to send the verification link to an unverified account', async ({ page }) => {
+    await page.route('**/api/collections/_superusers/auth-with-password', (route) =>
+      route.fulfill({ status: 400, json: { message: 'Failed to authenticate.' } })
+    );
+    await page.route('**/api/collections/users/auth-with-password', (route) =>
+      route.fulfill({ status: 403, json: { message: 'Not allowed to authenticate.' } })
+    );
+    await page.route('**/api/collections/users/request-verification', (route) => route.fulfill({ status: 204 }));
+
+    await page.getByTestId('email').fill('unverified@surmai.app');
+    await page.getByRole('textbox', { name: 'Password' }).fill('Password123!');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+
+    const requested = page.waitForRequest(/request-verification/);
+    await page.getByRole('button', { name: 'Send verification email' }).click();
+    expect((await requested).postDataJSON()).toEqual({ email: 'unverified@surmai.app' });
+  });
+
   test('should show API error for invalid credentials', async ({ page }) => {
     // Enter valid email format but incorrect credentials
     await page.getByTestId('email').fill('test@surmai.app');
