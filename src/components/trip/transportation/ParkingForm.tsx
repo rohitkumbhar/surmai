@@ -11,7 +11,7 @@ import { AttachmentsUploadField } from '@src/components/trip/attachments/Attachm
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { saveTransportation } from '@src/lib/api';
-import { showErrorNotification } from '@src/lib/notifications.tsx';
+import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
@@ -115,12 +115,7 @@ export const ParkingForm = ({
       await saveTransportation(trip.id, payload, files);
       onSuccess();
     } catch (error) {
-      console.error('Error saving parking:', error);
-      showErrorNotification({
-        error,
-        title: t('parking_creation_failed', 'Unable to create Parking Entry'),
-        message: 'Please try again later.',
-      });
+      showSaveErrorNotification({ error, title: t('parking_creation_failed', 'Unable to create Parking Entry') });
     } finally {
       setSaving(false);
     }

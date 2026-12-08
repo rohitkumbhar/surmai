@@ -1,5 +1,8 @@
 import { notifications } from '@mantine/notifications';
 import { IconCheck, IconInfoCircle, IconTrash, IconX } from '@tabler/icons-react';
+import { ClientResponseError } from 'pocketbase';
+
+import i18n from '@src/lib/i18n.ts';
 
 export const showInfoNotification = ({ title, message }: { title: string; message: string }) => {
   notifications.show({
@@ -46,6 +49,20 @@ export const showErrorNotification = ({ title, message, error }: { title: string
     withBorder: true,
     variant: 'error',
     color: 'red',
+  });
+};
+
+/** Tells the user that a save did not happen, and whether the server was reachable. */
+export const showSaveErrorNotification = ({ title, error }: { title: string; error: unknown }) => {
+  // PocketBase reports a request that never got a response as status 0
+  const unreachable = error instanceof ClientResponseError && error.status === 0;
+
+  showErrorNotification({
+    title,
+    error,
+    message: unreachable
+      ? i18n.t('save_failed_unreachable', 'Your changes were not saved. The server could not be reached.')
+      : i18n.t('save_failed', 'Your changes were not saved. Please try again.'),
   });
 };
 

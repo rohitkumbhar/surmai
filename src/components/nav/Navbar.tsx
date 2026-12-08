@@ -15,7 +15,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { FishOne } from '@src/components/logo/FishOne.tsx';
 import classes from '@src/components/nav/Navbar.module.css';
-import { isAdmin, logoutCurrentUser } from '@src/lib/api';
+import { useSignOut } from '@src/components/offline/useSignOut.tsx';
+import { isAdmin } from '@src/lib/api';
 
 interface NavbarLinkProps {
   icon: typeof IconHome2;
@@ -55,6 +56,7 @@ export function Navbar({ close }: NavbarProps) {
   ];
 
   const navigate = useNavigate();
+  const signOut = useSignOut();
   const location = useLocation();
   const links = mainNav
     .filter((link) => !link.isAdmin || isCurrentUserAdmin)
@@ -105,9 +107,8 @@ export function Navbar({ close }: NavbarProps) {
 
         <Tooltip label={t('logout', 'Logout')} position="right" transitionProps={{ duration: 0 }}>
           <UnstyledButton
-            onClick={async () => {
-              await logoutCurrentUser();
-              navigate(0);
+            onClick={() => {
+              signOut();
               close && close();
             }}
             className={classes.link}

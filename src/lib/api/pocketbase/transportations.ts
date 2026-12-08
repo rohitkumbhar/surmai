@@ -1,19 +1,25 @@
 import { deleteAttachment } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
 import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { CreateTransportation, Transportation } from '@src/types/trips.ts';
 
 const transportations = pb.collection('transportations');
 
-export const listTransportations = async (tripId?: string): Promise<Transportation[]> => {
+export const fetchTransportations = async (tripId?: string): Promise<Transportation[]> => {
   const filter = tripId ? `trip="${tripId}"` : undefined;
   const results = await transportations.getList(1, 1000, {
     filter,
     sort: 'departureTime',
   });
+  return results.items as unknown as Transportation[];
+};
 
-  return results.items.map((entry) => {
+export const listTransportations = async (tripId?: string): Promise<Transportation[]> => {
+  const items = tripId ? await readTripPart(tripId, 'transportations', () => fetchTransportations(tripId)) : await fetchTransportations();
+
+  return items.map((entry) => {
     return {
       ...entry,
       departureTime: convertSavedToBrowserDate(entry.departureTime),

@@ -1,4 +1,5 @@
 import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { clearSavedData } from '@src/lib/offline/savedData.ts';
 
 import type { User } from '@src/types/auth.ts';
 import type { ClientResponseError } from 'pocketbase';
@@ -23,7 +24,9 @@ export const authWithUsernameAndPassword = async ({ email, password }: { email: 
 
 export const currentUser = async () => {
   return new Promise<User>((resolve, reject) => {
-    if (pb.authStore.isValid) {
+    // An expired token still identifies the user, so that saved trips can be
+    // read without a server. The server rejects it once it can be reached.
+    if (pb.authStore.token && pb.authStore.record) {
       resolve(pb.authStore.record as User);
     } else {
       reject('No logged in user');
@@ -32,11 +35,19 @@ export const currentUser = async () => {
 };
 
 export const logoutCurrentUser = async () => {
-  return new Promise<void>((resolve) => {
-    pb.authStore.clear();
-    pbAdmin.authStore.clear();
-    resolve();
-  });
+  // Saved trips must not outlive the session
+  await clearSavedData();
+  pb.authStore.clear();
+  pbAdmin.authStore.clear();
+};
+
+/** Forgets a session the server refused. Saved trips stay for the next sign-in. */
+export const endSession = () => pb.authStore.clear();
+
+/** True when the server answered and refused the session. */
+export const isSessionRejected = (error: unknown) => {
+  const status = (error as ClientResponseError | undefined)?.status;
+  return status === 401 || status === 403 || status === 404;
 };
 
 export const createUserWithPassword = async ({
@@ -150,7 +161,7 @@ export const watchUserChanges = (callback: (user: User) => void) => {
     return;
   }
 
-  pb.collection('users').subscribe(
+  const subscription = pb.collection('users').subscribe(
     pb.authStore.record.id,
     function (e) {
       callback(e.record as User);
@@ -159,4 +170,5 @@ export const watchUserChanges = (callback: (user: User) => void) => {
       /* other options like expand, custom headers, etc. */
     }
   );
+  subscription?.catch?.((error) => console.log('Could not watch for user changes', error));
 };

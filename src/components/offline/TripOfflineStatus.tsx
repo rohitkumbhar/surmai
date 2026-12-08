@@ -1,0 +1,45 @@
+import { Alert, Group, Text } from '@mantine/core';
+import { IconAlertTriangle, IconCircleCheck, IconWifiOff } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
+
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useSavedTrip } from '@src/lib/offline/savedData.ts';
+
+/** Says whether the trip on screen is live, saved, or neither. */
+export const TripOfflineStatus = ({ tripId }: { tripId: string }) => {
+  const { offline } = useSurmaiContext();
+  const { t } = useTranslation();
+  const saved = useSavedTrip(tripId);
+
+  const age = saved ? dayjs(saved.savedAt).fromNow() : '';
+  const missing = saved?.missingFiles || 0;
+  const missingText = t('offline_missing_files', 'Documents not downloaded: {{missing}}', { missing });
+
+  if (offline) {
+    return (
+      <Alert variant="light" color="orange" icon={<IconWifiOff />} mb="sm" title={t('offline', 'Offline')}>
+        {saved
+          ? t('offline_showing_saved', 'Showing the copy saved {{age}}. You can make changes once you reconnect.', {
+              age,
+            })
+          : t('offline_not_saved', 'This trip is not saved on this device.')}
+        {missing > 0 && <Text size="sm">{missingText}</Text>}
+      </Alert>
+    );
+  }
+
+  // The line keeps its height before the first save, so that nothing moves
+  // under the pointer when it appears
+  return (
+    <Group gap={6} mb="xs" mih={20} justify="flex-end">
+      {saved && missing === 0 && <IconCircleCheck size={14} color="var(--mantine-color-green-6)" />}
+      {missing > 0 && <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />}
+      {saved && (
+        <Text size="xs" c="dimmed">
+          {missing > 0 ? missingText : t('offline_saved_status', 'Available offline, saved {{age}}', { age })}
+        </Text>
+      )}
+    </Group>
+  );
+};

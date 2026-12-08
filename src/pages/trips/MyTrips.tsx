@@ -17,12 +17,15 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { Header } from '@src/components/nav/Header.tsx';
 import { ImportTripAction } from '@src/components/trip/ImportTripAction.tsx';
 import { TripCard } from '@src/components/trip/TripCard.tsx';
 import { listPastTrips, listUpcomingTrips } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { showErrorNotification } from '@src/lib/notifications.tsx';
+import { asReadOnly, NotSavedError } from '@src/lib/offline/readWithFallback.ts';
+import { useSavedTripIds } from '@src/lib/offline/savedData.ts';
 import classes from '@src/pages/trips/MyTrips.module.css';
 
 import type { Trip } from '@src/types/trips.ts';
@@ -30,6 +33,8 @@ import type { Trip } from '@src/types/trips.ts';
 export const MyTrips = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { offline } = useSurmaiContext();
+  const savedTripIds = useSavedTripIds();
   usePageTitle(t('all_trips', 'All Trips'));
 
   const {
@@ -52,7 +57,8 @@ export const MyTrips = () => {
     queryFn: listPastTrips,
   });
 
-  if (upcomingTripsError) {
+  const notSaved = upcomingTripsError instanceof NotSavedError;
+  if (upcomingTripsError && !upcomingTrips && !notSaved) {
     throw upcomingTripsError;
   }
 
@@ -69,7 +75,8 @@ export const MyTrips = () => {
       <ErrorBoundary key={trip.id} onError={logError} fallback={<p>Uh oh!</p>}>
         {trip && (
           <TripCard
-            trip={trip}
+            trip={offline ? asReadOnly(trip) : trip}
+            savedOffline={savedTripIds?.has(trip.id)}
             onSave={async () => {
               await upcomingTripsRefetch();
               await pastTripsRefetch();
@@ -94,8 +101,9 @@ export const MyTrips = () => {
           </div>
           <Flex mih={30} justify="flex-end" align="center" wrap="wrap" pos={'relative'}>
             <Group>
-              <ImportTripAction />
+              {!offline && <ImportTripAction />}
               <Button
+                disabled={offline}
                 onClick={(event) => {
                   navigate('/trips/create');
                   event.preventDefault();
@@ -107,6 +115,9 @@ export const MyTrips = () => {
           </Flex>
         </Group>
         <Divider mt={'md'} />
+        {notSaved && (
+          <Text mt="md">{t('offline_no_trips', 'Your trips are not saved on this device yet.')}</Text>
+        )}
         <Group>
           <Title order={3} className={classes.title} ta="start" mt="sm">
             {t('upcoming_trips', 'Upcoming Trips')}
@@ -129,6 +140,7 @@ export const MyTrips = () => {
                 <Box ta={'center'}>
                   <Text>{t('upcoming_trip_no_content', 'No upcoming trips.')}</Text>
                   <Button
+                    disabled={offline}
                     mt={'md'}
                     onClick={(event) => {
                       navigate('/trips/create');
