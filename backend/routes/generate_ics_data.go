@@ -283,8 +283,15 @@ func addFullDatTripEvent(e *core.RequestEvent, cal *ics.Calendar, trip *bt.Trip)
 	tripEvent.SetCreatedTime(time.Now())
 	tripEvent.SetDtStampTime(time.Now())
 	tripEvent.SetModifiedAt(time.Now())
-	tripEvent.SetAllDayStartAt(trip.StartDate.Time())
-	tripEvent.SetAllDayEndAt(trip.EndDate.Time())
+	// Trip dates are stored as local midnight and end of day in the zone they
+	// were created in. day returns the date of that midnight for zones from
+	// UTC-10 to UTC+13, whoever is exporting.
+	day := func(t time.Time) time.Time {
+		return t.UTC().Add(13 * time.Hour).Truncate(24 * time.Hour)
+	}
+	tripEvent.SetAllDayStartAt(day(trip.StartDate.Time()))
+	// DTEND of an all-day event is the day after the last one.
+	tripEvent.SetAllDayEndAt(day(trip.EndDate.Time().Add(time.Second)))
 	tripEvent.SetSummary(trip.Name)
 	tripEvent.SetDescription(trip.Description)
 

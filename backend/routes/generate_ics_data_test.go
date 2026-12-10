@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
@@ -69,6 +70,53 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 	} {
 		if !strings.Contains(ics, want) {
 			t.Errorf("calendar is missing %q\n%s", want, ics)
+		}
+	}
+}
+
+// The UI stores trip dates as local midnight and end of day in the zone the
+// trip was created in. The exported days must not depend on that zone or on
+// the zone of whoever exports it.
+func TestCalendarTripDaysDoNotDependOnTheZone(t *testing.T) {
+	created := []string{"Pacific/Honolulu", "America/Los_Angeles", "America/New_York", "UTC",
+		"Europe/Paris", "Asia/Kolkata", "Asia/Tokyo", "Pacific/Auckland", "Pacific/Tongatapu"}
+	exported := []string{"America/Los_Angeles", "Europe/Paris", "Asia/Tokyo"}
+
+	local := time.Local
+	t.Cleanup(func() { time.Local = local })
+
+	for _, from := range created {
+		loc, err := time.LoadLocation(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const layout = "2006-01-02 15:04:05.000Z"
+		start := time.Date(2026, 6, 1, 0, 0, 0, 0, loc).UTC().Format(layout)
+		end := time.Date(2026, 6, 10, 23, 59, 59, 0, loc).UTC().Format(layout)
+
+		for _, to := range exported {
+			t.Run(from+" exported from "+to, func(t *testing.T) {
+				exportLoc, err := time.LoadLocation(to)
+				if err != nil {
+					t.Fatal(err)
+				}
+				time.Local = exportLoc
+
+				app := testutil.NewApp(t)
+				owner := testutil.CreateUser(t, app, "owner@example.com")
+				trip := testutil.CreateTrip(t, app, owner, map[string]any{
+					"name":      "June 1 to 10",
+					"startDate": start,
+					"endDate":   end,
+				})
+
+				ics, _ := calendarFor(t, app, trip, owner)
+				for _, want := range []string{"DTSTART;VALUE=DATE:20260601", "DTEND;VALUE=DATE:20260611"} {
+					if !strings.Contains(ics, want) {
+						t.Errorf("calendar is missing %q\n%s", want, ics)
+					}
+				}
+			})
 		}
 	}
 }
