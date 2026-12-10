@@ -2,17 +2,18 @@ import { Avatar, Group, Menu, rem, Text, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconLogout, IconPinInvoke, IconUser } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { useSignOut } from '@src/components/offline/useSignOut.tsx';
 import classes from '@src/components/user/UserInfo.module.css';
-import { getAttachmentUrl, listInvitations, logoutCurrentUser } from '@src/lib/api';
+import { getAttachmentUrl, listInvitations } from '@src/lib/api';
 
 import type { Invitation } from '@src/types/invitations.ts';
 
 export const UserInfo = () => {
-  const navigate = useNavigate();
+  const signOut = useSignOut();
   const { user } = useCurrentUser();
   const { t } = useTranslation();
   const { version } = useSurmaiContext();
@@ -57,10 +58,7 @@ export const UserInfo = () => {
           </Menu.Item>
         </Link>
         <Menu.Item
-          onClick={async () => {
-            await logoutCurrentUser();
-            navigate(0);
-          }}
+          onClick={signOut}
           leftSection={<IconLogout style={{ width: rem(16), height: rem(16) }} stroke={1.5} />}
         >
           {t('logout', 'Logout')}

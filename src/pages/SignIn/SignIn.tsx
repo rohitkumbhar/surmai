@@ -20,7 +20,13 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { authWithUsernameAndPassword, listAuthMethods, sendResetPasswordRequest, startOAuthFlow } from '@src/lib/api';
+import {
+  authWithUsernameAndPassword,
+  listAuthMethods,
+  requestEmailVerification,
+  sendResetPasswordRequest,
+  startOAuthFlow,
+} from '@src/lib/api';
 import { useDefaultPageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { showErrorNotification, showInfoNotification } from '@src/lib/notifications.tsx';
 
@@ -37,6 +43,7 @@ export const SignIn = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [apiError, setApiError] = useState<string>();
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
   const [resetEmailAddress, setResetEmailAddress] = useState<string | undefined>();
   const [oauthInfo, setOAuthInfo] = useState<Array<{ name: string; displayName: string }> | undefined>();
   const [passwordLoginEnabled, setPasswordLoginEnabled] = useState<boolean>();
@@ -53,7 +60,27 @@ export const SignIn = () => {
         navigate('/');
       })
       .catch((err) => {
-        setApiError(err.message);
+        // 403 means the password was right but the account may not sign in yet
+        const unverified = err.status === 403;
+        setUnverifiedEmail(unverified ? values.email : undefined);
+        setApiError(unverified ? undefined : err.message);
+      });
+  };
+
+  const resendVerification = (email: string) => {
+    requestEmailVerification(email)
+      .then(() => {
+        showInfoNotification({
+          title: t('verify_your_email', 'Verify your email'),
+          message: t('verification_resent', 'A verification link has been sent to {{ email }}.', { email }),
+        });
+      })
+      .catch((error) => {
+        showErrorNotification({
+          error,
+          title: t('verify_your_email', 'Verify your email'),
+          message: t('verification_not_sent', 'The verification email could not be sent.'),
+        });
       });
   };
 
@@ -153,6 +180,16 @@ export const SignIn = () => {
             <Notification withBorder color="red" title="Unable to sign in" onClose={() => setApiError(undefined)}>
               {apiError}
             </Notification>
+          )}
+          {unverifiedEmail && (
+            <Alert mt="sm" title={t('verify_your_email', 'Verify your email')}>
+              <Text size="sm">
+                {t('email_not_verified', 'This account can sign in once its email address has been verified.')}
+              </Text>
+              <Button mt="sm" size="xs" onClick={() => resendVerification(unverifiedEmail)}>
+                {t('send_verification_email', 'Send verification email')}
+              </Button>
+            </Alert>
           )}
           <Stack align={'top'} justify={'center'} mt={'sm'}>
             {/*

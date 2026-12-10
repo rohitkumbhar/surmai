@@ -12,17 +12,19 @@ import {
   useMantineTheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconInfoCircle } from '@tabler/icons-react';
+import { IconInfoCircle, IconWifiOff } from '@tabler/icons-react';
 import { useEffect } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Error } from '@src/components/error/Error.tsx';
 import { Navbar } from '@src/components/nav/Navbar.tsx';
 import { NotificationIndicator } from '@src/components/notifications/NotificationIndicator.tsx';
+import { ConnectionStatus } from '@src/components/offline/ConnectionStatus.tsx';
+import { useOfflineSync } from '@src/components/offline/useOfflineSync.ts';
 import { UserInfo } from '@src/components/user/UserInfo.tsx';
 import { useDefaultPageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { updateDayJsLanguage } from '@src/lib/i18n.ts';
@@ -31,11 +33,16 @@ import type { MantineColorScheme } from '@mantine/core';
 
 function App() {
   const [opened, { toggle, close }] = useDisclosure();
-  const { demoMode, changeColor } = useSurmaiContext();
+  const { demoMode, changeColor, offline } = useSurmaiContext();
+  const { pathname } = useLocation();
 
   useDefaultPageTitle();
   const { i18n, t } = useTranslation();
   const { user, reloadUser } = useCurrentUser();
+  useOfflineSync(user?.id);
+
+  // Only the trip list and the trips themselves are saved on the device
+  const availableOffline = pathname === '/' || (/^\/trips(\/[^/]+)?\/?$/.test(pathname) && pathname !== '/trips/create');
 
   // this is the website appearance (light, dark, auto)
   const { colorScheme: currentAppearance, setColorScheme: setAppearance } = useMantineColorScheme();
@@ -86,14 +93,17 @@ function App() {
     >
       <AppShell.Header>
         <Container size={'xl'} h={'100%'} px={'md'}>
-          <Group justify={'space-between'}>
-            <Group justify={'flex-start'} align={'center'}>
+          <Group justify={'space-between'} wrap="nowrap">
+            <Group justify={'flex-start'} align={'center'} wrap="nowrap" miw={0} style={{ overflow: 'hidden' }}>
               <Burger mt={'md'} opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-              <Box component="div" id={'app-header'} />
+              <Box component="div" id={'app-header'} miw={0} />
             </Group>
-            <Group gap={'xs'} mt={'sm'} visibleFrom={'xs'}>
-              <NotificationIndicator />
-              <UserInfo />
+            <Group gap={'xs'} mt={'sm'} wrap="nowrap" style={{ flexShrink: 0 }}>
+              <ConnectionStatus />
+              <Group gap={'xs'} visibleFrom={'xs'}>
+                <NotificationIndicator />
+                <UserInfo />
+              </Group>
             </Group>
           </Group>
         </Container>
@@ -119,7 +129,15 @@ function App() {
               </Alert>
             </Container>
           )}
-          <Outlet />
+          {offline && !availableOffline ? (
+            <Container size={'xl'}>
+              <Alert variant="light" color="orange" icon={<IconWifiOff />} title={t('offline', 'Offline')}>
+                {t('offline_page_unavailable', 'This page needs a connection to your server.')}
+              </Alert>
+            </Container>
+          ) : (
+            <Outlet />
+          )}
         </ErrorBoundary>
       </AppShell.Main>
       <AppShell.Footer visibleFrom={'md'}>

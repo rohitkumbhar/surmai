@@ -14,7 +14,7 @@ import { AirportSelect } from '@src/components/trip/transportation/AirportSelect
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { getFlightRoute, saveTransportation } from '@src/lib/api';
-import { showErrorNotification } from '@src/lib/notifications.tsx';
+import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
@@ -158,11 +158,7 @@ export const FlightForm = ({
       await saveTransportation(trip.id, payload, files);
       onSuccess();
     } catch (error) {
-      showErrorNotification({
-        error,
-        title: t('flight_creation_failed', 'Unable to save flight'),
-        message: 'Please try again later.',
-      });
+      showSaveErrorNotification({ error, title: t('flight_creation_failed', 'Unable to save flight') });
     } finally {
       setSaving(false);
     }

@@ -16,7 +16,11 @@ You can either export them into your shell or make use of [GoDotEnv](https://git
 
 3. Run it
 
+Build, run and test the backend with `GOEXPERIMENT=nojsonv2`. With Go's json v2, PocketBase overflows the stack and the
+server exits when a collection is updated, for example when signups are turned off. `mise` sets this for you.
+
 ```bash
+export GOEXPERIMENT=nojsonv2
 go run . serve
 go run . serve --http 0.0.0.0:8060 # specify port number
 ```

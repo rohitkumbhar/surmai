@@ -8,6 +8,11 @@ go = "1.27"
 # registry, where the release age policy applies to pnpm like any other package.
 pnpm = "12.18.0"
 
+[env]
+# Go's json v2 makes PocketBase overflow the stack when a collection is updated
+# over the API. Keep this in step with the Dockerfile.
+GOEXPERIMENT = "nojsonv2"
+
 [shell_alias]
 ll = "ls -lahrt"
 dev = "pnpm dev"

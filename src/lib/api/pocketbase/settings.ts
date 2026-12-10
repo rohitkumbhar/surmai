@@ -1,3 +1,4 @@
+import { signInAsUser } from '@src/lib/api/pocketbase/auth.ts';
 import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
 
 import type { OAuthSettingsFormType, UserModel } from '@src/types/auth.ts';
@@ -73,6 +74,16 @@ export const enableUserSignups = () => {
   return pbAdmin.collections.update('users', {
     createRule: '',
   });
+};
+
+export const setEmailVerificationRequired = async (required: boolean) => {
+  await pbAdmin.send('/api/surmai/settings/email-verification', { method: 'POST', body: { required } });
+
+  // changing who may sign in ends every user session, including the administrator's
+  const email = pb.authStore.record?.email;
+  if (email) {
+    await signInAsUser(email);
+  }
 };
 
 export const disablePasswordAuth = () => {

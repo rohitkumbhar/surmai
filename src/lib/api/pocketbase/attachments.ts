@@ -1,4 +1,5 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
 
 import type { Attachment } from '@src/types/trips.ts';
 
@@ -22,7 +23,7 @@ export const uploadAttachments = (tripId: string, files: File[]): Promise<Attach
   });
 };
 
-export const getTripAttachments = (tripId: string): Promise<Attachment[]> => {
+export const fetchTripAttachments = (tripId: string): Promise<Attachment[]> => {
   return pb
     .collection('trip_attachments')
     .getList(1, 100, {
@@ -30,6 +31,10 @@ export const getTripAttachments = (tripId: string): Promise<Attachment[]> => {
       sort: '-created',
     })
     .then((result) => result.items as unknown as Attachment[]);
+};
+
+export const getTripAttachments = (tripId: string): Promise<Attachment[]> => {
+  return readTripPart(tripId, 'attachments', () => fetchTripAttachments(tripId));
 };
 
 export const deleteAttachment = (attachmentId: string) => {

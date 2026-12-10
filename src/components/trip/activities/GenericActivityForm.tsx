@@ -11,6 +11,7 @@ import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { saveActivity } from '@src/lib/api';
 import i18n from '@src/lib/i18n.ts';
+import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
@@ -97,7 +98,7 @@ export const GenericActivityForm = ({
       await saveActivity(trip.id, payload, files);
       onSuccess();
     } catch (error) {
-      console.error('Error saving activity:', error);
+      showSaveErrorNotification({ error, title: t('activity_save_failed', 'Unable to save Activity') });
     } finally {
       setSaving(false);
     }

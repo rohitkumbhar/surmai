@@ -1,4 +1,6 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { readWithFallback } from '@src/lib/offline/readWithFallback.ts';
+import { getSavedTrips } from '@src/lib/offline/savedData.ts';
 
 import type { NewTravellerProfile, TravellerProfile, TravellerProfileManager } from '@src/types/trips.ts';
 
@@ -64,16 +66,33 @@ export const upsertMyTravellerProfile = async (
   return profile;
 };
 
-export const listTravellerProfiles = async (): Promise<TravellerProfile[]> => {
-  const raw = await collection.getFullList<any>({ sort: '-created', expand: 'managers' });
-  return raw.map(normalizeManagers);
+// Every traveller on a saved trip, once
+const savedTravellers = async () => {
+  const trips = await getSavedTrips();
+  if (trips.length === 0) return undefined;
+  const travellers = trips.flatMap((saved) => saved.travellers);
+  return [...new Map(travellers.map((p) => [p.id, p])).values()];
 };
 
-export const listTripTravellerProfiles = async (travellerIds: string[]): Promise<TravellerProfile[]> => {
+export const listTravellerProfiles = async (): Promise<TravellerProfile[]> => {
+  return readWithFallback(async () => {
+    const raw = await collection.getFullList<any>({ sort: '-created', expand: 'managers' });
+    return raw.map(normalizeManagers);
+  }, savedTravellers);
+};
+
+export const fetchTripTravellerProfiles = async (travellerIds: string[]): Promise<TravellerProfile[]> => {
   if (travellerIds.length === 0) return [];
   const filter = travellerIds.map((id) => `id = "${id}"`).join(' || ');
   const raw = await collection.getFullList<any>({ filter, expand: 'managers' });
   return raw.map(normalizeManagers);
+};
+
+export const listTripTravellerProfiles = async (travellerIds: string[]): Promise<TravellerProfile[]> => {
+  return readWithFallback(
+    () => fetchTripTravellerProfiles(travellerIds),
+    async () => (await savedTravellers())?.filter((profile) => travellerIds.includes(profile.id))
+  );
 };
 
 export const listOtherTravellerProfiles = async (excludeEmail: string): Promise<TravellerProfile[]> => {

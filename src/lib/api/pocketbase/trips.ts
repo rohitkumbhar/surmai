@@ -1,10 +1,8 @@
 import dayjs from 'dayjs';
 
-import { listActivities } from '@src/lib/api/pocketbase/activities.ts';
-import { getTripAttachments } from '@src/lib/api/pocketbase/attachments.ts';
-import { listLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
-import { listTransportations } from '@src/lib/api/pocketbase/transportations.ts';
+import { asReadOnly, readTripPart, readWithFallback } from '@src/lib/offline/readWithFallback.ts';
+import { getSavedTrip, getSavedTripList, removeSavedTrip } from '@src/lib/offline/savedData.ts';
 import { startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { User } from '@src/types/auth.ts';
@@ -18,6 +16,7 @@ import type {
   TravellerProfile,
   Trip,
 } from '@src/types/trips.ts';
+import type { ClientResponseError } from 'pocketbase';
 
 const trips = pb.collection('trips');
 
@@ -25,24 +24,55 @@ export const createTrip = async (data: NewTrip) => {
   return (await trips.create(data)) as Trip;
 };
 
-export const getTrip = (tripId: string): Promise<Trip> => {
+export const fetchTrip = (tripId: string): Promise<Trip> => {
   return trips.getOne<Trip>(tripId);
+};
+
+export const getTrip = async (tripId: string): Promise<Trip> => {
+  try {
+    return await readWithFallback(
+      () => fetchTrip(tripId),
+      async () => {
+        const saved = await getSavedTrip(tripId);
+        return saved && asReadOnly(saved.trip);
+      }
+    );
+  } catch (error) {
+    // Deleted, or no longer shared with this user
+    if ((error as ClientResponseError).status === 404) {
+      await removeSavedTrip(tripId);
+    }
+    throw error;
+  }
+};
+
+const savedTrips = async (include: (endDate: string) => boolean) => {
+  const list = await getSavedTripList();
+  return list?.filter((trip) => include(String(trip.endDate))).map(asReadOnly);
 };
 
 export const listUpcomingTrips = async (): Promise<Trip[]> => {
   const threshold = dayjs().format('YYYY-MM-DD');
-  return trips.getFullList<Trip>({
-    sort: 'startDate',
-    filter: `endDate >= "${threshold}"`,
-  });
+  return readWithFallback(
+    () =>
+      trips.getFullList<Trip>({
+        sort: 'startDate',
+        filter: `endDate >= "${threshold}"`,
+      }),
+    () => savedTrips((endDate) => endDate >= threshold)
+  );
 };
 
 export const listPastTrips = async (): Promise<Trip[]> => {
   const threshold = dayjs().format('YYYY-MM-DD');
-  return trips.getFullList<Trip>({
-    sort: '-endDate',
-    filter: `endDate < "${threshold}"`,
-  });
+  return readWithFallback(
+    () =>
+      trips.getFullList<Trip>({
+        sort: '-endDate',
+        filter: `endDate < "${threshold}"`,
+      }),
+    async () => (await savedTrips((endDate) => endDate < threshold))?.reverse()
+  );
 };
 
 export const listAllTrips = async (): Promise<Trip[]> => {
@@ -59,10 +89,14 @@ export const listTripsByYear = async (year: string): Promise<Trip[]> => {
   });
 };
 
-export const listCollaborators = ({ tripId }: { tripId: string }): Promise<User[]> => {
+export const fetchCollaborators = (tripId: string): Promise<User[]> => {
   return pb.send(`/api/surmai/trip/${tripId}/collaborators`, {
     method: 'GET',
   });
+};
+
+export const listCollaborators = ({ tripId }: { tripId: string }): Promise<User[]> => {
+  return readTripPart(tripId, 'collaborators', () => fetchCollaborators(tripId));
 };
 
 export const updateTrip = (tripId: string, data: Trip) => {
@@ -103,60 +137,6 @@ export const saveTripNotes = (tripId: string, notes: string): Promise<Trip> => {
   return trips.update(tripId, {
     notes: notes,
   });
-};
-
-export const loadEverything = (tripId: string) => {
-  return getTrip(tripId)
-    .then(() => {
-      return getTripAttachments(tripId);
-    })
-    .then((attachments) => {
-      attachments.forEach((attachment) => {
-        const attachmentUrl = getAttachmentUrl(attachment, attachment.file);
-        fetch(attachmentUrl).then(() => {
-          console.log('Attachment ', attachment, ' downloaded');
-        });
-      });
-    })
-    .then(() => {
-      return listTransportations(tripId);
-    })
-    .then((transportations) => {
-      transportations.forEach((tr) => {
-        tr.attachments?.forEach((attachment) => {
-          const attachmentUrl = getAttachmentUrl(tr, attachment);
-          fetch(attachmentUrl).then(() => {
-            console.log('Attachment ', attachment, ' downloaded');
-          });
-        });
-      });
-    })
-    .then(() => {
-      return listLodgings(tripId);
-    })
-    .then((lodgings) => {
-      lodgings.forEach((l) => {
-        l.attachments?.forEach((attachment) => {
-          const attachmentUrl = getAttachmentUrl(l, attachment);
-          fetch(attachmentUrl).then(() => {
-            console.log('Attachment ', attachment, ' downloaded');
-          });
-        });
-      });
-    })
-    .then(() => {
-      return listActivities(tripId);
-    })
-    .then((activities) => {
-      activities.forEach((l) => {
-        l.attachments?.forEach((attachment) => {
-          const attachmentUrl = getAttachmentUrl(l, attachment);
-          fetch(attachmentUrl).then(() => {
-            console.log('Attachment ', attachment, ' downloaded');
-          });
-        });
-      });
-    });
 };
 
 export const exportTripData = async (tripId: string) => {

@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { AuthContext } from '@src/auth/AuthContext';
-import { authRefresh, currentUser, watchUserChanges } from '@src/lib/api';
+import { authRefresh, currentUser, endSession, isSessionRejected, watchUserChanges } from '@src/lib/api';
+import { checkServer } from '@src/lib/offline/connectivity.ts';
 
 import type { User } from '@src/types/auth.ts';
 
@@ -18,8 +19,15 @@ export const SecureRoute = ({ children }: { children: React.ReactNode }) => {
     //Auth Refresh is a POST call and not cached by the service worker, so we need to
     // check if we are offline
     if (!offline && location.pathname !== '/login' && location.pathname !== '/register') {
-      authRefresh().catch(() => {
-        navigate('/login');
+      authRefresh().catch((error) => {
+        // An unreachable server says nothing about the session
+        if (isSessionRejected(error)) {
+          endSession();
+          navigate('/login');
+        } else {
+          // The only request that notices a dead server once the session has expired
+          void checkServer();
+        }
       });
     }
   }, [location, navigate, offline]);
@@ -44,7 +52,11 @@ export const SecureRoute = ({ children }: { children: React.ReactNode }) => {
           setCurrentUser(result.record as User);
           setRenderCount(renderCount + 1);
         })
-        .catch(() => navigate('/login'));
+        .catch((error) => {
+          if (isSessionRejected(error)) {
+            navigate('/login');
+          }
+        });
     } else {
       setRenderCount(renderCount + 1);
     }

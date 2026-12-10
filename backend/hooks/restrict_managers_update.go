@@ -21,6 +21,10 @@ func RestrictManagersUpdate(e *core.RecordRequestEvent) error {
 		return err
 	}
 
+	if err := checkOwnerOnlyFields(e, info); err != nil {
+		return err
+	}
+
 	_, managersInBody := info.Body["managers"]
 	addManagerEmails, _ := info.Body["addManagerEmails"].([]any)
 
@@ -61,4 +65,25 @@ func RestrictManagersUpdate(e *core.RecordRequestEvent) error {
 	}
 
 	return e.Next()
+}
+
+// checkOwnerOnlyFields keeps managers from changing who controls a profile
+// (ownerId) or who else may read it (email). Values are compared rather than
+// looking for the keys, because the app sends the email back with every save.
+func checkOwnerOnlyFields(e *core.RecordRequestEvent, info *core.RequestInfo) error {
+	if info.HasSuperuserAuth() {
+		return nil
+	}
+
+	stored := e.Record.Original()
+	if e.Record.GetString("ownerId") == stored.GetString("ownerId") &&
+		e.Record.GetString("email") == stored.GetString("email") {
+		return nil
+	}
+
+	if info.Auth == nil || info.Auth.Id != stored.GetString("ownerId") {
+		return e.BadRequestError("Only the profile owner can change its owner or email", nil)
+	}
+
+	return nil
 }

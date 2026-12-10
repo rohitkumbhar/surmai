@@ -16,15 +16,14 @@ import (
 )
 
 type Place struct {
-	Name         string            `json:"name"`
-	Latitude     string            `json:"latitude"`
-	Longitude    string            `json:"longitude"`
-	StateCode    string            `json:"state_code"`
-	StateName    string            `json:"state_name"`
-	CountryCode  string            `json:"country_code"`
-	CountryName  string            `json:"country_name"`
-	TimeZone     string            `json:"timezone"`
-	Translations map[string]string `json:"translations"`
+	Name        string `json:"name"`
+	Latitude    string `json:"latitude"`
+	Longitude   string `json:"longitude"`
+	StateCode   string `json:"state_code"`
+	StateName   string `json:"state_name"`
+	CountryCode string `json:"country_code"`
+	CountryName string `json:"country_name"`
+	TimeZone    string `json:"timezone"`
 }
 
 func LoadPlacesDataset(app core.App, finder tzf.F) (int64, error) {
@@ -34,7 +33,7 @@ func LoadPlacesDataset(app core.App, finder tzf.F) (int64, error) {
 		return -1, errors.New("collection `places` does not exists")
 	}
 
-	compressedDatasetsFile, err := os.Open(datasetPath("places-2026-02.json.gz"))
+	compressedDatasetsFile, err := os.Open(datasetPath("places-2026-12-06.json.gz"))
 	if err != nil {
 		return 0, fmt.Errorf("could not read the places dataset: %w", err)
 	}
@@ -76,10 +75,6 @@ func LoadPlacesDataset(app core.App, finder tzf.F) (int64, error) {
 			record.Set("latitude", place.Latitude)
 			record.Set("longitude", place.Longitude)
 			record.Set("asciiName", AsciiName(place.Name))
-
-			if place.Translations != nil {
-				record.Set("translations", place.Translations)
-			}
 
 			if place.TimeZone != "" {
 				record.Set("timezone", place.TimeZone)

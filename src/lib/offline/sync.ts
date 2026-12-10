@@ -1,0 +1,129 @@
+/** Copies trips from the server to this device. Nothing is sent back. */
+import dayjs from 'dayjs';
+
+import { fetchActivities } from '@src/lib/api/pocketbase/activities.ts';
+import { fetchTripAttachments } from '@src/lib/api/pocketbase/attachments.ts';
+import { fetchExpenses } from '@src/lib/api/pocketbase/expenses.ts';
+import { fetchCurrencyConversionRates } from '@src/lib/api/pocketbase/lists.ts';
+import { fetchLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
+import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { fetchTransportations } from '@src/lib/api/pocketbase/transportations.ts';
+import { fetchTripTravellerProfiles } from '@src/lib/api/pocketbase/traveller_profiles.ts';
+import { fetchCollaborators, fetchTrip, getAttachmentUrl, listAllTrips } from '@src/lib/api/pocketbase/trips.ts';
+import {
+  clearSavedData,
+  FILES_CACHE,
+  getSavedTrips,
+  putSavedTrip,
+  putSavedTripList,
+  removeSavedTrip,
+} from '@src/lib/offline/savedData.ts';
+
+import type { SavedTrip } from '@src/lib/offline/savedData.ts';
+
+/** Returns how many of the files could not be stored. */
+const storeFiles = async (urls: string[]) => {
+  if (!globalThis.caches) return urls.length;
+
+  const cache = await caches.open(FILES_CACHE);
+  let missing = 0;
+  for (const url of urls) {
+    try {
+      // File names are unique per upload, so a stored file never goes stale
+      if (await cache.match(url, { ignoreVary: true })) continue;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await cache.put(url, response);
+    } catch (error) {
+      console.log('Could not save file', url, error);
+      missing++;
+    }
+  }
+  return missing;
+};
+
+const download = async (tripId: string): Promise<SavedTrip> => {
+  const trip = await fetchTrip(tripId);
+  const [transportations, lodgings, activities, expenses, attachments, travellers, collaborators] = await Promise.all([
+    fetchTransportations(tripId),
+    fetchLodgings(tripId),
+    fetchActivities(tripId),
+    fetchExpenses(tripId),
+    fetchTripAttachments(tripId),
+    fetchTripTravellerProfiles(trip.travellers || []),
+    fetchCollaborators(tripId),
+  ]);
+
+  const currencies = new Set([
+    'USD',
+    trip.budget?.currency,
+    pb.authStore.record?.currencyCode,
+    ...expenses.map((expense) => expense.cost?.currency),
+  ]);
+  const rates = await fetchCurrencyConversionRates([...currencies].filter((code): code is string => !!code));
+
+  const files = attachments.map((attachment) => getAttachmentUrl(attachment, attachment.file));
+  if (trip.coverImage) {
+    files.push(getAttachmentUrl(trip, trip.coverImage, { thumb: '300x125' }));
+  }
+  const missingFiles = await storeFiles(files);
+
+  const saved = {
+    savedAt: Date.now(),
+    trip,
+    transportations,
+    lodgings,
+    activities,
+    expenses,
+    attachments,
+    travellers,
+    collaborators,
+    rates,
+    files,
+    missingFiles,
+  };
+  await putSavedTrip(saved);
+  return saved;
+};
+
+const running = new Map<string, Promise<SavedTrip>>();
+
+/** Saves a trip. A call made while one is running saves again afterwards. */
+export const saveTrip = (tripId: string): Promise<SavedTrip> => {
+  if (!pb.authStore.isValid) {
+    return Promise.reject(new Error('Not signed in'));
+  }
+
+  const previous = running.get(tripId);
+  const next = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() => download(tripId));
+  running.set(tripId, next);
+  return next.finally(() => {
+    if (running.get(tripId) === next) running.delete(tripId);
+  });
+};
+
+/** Saves every current and upcoming trip, and refreshes the ones already saved. */
+export const saveAllTrips = async () => {
+  if (!pb.authStore.isValid) return;
+
+  // Browsers may otherwise clear the saved data when space runs low
+  await globalThis.navigator?.storage?.persist?.();
+  await clearSavedData({ keepCurrentUser: true });
+
+  const trips = await listAllTrips();
+  await putSavedTripList(trips);
+
+  // Drop trips that were deleted or are no longer shared with this user
+  const saved = new Set((await getSavedTrips()).map((entry) => entry.trip.id));
+  const current = new Set(trips.map((trip) => trip.id));
+  for (const tripId of saved) {
+    if (!current.has(tripId)) await removeSavedTrip(tripId);
+  }
+
+  const today = dayjs().format('YYYY-MM-DD');
+  for (const trip of trips) {
+    if (trip.endDate >= today || saved.has(trip.id)) {
+      await saveTrip(trip.id).catch((error) => console.log('Could not save trip', trip.id, error));
+    }
+  }
+};

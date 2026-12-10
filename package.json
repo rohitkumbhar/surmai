@@ -1,7 +1,7 @@
 {
   "name": "surmai",
   "private": true,
-  "version": "0.6.2",
+  "version": "0.6.3",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:go": "cd backend && go test -race ./...",
+    "test:go": "cd backend && GOEXPERIMENT=nojsonv2 go test -race ./...",
     "test:go:coverage": "backend/scripts/coverage.sh",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

@@ -88,6 +88,31 @@ func TestOnlyProfileOwnerCanChangeManagers(t *testing.T) {
 		traveller, 200, []string{`"managers":[]`})
 }
 
+// The owner field says who controls a profile and the email says who may read
+// it, so a manager must not be able to change either.
+func TestOnlyProfileOwnerCanChangeOwnerOrEmail(t *testing.T) {
+	url := records("traveller_profiles") + "/" + profileId
+	patch := func(name, body string) request {
+		return request{name: name, method: http.MethodPatch, url: url, body: body}
+	}
+
+	// the owner is a manager of the traveller's profile
+	testScenario(t, patch("manager takes ownership", fmt.Sprintf(`{"ownerId":%q}`, ownerId)), owner, 400, nil)
+	testScenario(t, patch("manager takes ownership with a modifier", fmt.Sprintf(`{"ownerId+":%q}`, ownerId)), owner, 400, nil)
+	testScenario(t, patch("manager changes the email", `{"email":"stranger@example.com"}`), owner, 400, nil)
+
+	// the app sends the email back with every save
+	testScenario(t, patch("manager saves with the email unchanged", `{"email":"traveller@example.com","legalName":"Renamed"}`),
+		owner, 200, []string{`"legalName":"Renamed"`})
+
+	testScenario(t, patch("profile owner changes the email", `{"email":"moved@example.com"}`),
+		traveller, 200, []string{`"email":"moved@example.com"`})
+	testScenario(t, patch("profile owner hands over the profile", fmt.Sprintf(`{"ownerId":%q}`, ownerId)),
+		traveller, 200, []string{`"ownerId":"` + ownerId + `"`})
+	testScenario(t, patch("superuser reassigns the profile", fmt.Sprintf(`{"ownerId":%q}`, strangerId)),
+		superuser, 200, []string{`"ownerId":"` + strangerId + `"`})
+}
+
 func TestNotificationAccessRules(t *testing.T) {
 	base := records("notifications")
 
@@ -115,6 +140,21 @@ func TestNotificationAccessRules(t *testing.T) {
 		name: "create for the owner", method: http.MethodPost, url: base,
 		body: fmt.Sprintf(`{"userId":%q,"subject":"Note to self"}`, ownerId),
 	})
+}
+
+// Update rules are checked against the stored record, so the recipient needs its
+// own guard. Without it anyone could write a notification into another inbox.
+func TestNotificationCannotBeReaddressed(t *testing.T) {
+	url := records("notifications") + "/" + notificationId
+	patch := func(name, body string) request {
+		return request{name: name, method: http.MethodPatch, url: url, body: body}
+	}
+
+	testScenario(t, patch("recipient re-addresses it", fmt.Sprintf(`{"userId":%q}`, strangerId)), owner, 404, nil)
+	testScenario(t, patch("recipient re-addresses it with a modifier", fmt.Sprintf(`{"userId+":%q}`, strangerId)), owner, 404, nil)
+
+	testScenario(t, patch("recipient sends the same userId", fmt.Sprintf(`{"userId":%q,"read":true}`, ownerId)),
+		owner, 200, []string{`"read":true`})
 }
 
 func TestUserAccessRules(t *testing.T) {

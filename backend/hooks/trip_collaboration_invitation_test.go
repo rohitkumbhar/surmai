@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
@@ -216,6 +217,160 @@ func TestOnlyTheRecipientCanAnswerAnInvitation(t *testing.T) {
 			reloaded, _ := app.FindRecordById("trips", trip.Id)
 			if collaborators := reloaded.GetStringSlice("collaborators"); len(collaborators) != 0 {
 				t.Errorf("collaborators = %v, want none", collaborators)
+			}
+		})
+	}
+}
+
+// invite sends an invitation from the owner and returns the stored record.
+func invite(t testing.TB, app *tests.TestApp, owner *core.Record, email, tripId string) *core.Record {
+	t.Helper()
+
+	recorder := testutil.NewClient(t, app).Request(http.MethodPost, "/api/collections/invitations/records",
+		inviteBody(email, tripId), owner)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("could not create the invitation: %s", testutil.Body(t, recorder))
+	}
+	return invitationFor(t, app, email)
+}
+
+func answer(t testing.TB, app *tests.TestApp, invitation, actor *core.Record, body string) int {
+	t.Helper()
+
+	return testutil.NewClient(t, app).Request(http.MethodPatch,
+		"/api/collections/invitations/records/"+invitation.Id, body, actor).Code
+}
+
+func collaboratorsOf(t testing.TB, app *tests.TestApp, trip *core.Record) []string {
+	t.Helper()
+
+	reloaded, err := app.FindRecordById("trips", trip.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reloaded.GetStringSlice("collaborators")
+}
+
+// GHSA-rjmm-488v-g6fj: anybody can invite themselves to a trip of their own, so
+// an invitation that can be pointed elsewhere gives access to any trip.
+func TestAnInvitationCannotBeMovedToAnotherTrip(t *testing.T) {
+	app := testutil.NewApp(t)
+	victim := testutil.CreateUser(t, app, "victim@example.com")
+	attacker := testutil.CreateUser(t, app, "attacker@example.com")
+	private := testutil.CreateTrip(t, app, victim, nil)
+	own := testutil.CreateTrip(t, app, attacker, nil)
+	invitation := invite(t, app, attacker, "attacker@example.com", own.Id)
+
+	assertUntouched := func(t *testing.T) {
+		t.Helper()
+		if got := collaboratorsOf(t, app, private); len(got) != 0 {
+			t.Errorf("collaborators of the private trip = %v, want none", got)
+		}
+		if got := invitationFor(t, app, "attacker@example.com").GetString("trip"); got != own.Id {
+			t.Errorf("invitation trip = %q, want %q", got, own.Id)
+		}
+	}
+
+	for name, body := range map[string]string{
+		"while accepting":  fmt.Sprintf(`{"status":"accepted","trip":%q}`, private.Id),
+		"before accepting": fmt.Sprintf(`{"trip":%q}`, private.Id),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if code := answer(t, app, invitation, attacker, body); code != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", code)
+			}
+			assertUntouched(t)
+		})
+	}
+
+	t.Run("in a batch request", func(t *testing.T) {
+		body := fmt.Sprintf(`{"requests":[{"method":"PATCH","url":"/api/collections/invitations/records/%s",`+
+			`"body":{"status":"accepted","trip":%q}}]}`, invitation.Id, private.Id)
+		recorder := testutil.NewClient(t, app).Request(http.MethodPost, "/api/batch", body, attacker)
+		if recorder.Code != http.StatusBadRequest {
+			t.Errorf("status = %d, want 400", recorder.Code)
+		}
+		assertUntouched(t)
+	})
+}
+
+func TestOnlyTheStatusOfAnInvitationCanBeChanged(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	invitee := testutil.CreateUser(t, app, "invitee@example.com")
+	trip := testutil.CreateTrip(t, app, owner, nil)
+	invitation := invite(t, app, owner, "invitee@example.com", trip.Id)
+
+	for name, body := range map[string]string{
+		"recipient": `{"status":"accepted","recipientEmail":"other@example.com"}`,
+		"sender":    fmt.Sprintf(`{"status":"accepted","from":%q}`, invitee.Id),
+		"expiry":    `{"status":"accepted","expiresOn":"2999-01-01 00:00:00.000Z"}`,
+		"metadata":  `{"status":"accepted","metadata":{"trip":{"name":"x"}}}`,
+		"message":   `{"status":"accepted","message":"x"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if code := answer(t, app, invitation, invitee, body); code != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", code)
+			}
+			if got := collaboratorsOf(t, app, trip); len(got) != 0 {
+				t.Errorf("collaborators = %v, want none", got)
+			}
+		})
+	}
+}
+
+func TestARemovedCollaboratorCannotAcceptTheSameInvitationAgain(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	invitee := testutil.CreateUser(t, app, "invitee@example.com")
+	trip := testutil.CreateTrip(t, app, owner, nil)
+	invitation := invite(t, app, owner, "invitee@example.com", trip.Id)
+
+	if code := answer(t, app, invitation, invitee, `{"status":"accepted"}`); code != http.StatusOK {
+		t.Fatalf("accepting returned %d", code)
+	}
+	reloaded, err := app.FindRecordById("trips", trip.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded.Set("collaborators", []string{})
+	if err := app.Save(reloaded); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := answer(t, app, invitation, invitee, `{"status":"accepted"}`); code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", code)
+	}
+	if got := collaboratorsOf(t, app, trip); len(got) != 0 {
+		t.Errorf("collaborators = %v, want none", got)
+	}
+}
+
+func TestOnlyAnOpenAndCurrentInvitationCanBeAnswered(t *testing.T) {
+	for name, fields := range map[string]map[string]any{
+		"rejected":       {"status": "rejected"},
+		"marked expired": {"status": "expired"},
+		// the cleanup job only runs hourly
+		"past its expiry": {"expiresOn": testutil.Ago(time.Minute)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := testutil.NewApp(t)
+			owner := testutil.CreateUser(t, app, "owner@example.com")
+			invitee := testutil.CreateUser(t, app, "invitee@example.com")
+			trip := testutil.CreateTrip(t, app, owner, nil)
+			invitation := invite(t, app, owner, "invitee@example.com", trip.Id)
+			for field, value := range fields {
+				invitation.Set(field, value)
+			}
+			if err := app.Save(invitation); err != nil {
+				t.Fatal(err)
+			}
+
+			if code := answer(t, app, invitation, invitee, `{"status":"accepted"}`); code != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", code)
+			}
+			if got := collaboratorsOf(t, app, trip); len(got) != 0 {
+				t.Errorf("collaborators = %v, want none", got)
 			}
 		})
 	}

@@ -1,5 +1,4 @@
 import { Button, Menu, rem, Text } from '@mantine/core';
-import { useLocalStorage } from '@mantine/hooks';
 import { openConfirmModal, openContextModal } from '@mantine/modals';
 import {
   IconCalendar,
@@ -12,7 +11,6 @@ import {
   IconTrash,
   IconUsers,
 } from '@tabler/icons-react';
-import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -24,10 +22,10 @@ import {
   listLodgings,
   listTransportations,
   listTripTravellerProfiles,
-  loadEverything,
   uploadTripCoverImage,
 } from '@src/lib/api';
 import { showDeleteNotification, showErrorNotification, showInfoNotification } from '@src/lib/notifications.tsx';
+import { saveTrip } from '@src/lib/offline/sync.ts';
 
 
 const loadPdfGenerator = () => import('@src/components/trip/itinerary/pdfGenerator.ts');
@@ -37,12 +35,8 @@ import type { Trip } from '@src/types/trips.ts';
 export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => void }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { isMobile } = useSurmaiContext();
+  const { isMobile, offline } = useSurmaiContext();
   const { user } = useCurrentUser();
-
-  const [, setOfflineCacheTimestamp] = useLocalStorage<string | null>({
-    key: `offline-cache-timestamp-${trip.id}`,
-  });
 
   return (
     <Menu>
@@ -122,10 +116,11 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
         </Menu.Item>
         <Menu.Divider />
         <Menu.Item
+          disabled={offline}
           onClick={() => {
-            loadEverything(trip.id)
-              .then(() => {
-                setOfflineCacheTimestamp(dayjs().format('L LT'));
+            saveTrip(trip.id)
+              .then((saved) => {
+                if (saved.missingFiles > 0) throw new Error('Some files could not be downloaded');
                 showInfoNotification({
                   title: t('offline_access', 'Offline Access'),
                   message: t('offline_access_enabled', 'Data for {{tripName}} has been added to the cache', {
@@ -134,7 +129,6 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
                 });
               })
               .catch((err) => {
-                setOfflineCacheTimestamp(null);
                 showErrorNotification({
                   error: err,
                   title: t('offline_access', 'Offline Access'),
@@ -146,10 +140,11 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
           }}
           leftSection={<IconDownload style={{ width: rem(16), height: rem(16) }} stroke={1.5} />}
         >
-          {t('enable_offline', 'Enable Offline')}
+          {t('save_offline_now', 'Save for offline')}
         </Menu.Item>
         <Menu.Divider />
         <Menu.Item
+          disabled={offline}
           onClick={() => {
             openContextModal({
               modal: 'exportTripModal',
@@ -167,6 +162,7 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
           {t('export_trip', 'Export Trip')}
         </Menu.Item>
         <Menu.Item
+          disabled={offline}
           onClick={() => {
             openContextModal({
               modal: 'exportTripCalendarModal',

@@ -1,6 +1,4 @@
-import { Alert, Container, Group, LoadingOverlay, Tabs, Text } from '@mantine/core';
-import { useDisclosure, useLocalStorage } from '@mantine/hooks';
-import { IconRefresh, IconWifiOff } from '@tabler/icons-react';
+import { Container, Group, LoadingOverlay, Tabs, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
@@ -8,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Header } from '@src/components/nav/Header.tsx';
+import { TripOfflineStatus } from '@src/components/offline/TripOfflineStatus.tsx';
 import { TripAttachments } from '@src/components/trip/attachments/TripAttachments.tsx';
 import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
 import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx';
@@ -18,7 +16,9 @@ import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
 import { TabsList } from '@src/components/util/TabsList.tsx';
 import { getTrip, getTripAttachments, listExpenses, listTripTravellerProfiles } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
-import { formatDate, formatDateTime } from '@src/lib/time.ts';
+import { asReadOnly, NotSavedError } from '@src/lib/offline/readWithFallback.ts';
+import { saveTrip } from '@src/lib/offline/sync.ts';
+import { formatDate } from '@src/lib/time.ts';
 
 import type { Attachment, Expense, TravellerProfile, Trip } from '@src/types/trips.ts';
 
@@ -29,13 +29,12 @@ export const ViewTrip = () => {
   usePageTitle(docTitle);
 
   const { offline } = useSurmaiContext();
-  const { user } = useCurrentUser();
   const { tripId } = useParams();
   const { t, i18n } = useTranslation();
   const {
     isPending,
-    isError,
-    data: trip,
+    data: liveTrip,
+    dataUpdatedAt: tripUpdatedAt,
     error,
     refetch: refetchTrip,
   } = useQuery<Trip>({
@@ -47,6 +46,7 @@ export const ViewTrip = () => {
     data: tripAttachments,
     refetch: refetchAttachments,
     isPending: attachmentsPending,
+    dataUpdatedAt: attachmentsUpdatedAt,
   } = useQuery<Attachment[]>({
     queryKey: ['getTripAttachments', tripId],
     queryFn: () => getTripAttachments(tripId || ''),
@@ -56,10 +56,21 @@ export const ViewTrip = () => {
     data: expenses,
     isPending: expensesPending,
     refetch: refetchExpenses,
+    dataUpdatedAt: expensesUpdatedAt,
   } = useQuery<Expense[]>({
     queryKey: ['listExpenses', tripId],
     queryFn: () => listExpenses(tripId || ''),
   });
+
+  // Nothing can be changed without the server
+  const trip = useMemo(() => (offline && liveTrip ? asReadOnly(liveTrip) : liveTrip), [offline, liveTrip]);
+
+  // Refresh the saved copy whenever the data on screen was fetched again
+  useEffect(() => {
+    if (!offline && tripId && tripUpdatedAt) {
+      saveTrip(tripId).catch((err) => console.log('Could not save trip for offline use', err));
+    }
+  }, [offline, tripId, tripUpdatedAt, attachmentsUpdatedAt, expensesUpdatedAt]);
 
   const expenseMap = useMemo(() => {
     const map = new Map<string, Expense>();
@@ -73,11 +84,6 @@ export const ViewTrip = () => {
     queryKey: ['listTripTravellerProfiles', tripId],
     queryFn: () => listTripTravellerProfiles(trip?.travellers || []),
     enabled: !!trip,
-  });
-
-  const [showAlert, { close: closeAlert }] = useDisclosure(true);
-  const [offlineCacheTimestamp] = useLocalStorage<string | null>({
-    key: `offline-cache-timestamp-${tripId}`,
   });
 
   const tabs = [
@@ -120,7 +126,14 @@ export const ViewTrip = () => {
     return <LoadingOverlay visible={true} zIndex={1000} overlayProps={{ radius: 'sm', blur: 2 }} />;
   }
 
-  if (isError) {
+  if (!trip) {
+    if (error instanceof NotSavedError) {
+      return (
+        <Container py={'sm'} size="xl" px={0}>
+          <TripOfflineStatus tripId={tripId || ''} />
+        </Container>
+      );
+    }
     throw error;
   }
 
@@ -129,8 +142,10 @@ export const ViewTrip = () => {
   return (
     <Container py={'sm'} size="xl" px={0}>
       <Header>
-        <Group mt={'md'}>
-          <Text size={'md'}>{trip?.name}</Text>
+        <Group mt={'md'} wrap="nowrap">
+          <Text size={'md'} lineClamp={1}>
+            {trip?.name}
+          </Text>
           <Text size={'sm'} visibleFrom={'sm'} c={'dimmed'}>
             {singleDay
               ? `${formatDate(i18n.language, trip.startDate)}`
@@ -139,51 +154,7 @@ export const ViewTrip = () => {
         </Group>
       </Header>
 
-      {!offline && offlineCacheTimestamp && showAlert && (
-        <Alert
-          variant="light"
-          title={t('offline_access', 'Offline Access')}
-          icon={<IconRefresh />}
-          mb="sm"
-          onClose={closeAlert}
-          withCloseButton
-          closeButtonLabel={t('dismiss', 'Dismiss')}
-        >
-          {t('offline_sync_status', 'Trip data was synced to this device at {{offlineCacheTimestamp}}', {
-            offlineCacheTimestamp: formatDateTime(offlineCacheTimestamp, user),
-          })}
-        </Alert>
-      )}
-
-      {offline && offlineCacheTimestamp && showAlert && (
-        <Alert
-          variant="light"
-          title={t('offline', 'Offline')}
-          icon={<IconWifiOff />}
-          mb="sm"
-          onClose={closeAlert}
-          withCloseButton
-          closeButtonLabel={t('dismiss', 'Dismiss')}
-        >
-          {t('offline_data_display', 'Showing trip data synced at {{offlineCacheTimestamp}}', {
-            offlineCacheTimestamp: offlineCacheTimestamp,
-          })}
-        </Alert>
-      )}
-
-      {offline && !offlineCacheTimestamp && showAlert && (
-        <Alert
-          variant="light"
-          title={t('offline', 'Offline')}
-          icon={<IconWifiOff />}
-          mb="sm"
-          onClose={closeAlert}
-          withCloseButton
-          closeButtonLabel={t('dismiss', 'Dismiss')}
-        >
-          {t('offline_no_data', 'Trip data may not be available.')}
-        </Alert>
-      )}
+      <TripOfflineStatus tripId={trip.id} />
 
       <Tabs value={activeTab} onChange={(tabValue) => setActiveTab(tabValue || 'organization')} keepMounted={false}>
         <TabsList tabs={tabs} changeTabFn={setActiveTab} activeTab={activeTab} />
