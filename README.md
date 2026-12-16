@@ -84,6 +84,10 @@ http://surmai.app/documentation/installation
 
 [![Deploy on RepoCloud](https://d16t0pc4846x52.cloudfront.net/deploylobe.svg)](https://repocloud.io/details/Surmai/)
 
+[![Self-host on Simafri](https://www.simafri.com/assets/img/self-host-on-simafri.svg)](https://www.simafri.com/en/guides/self-host-surmai/)
+
+A step-by-step guide rather than a one-click deploy: the Docker image on a managed VPS behind Caddy, with the administrator set in `.env` before the first start, public sign-up closed in the settings and at the proxy while invitations keep working, and backups of `pb_data`.
+
 # Credits
 
 ## PocketBase
