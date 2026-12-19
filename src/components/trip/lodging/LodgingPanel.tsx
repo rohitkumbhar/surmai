@@ -1,7 +1,7 @@
 import { Card, Container, Flex, LoadingOverlay, Modal, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
@@ -94,7 +94,7 @@ export const LodgingPanel = ({
           ))}
         {data.map((t: Lodging) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               <GenericLodgingData
                 refetch={refetchData}
                 trip={trip}
@@ -103,7 +103,7 @@ export const LodgingPanel = ({
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
               />
-            </Fragment>
+            </div>
           );
         })}
       </Stack>

@@ -19,6 +19,7 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 		"signupsEnabled":            signupsEnabled(e),
 		"emailVerificationRequired": emailVerificationRequired(e),
 		"version":                   version,
+		"mapTiles":                  settings.FetchMapTiles(e.App),
 	}
 	return e.JSON(http.StatusOK, data)
 

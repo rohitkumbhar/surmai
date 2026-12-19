@@ -34,6 +34,12 @@ setup('seed the test backend', async ({ request, baseURL }) => {
     model: 'mock-model',
   });
 
+  // Maps load their tiles from the mock server, not from OpenStreetMap.
+  await api.writeSetting('map_tiles', {
+    url: `${mockServices}/tiles/{z}/{x}/{y}.png`,
+    attribution: 'Test tiles',
+  });
+
   const existing = await api.listRecords('users', { filter: `email="${defaultUser.email}"` });
   if (existing.totalItems === 0) {
     await api.createUser(defaultUser.email, defaultUser.password, 'Default Test User');

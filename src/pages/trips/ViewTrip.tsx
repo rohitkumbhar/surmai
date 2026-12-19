@@ -11,6 +11,7 @@ import { TripOfflineStatus } from '@src/components/offline/TripOfflineStatus.tsx
 import { TripAttachments } from '@src/components/trip/attachments/TripAttachments.tsx';
 import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
 import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx';
+import { TripMap } from '@src/components/trip/map/TripMap.tsx';
 import { TripNotes } from '@src/components/trip/notes/TripNotes.tsx';
 import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
 import { TripHero } from '@src/components/trip/TripHero.tsx';
@@ -99,6 +100,10 @@ export const ViewTrip = () => {
       value: t('itinerary', 'Itinerary'),
     },
     {
+      key: 'map',
+      value: t('trip_map', 'Map'),
+    },
+    {
       key: 'attachments',
       value: t('attachments', 'Attachments'),
     },
@@ -176,6 +181,9 @@ export const ViewTrip = () => {
         </Tabs.Panel>
         <Tabs.Panel value="itinerary">
           <ItineraryView trip={trip} tripTravellers={tripTravellers} />
+        </Tabs.Panel>
+        <Tabs.Panel value="map">
+          <TripMap trip={trip} />
         </Tabs.Panel>
         <Tabs.Panel value="attachments">
           <TripAttachments

@@ -14,6 +14,11 @@ export type SmtpSettings = {
   applicationUrl?: string;
 };
 
+export type MapTilesSettings = {
+  url: string;
+  attribution: string;
+};
+
 export type SiteSettings = {
   demoMode: boolean;
   emailEnabled: boolean;
@@ -21,4 +26,5 @@ export type SiteSettings = {
   emailVerificationRequired?: boolean;
   offline: boolean;
   version: VersionInfo;
+  mapTiles?: MapTilesSettings;
 };

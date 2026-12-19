@@ -5,6 +5,7 @@
  *   /adsbdb   the adsbdb flight route API
  *   /openai   an OpenAI compatible Responses API, for the assistant
  *   /rates    the exchange rate API
+ *   /tiles    map tiles, every one the same blank square
  *
  * Responses are canned. Add a route rather than reaching for the real service.
  */
@@ -74,6 +75,12 @@ const responsesReply = (text) => ({
   ],
 });
 
+// A 1x1 light grey PNG, served for every map tile.
+const blankTile = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4/v37fwAJ+wP9BUNFygAAAABJRU5ErkJggg==',
+  'base64'
+);
+
 const readBody = (request) =>
   new Promise((resolve) => {
     let body = '';
@@ -112,6 +119,11 @@ const server = createServer(async (request, response) => {
       base_code: 'USD',
       rates: { USD: 1, EUR: 0.9, GBP: 0.8, JPY: 150 },
     });
+  }
+
+  if (/^\/tiles\/\d+\/\d+\/\d+\.png$/.test(url.pathname)) {
+    response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': blankTile.length });
+    return response.end(blankTile);
   }
 
   if (url.pathname === '/health') {

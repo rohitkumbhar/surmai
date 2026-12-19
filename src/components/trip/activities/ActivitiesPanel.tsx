@@ -1,7 +1,6 @@
 import { Card, Container, Flex, LoadingOverlay, Modal, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
@@ -91,7 +90,7 @@ export const ActivitiesPanel = ({
           )}
           {data.map((t: Activity) => {
             return (
-              <Fragment key={t.id}>
+              <div key={t.id} id={`trip-entry-${t.id}`}>
                 <GenericActivityData
                   refetch={refetchData}
                   trip={trip}
@@ -100,7 +99,7 @@ export const ActivitiesPanel = ({
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
                 />
-              </Fragment>
+              </div>
             );
           })}
         </Stack>

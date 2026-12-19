@@ -1,7 +1,7 @@
 import { Card, Container, Flex, LoadingOverlay, Modal, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
@@ -210,7 +210,7 @@ export const TransportationPanel = ({
         )}
         {tickets.map((t: Transportation) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               {t.type === 'flight' && (
                 <FlightData
                   refetch={refetchData}
@@ -281,7 +281,7 @@ export const TransportationPanel = ({
                   tripTravellers={tripTravellers}
                 />
               )}
-            </Fragment>
+            </div>
           );
         })}
       </Stack>
@@ -295,7 +295,7 @@ export const TransportationPanel = ({
         )}
         {rentalAgreements.map((t: Transportation) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               <CarRentalData
                 refetch={refetchData}
                 trip={trip}
@@ -304,7 +304,7 @@ export const TransportationPanel = ({
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
               />
-            </Fragment>
+            </div>
           );
         })}
       </Stack>
@@ -318,7 +318,7 @@ export const TransportationPanel = ({
         )}
         {parkingEntries.map((t: Transportation) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               <ParkingData
                 refetch={refetchData}
                 trip={trip}
@@ -327,7 +327,7 @@ export const TransportationPanel = ({
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
               />
-            </Fragment>
+            </div>
           );
         })}
       </Stack>

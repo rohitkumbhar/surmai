@@ -21,10 +21,11 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker, Popup } from 'react-leaflet';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import 'leaflet/dist/leaflet.css';
+import { SurmaiTileLayer } from '@src/components/maps/SurmaiTileLayer';
 import { Header } from '@src/components/nav/Header';
 import { formatCost } from '@src/components/trip/expenses/helper';
 import { listAllTrips } from '@src/lib/api';
@@ -301,10 +302,7 @@ const TravelBoard = () => {
 
             <Card withBorder radius="md" p="0" style={{ height: '400px', overflow: 'hidden' }}>
               <MapContainer center={[20, 0]} zoom={2} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
+                <SurmaiTileLayer />
                 {filteredData.markers.map(({ place, tripId, tripName }) => (
                   <Marker key={place.id} position={[parseFloat(place.latitude!), parseFloat(place.longitude!)]}>
                     <Popup>

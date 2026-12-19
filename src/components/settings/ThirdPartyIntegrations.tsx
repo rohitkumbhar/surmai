@@ -3,6 +3,7 @@ import { IconAlien } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { FlightInfoProviderSettings } from '@src/components/settings/FlightInfoProviderSettings.tsx';
+import { MapSettings } from '@src/components/settings/MapSettings.tsx';
 
 export const ThirdPartyIntegrations = () => {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export const ThirdPartyIntegrations = () => {
         </Alert>
       </Card>
       <FlightInfoProviderSettings />
+      <MapSettings />
     </Stack>
   );
 };

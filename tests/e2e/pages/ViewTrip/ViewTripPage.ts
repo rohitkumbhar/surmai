@@ -28,7 +28,7 @@ export class ViewTripPage {
   /**
    * Switch to a specific tab
    */
-  async switchToTab(tabName: 'Organization' | 'Itinerary' | 'Attachments' | 'Notes') {
+  async switchToTab(tabName: 'Organization' | 'Itinerary' | 'Map' | 'Attachments' | 'Notes') {
     await this.page.getByRole('tab', { name: tabName }).click();
   }
 

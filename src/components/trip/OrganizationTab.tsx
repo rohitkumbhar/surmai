@@ -1,6 +1,8 @@
 import { Accordion, Group, rem, Text } from '@mantine/core';
 import { IconBed, IconCalendar, IconInfoSquare, IconPlane } from '@tabler/icons-react';
 import { t } from 'i18next';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { ActivitiesPanel } from '@src/components/trip/activities/ActivitiesPanel';
 import { BasicInfo } from '@src/components/trip/basic/BasicInfo';
@@ -22,8 +24,33 @@ export const OrganizationTab = ({
   tripTravellers?: TravellerProfile[];
   refetchTrip: () => void;
 }) => {
+  // A link from the trip map opens the entry's section and scrolls to the entry
+  const [searchParams] = useSearchParams();
+  const section = searchParams.get('section');
+  const entryId = searchParams.get('entry');
+  useEffect(() => {
+    if (!entryId) {
+      return;
+    }
+    let tries = 0;
+    const timer = setInterval(() => {
+      const element = document.getElementById(`trip-entry-${entryId}`);
+      if (element || ++tries > 40) {
+        clearInterval(timer);
+        element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [entryId]);
+
   return (
-    <Accordion chevronPosition="right" variant="separated" multiple={true} mt={'sm'}>
+    <Accordion
+      chevronPosition="right"
+      variant="separated"
+      multiple={true}
+      mt={'sm'}
+      defaultValue={section ? [section] : undefined}
+    >
       <Accordion.Item value={'basic_info'} key={'basic_info'}>
         <Accordion.Control
           icon={
