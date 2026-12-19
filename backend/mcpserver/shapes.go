@@ -118,12 +118,19 @@ type ExpenseTotals struct {
 
 // zone returns the user's time zone, or UTC when it is not set or unknown.
 func zone(user *core.Record) *time.Location {
+	loc, _ := profileZone(user)
+	return loc
+}
+
+// profileZone returns the time zone in the user's profile, and whether there
+// is one: without it the tools fall back to UTC.
+func profileZone(user *core.Record) (*time.Location, bool) {
 	if name := user.GetString("timezone"); name != "" {
 		if loc, err := time.LoadLocation(name); err == nil {
-			return loc
+			return loc, true
 		}
 	}
-	return time.UTC
+	return time.UTC, false
 }
 
 func formatTime(dt types.DateTime, loc *time.Location) string {

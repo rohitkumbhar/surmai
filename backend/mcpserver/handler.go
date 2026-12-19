@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -16,7 +17,7 @@ const Path = "/api/surmai/mcp"
 
 const instructions = `Surmai is a family travel organizer. These tools read the trips of the signed-in user: trips they own, trips shared with them as a collaborator, and trips they are listed on as a traveller.
 Start with list_trips to find a trip id. get_trip returns everything about one trip, get_itinerary lays it out day by day, and list_expenses gives the spending with totals.
-Times are in the user's time zone unless a tool says otherwise.`
+Dates and times are in the time zone set in the user's Surmai profile, or UTC when they have not set one; every tool that returns times names that zone in its timezone field, and each time carries its UTC offset. When you tell the user a date or time, say which time zone it is in.`
 
 // Handler serves the MCP endpoint. It is a PocketBase route action.
 type Handler struct {
@@ -89,17 +90,12 @@ func verifier(app core.App) auth.TokenVerifier {
 		}
 
 		info := &auth.TokenInfo{UserID: user.Id, Extra: map[string]any{"tokenId": tokenRecord.Id}}
-		if expiresAt := tokenRecord.GetDateTime("expiresAt"); !expiresAt.IsZero() {
-			info.Expiration = expiresAt.Time()
-		}
+		info.Expiration = FetchSettings(app).expiry(tokenRecord)
 		return info, nil
 	}
 }
 
 // ---- token routes
-
-// maxTokenDays is the longest a token can be made to last.
-const maxTokenDays = 366
 
 // CreateToken creates a personal access token for the signed-in user and
 // returns the secret, which is shown once.
@@ -107,7 +103,8 @@ func CreateToken(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "users" {
 		return e.ForbiddenError("Only users can create MCP tokens.", nil)
 	}
-	if !FetchSettings(e.App).Enabled {
+	settings := FetchSettings(e.App)
+	if !settings.Enabled {
 		return e.ForbiddenError("The MCP server is turned off on this site.", nil)
 	}
 
@@ -121,8 +118,12 @@ func CreateToken(e *core.RequestEvent) error {
 	if body.Name == "" {
 		return e.BadRequestError("A name is required.", nil)
 	}
-	if body.ExpiresInDays < 0 || body.ExpiresInDays > maxTokenDays {
-		return e.BadRequestError("expiresInDays must be between 0, for a token that does not expire, and 366.", nil)
+	if settings.MaxTokenDays == 0 {
+		if body.ExpiresInDays < 0 || body.ExpiresInDays > MaxTokenDaysLimit {
+			return e.BadRequestError(fmt.Sprintf("expiresInDays must be between 0, for a token that does not expire, and %d.", MaxTokenDaysLimit), nil)
+		}
+	} else if body.ExpiresInDays < 1 || body.ExpiresInDays > settings.MaxTokenDays {
+		return e.BadRequestError(fmt.Sprintf("Tokens on this site must expire within %d days: expiresInDays must be between 1 and %d.", settings.MaxTokenDays, settings.MaxTokenDays), nil)
 	}
 
 	var expiresAt time.Time
@@ -145,12 +146,20 @@ func CreateToken(e *core.RequestEvent) error {
 	})
 }
 
-// Status tells a signed-in user whether the MCP server is on, and which tools it offers.
+// Status tells a signed-in user whether the MCP server is on, which tools it
+// offers, how long their tokens may last, and the time zone the tools use for them.
 func Status(e *core.RequestEvent) error {
 	settings := FetchSettings(e.App)
-	return e.JSON(http.StatusOK, map[string]any{
+	status := map[string]any{
 		"enabled":           settings.Enabled,
 		"writeToolsEnabled": settings.Enabled && settings.WriteToolsEnabled,
+		"maxTokenDays":      settings.MaxTokenDays,
 		"path":              Path,
-	})
+	}
+	if e.Auth != nil && e.Auth.Collection().Name == "users" {
+		loc, fromProfile := profileZone(e.Auth)
+		status["timezone"] = loc.String()
+		status["timezoneFromProfile"] = fromProfile
+	}
+	return e.JSON(http.StatusOK, status)
 }

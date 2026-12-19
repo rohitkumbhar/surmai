@@ -70,7 +70,8 @@ func NewToken(app core.App, user *core.Record, name string, expiresAt time.Time)
 }
 
 // UserForToken returns the user a token belongs to. It fails with
-// ErrInvalidToken unless the token exists, has not expired, and its user is
+// ErrInvalidToken unless the token exists, has not expired (by its own expiry
+// or the site's lifetime limit), and its user is
 // still allowed to sign in, for example with a verified email when the site
 // requires one.
 func UserForToken(app core.App, token string) (*core.Record, *core.Record, error) {
@@ -83,8 +84,7 @@ func UserForToken(app core.App, token string) (*core.Record, *core.Record, error
 		return nil, nil, ErrInvalidToken
 	}
 
-	expiresAt := tokenRecord.GetDateTime("expiresAt")
-	if !expiresAt.IsZero() && expiresAt.Time().Before(time.Now()) {
+	if expires := FetchSettings(app).expiry(tokenRecord); !expires.IsZero() && expires.Before(time.Now()) {
 		return nil, nil, ErrInvalidToken
 	}
 

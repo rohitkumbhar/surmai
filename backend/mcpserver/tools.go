@@ -343,6 +343,7 @@ type ListExpensesOutput struct {
 	TripName string        `json:"tripName"`
 	Expenses []Expense     `json:"expenses"`
 	Totals   ExpenseTotals `json:"totals" jsonschema:"totals of the listed expenses"`
+	Timezone string        `json:"timezone" jsonschema:"the time zone the dates are in"`
 }
 
 func listExpenses(_ context.Context, c *caller, in ListExpensesInput) (ListExpensesOutput, error) {
@@ -369,7 +370,7 @@ func listExpenses(_ context.Context, c *caller, in ListExpensesInput) (ListExpen
 		}
 	}
 
-	out := ListExpensesOutput{TripId: trip.Id, TripName: trip.GetString("name"), Expenses: []Expense{}}
+	out := ListExpensesOutput{TripId: trip.Id, TripName: trip.GetString("name"), Expenses: []Expense{}, Timezone: loc.String()}
 	for _, r := range filtered {
 		out.Expenses = append(out.Expenses, toExpense(r, loc))
 	}

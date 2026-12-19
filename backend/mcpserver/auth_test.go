@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -295,11 +296,108 @@ func TestStatusRoute(t *testing.T) {
 	stranger, _ := s.app.FindRecordById("users", strangerId)
 
 	body := testutil.Body(t, s.client.Request(http.MethodGet, "/api/surmai/mcp-tokens/status", "", stranger))
-	if !strings.Contains(body, `"enabled":true`) || !strings.Contains(body, `"writeToolsEnabled":false`) || !strings.Contains(body, mcpserver.Path) {
-		t.Fatalf("unexpected status %s", body)
+	for _, want := range []string{`"enabled":true`, `"writeToolsEnabled":false`, `"maxTokenDays":0`, mcpserver.Path, `"timezone":"Europe/Paris"`, `"timezoneFromProfile":true`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %s in the status, got %s", want, body)
+		}
+	}
+
+	// without a time zone in the profile, the tools use UTC, and the status says so
+	stranger.Set("timezone", "")
+	if err := s.app.Save(stranger); err != nil {
+		t.Fatal(err)
+	}
+	setSettings(t, s.app, mcpserver.Settings{Enabled: true, MaxTokenDays: 90})
+	body = testutil.Body(t, s.client.Request(http.MethodGet, "/api/surmai/mcp-tokens/status", "", stranger))
+	for _, want := range []string{`"maxTokenDays":90`, `"timezone":"UTC"`, `"timezoneFromProfile":false`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %s in the status, got %s", want, body)
+		}
 	}
 
 	if code := s.client.Request(http.MethodGet, "/api/surmai/mcp-tokens/status", "", nil).Code; code != http.StatusUnauthorized {
 		t.Fatalf("anonymous: expected 401, got %d", code)
+	}
+}
+
+func TestTokenLifetimeLimitAppliesToNewTokens(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+	setSettings(t, s.app, mcpserver.Settings{Enabled: true, MaxTokenDays: 30})
+
+	for body, status := range map[string]int{
+		`{"name":"never expires"}`:        http.StatusBadRequest,
+		`{"name":"x","expiresInDays":0}`:  http.StatusBadRequest,
+		`{"name":"x","expiresInDays":31}`: http.StatusBadRequest,
+		`{"name":"x","expiresInDays":30}`: http.StatusOK,
+		`{"name":"x","expiresInDays":1}`:  http.StatusOK,
+	} {
+		if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", body, stranger).Code; code != status {
+			t.Errorf("%s: expected %d, got %d", body, status, code)
+		}
+	}
+}
+
+func TestTokenLifetimeDefaultsToAYear(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	// a setting saved before the limit existed, or without it
+	record, _ := s.app.FindRecordById("surmai_settings", mcpserver.SettingKey)
+	record.Set("value", `{"enabled":true}`)
+	if err := s.app.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	if got := mcpserver.FetchSettings(s.app).MaxTokenDays; got != mcpserver.DefaultMaxTokenDays {
+		t.Fatalf("expected the default limit of %d days, got %d", mcpserver.DefaultMaxTokenDays, got)
+	}
+
+	for body, status := range map[string]int{
+		`{"name":"never expires"}`:         http.StatusBadRequest,
+		`{"name":"x","expiresInDays":366}`: http.StatusBadRequest,
+		`{"name":"x","expiresInDays":365}`: http.StatusOK,
+	} {
+		if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", body, stranger).Code; code != status {
+			t.Errorf("%s: expected %d, got %d", body, status, code)
+		}
+	}
+
+	// a limit out of range falls back to the default
+	record.Set("value", `{"enabled":true,"maxTokenDays":5000}`)
+	if err := s.app.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	if got := mcpserver.FetchSettings(s.app).MaxTokenDays; got != mcpserver.DefaultMaxTokenDays {
+		t.Fatalf("expected the default limit of %d days, got %d", mcpserver.DefaultMaxTokenDays, got)
+	}
+}
+
+func TestTokenLifetimeLimitAppliesToExistingTokens(t *testing.T) {
+	s := newServer(t)
+
+	// the owner's token never expires; make it 40 days old
+	if _, err := s.app.DB().Update(mcpserver.TokensCollection,
+		dbx.Params{"created": types.NowDateTime().AddDate(0, 0, -40).String()},
+		dbx.HashExp{"tokenHash": mcpserver.HashToken(tokens["owner"])},
+	).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	works := func() bool {
+		return s.post("Bearer "+tokens["owner"], listTools, map[string]any{}).Code == http.StatusOK
+	}
+
+	if !works() {
+		t.Fatal("without a limit, the token should work")
+	}
+
+	setSettings(t, s.app, mcpserver.Settings{Enabled: true, MaxTokenDays: 30})
+	if works() {
+		t.Fatal("a 40 day old token should stop working under a 30 day limit")
+	}
+
+	setSettings(t, s.app, mcpserver.Settings{Enabled: true, MaxTokenDays: 60})
+	if !works() {
+		t.Fatal("a 40 day old token should work under a 60 day limit")
 	}
 }

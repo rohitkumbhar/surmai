@@ -10,6 +10,7 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -17,18 +18,29 @@ import (
 // SettingKey is the surmai_settings record holding the MCP server settings.
 const SettingKey = "mcp_server"
 
-// Settings are the site settings for the MCP server. Both default to off.
+// DefaultMaxTokenDays is the longest a token lasts unless the admin chooses otherwise.
+const DefaultMaxTokenDays = 365
+
+// MaxTokenDaysLimit is the longest lifetime an admin can choose, short of no limit.
+const MaxTokenDaysLimit = 366
+
+// Settings are the site settings for the MCP server. The server and its write
+// tools default to off.
 type Settings struct {
 	// Enabled turns the MCP endpoint and the creation of new tokens on.
 	Enabled bool `json:"enabled"`
 	// WriteToolsEnabled offers the tools that change trips, such as adding an expense.
 	WriteToolsEnabled bool `json:"writeToolsEnabled"`
+	// MaxTokenDays is the longest a token lasts, counted from when it was
+	// created. It applies to tokens that already exist too. 0 means no limit,
+	// so users may also create tokens that never expire.
+	MaxTokenDays int `json:"maxTokenDays"`
 }
 
 // FetchSettings reads the MCP server settings. A missing or unreadable setting
 // means the server is off.
 func FetchSettings(app core.App) Settings {
-	settings := Settings{}
+	settings := Settings{MaxTokenDays: DefaultMaxTokenDays}
 
 	record, err := app.FindRecordById("surmai_settings", SettingKey)
 	if err != nil {
@@ -37,8 +49,28 @@ func FetchSettings(app core.App) Settings {
 
 	if err := json.Unmarshal([]byte(record.GetString("value")), &settings); err != nil {
 		app.Logger().Error("Could not read the MCP server settings", "error", err)
-		return Settings{}
+		return Settings{MaxTokenDays: DefaultMaxTokenDays}
+	}
+	if settings.MaxTokenDays < 0 || settings.MaxTokenDays > MaxTokenDaysLimit {
+		settings.MaxTokenDays = DefaultMaxTokenDays
 	}
 
 	return settings
+}
+
+// expiry returns when a token stops working: its own expiry, or the admin's
+// lifetime limit counted from its creation, whichever comes first. A zero time
+// means it never expires.
+func (s Settings) expiry(tokenRecord *core.Record) time.Time {
+	var expires time.Time
+	if expiresAt := tokenRecord.GetDateTime("expiresAt"); !expiresAt.IsZero() {
+		expires = expiresAt.Time()
+	}
+	if s.MaxTokenDays > 0 {
+		limit := tokenRecord.GetDateTime("created").Time().AddDate(0, 0, s.MaxTokenDays)
+		if expires.IsZero() || limit.Before(expires) {
+			expires = limit
+		}
+	}
+	return expires
 }

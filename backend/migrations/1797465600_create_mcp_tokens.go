@@ -83,6 +83,7 @@ func init() {
 		setting.Set("value", map[string]any{
 			"enabled":           false,
 			"writeToolsEnabled": false,
+			"maxTokenDays":      365,
 		})
 		return app.Save(setting)
 	}, func(app core.App) error {
