@@ -4,6 +4,8 @@
 .card,
 .paper {
   border-color: var(--surmai-border);
+  /* Mantine paints dark cards with the same shade as inputs and switches */
+  background-color: var(--surmai-surface);
 
   &:where([data-with-border]) {
     box-shadow: var(--mantine-shadow-xs);

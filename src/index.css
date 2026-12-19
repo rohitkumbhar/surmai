@@ -19,7 +19,7 @@
   --surmai-app-bg: var(--mantine-color-dark-8);
   --surmai-surface: var(--mantine-color-dark-7);
   --surmai-surface-2: var(--mantine-color-dark-6);
-  --surmai-border: var(--mantine-color-dark-5);
+  --surmai-border: #2b303c;
   --surmai-hover: rgba(255, 255, 255, 0.04);
   --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-4) 16%, var(--mantine-color-dark-7));
   --surmai-tint-text: var(--mantine-primary-color-2);

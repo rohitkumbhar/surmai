@@ -98,7 +98,7 @@ function App() {
               onClick={toggle}
               hiddenFrom="sm"
               size="sm"
-              aria-label={t('toggle_navigation', 'Toggle navigation')}
+              aria-label={t('navigation_menu', 'Navigation menu')}
             />
             <Box component="div" id={'app-header'} className={classes.headerTitle} miw={0} />
           </Group>

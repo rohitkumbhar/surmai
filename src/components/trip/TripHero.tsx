@@ -31,11 +31,6 @@ export const TripHero = ({ trip }: { trip: Trip }) => {
           <Text size="sm" fw={500} className="surmai-numbers">
             {formatTripDates(trip)}
           </Text>
-          {trip.description && (
-            <Text size="sm" opacity={0.85} lineClamp={1} visibleFrom="sm">
-              {trip.description}
-            </Text>
-          )}
         </Group>
       </div>
     </header>
