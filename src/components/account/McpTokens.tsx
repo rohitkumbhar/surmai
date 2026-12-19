@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Code,
@@ -16,17 +17,24 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconCheck, IconCopy, IconInfoCircle, IconKey, IconTrash } from '@tabler/icons-react';
+import { IconCheck, IconClock, IconCopy, IconInfoCircle, IconKey, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
+import {
+  allowedLifetimes,
+  DEFAULT_MAX_TOKEN_DAYS,
+  effectiveExpiry,
+  lifetimeLabel,
+} from '@src/components/account/mcpTokenLifetimes.ts';
 import { createMcpToken, getMcpStatus, listMcpTokens, revokeMcpToken } from '@src/lib/api/pocketbase/mcpTokens.ts';
 import { pocketBaseUrl } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
-import type { CreatedMcpToken, McpToken } from '@src/types/mcp.ts';
+import type { CreatedMcpToken, McpStatus, McpToken } from '@src/types/mcp.ts';
 
 const DEFAULT_MCP_PATH = '/api/surmai/mcp';
 
@@ -57,39 +65,34 @@ const exampleConfig = (endpoint: string, token: string) =>
     2
   );
 
-export const McpTokens = () => {
+// The lifetimes the user can pick depend on the site's limit, so the form is
+// only built once the status is known.
+const CreateTokenForm = ({
+  maxTokenDays,
+  onCreated,
+}: {
+  maxTokenDays: number;
+  onCreated: (token: CreatedMcpToken) => void;
+}) => {
   const { t } = useTranslation();
-  const [created, setCreated] = useState<CreatedMcpToken | undefined>();
-  const [revoking, setRevoking] = useState<McpToken | undefined>();
   const [saving, setSaving] = useState(false);
-
-  const { data: status } = useQuery({ queryKey: ['getMcpStatus'], queryFn: getMcpStatus });
-  const { data: tokens, refetch } = useQuery({ queryKey: ['listMcpTokens'], queryFn: listMcpTokens });
-
-  const endpoint = `${pocketBaseUrl}${status?.path || DEFAULT_MCP_PATH}`;
+  const lifetimes = allowedLifetimes(maxTokenDays);
+  const defaultLifetime = lifetimes.includes(90) ? 90 : lifetimes[lifetimes.length - 1];
 
   const form = useForm({
     mode: 'uncontrolled',
-    initialValues: { name: '', expiresInDays: '90' },
+    initialValues: { name: '', expiresInDays: String(defaultLifetime) },
     validate: {
       name: (value) => (value.trim() ? null : t('mcp_token_name_required', 'Give the token a name')),
     },
   });
 
-  const expiryOptions = [
-    { value: '30', label: t('mcp_token_expiry_30', '30 days') },
-    { value: '90', label: t('mcp_token_expiry_90', '90 days') },
-    { value: '365', label: t('mcp_token_expiry_365', '1 year') },
-    { value: '0', label: t('mcp_token_expiry_never', 'Never') },
-  ];
-
   const create = (values: { name: string; expiresInDays: string }) => {
     setSaving(true);
     createMcpToken(values.name.trim(), Number(values.expiresInDays))
       .then((token) => {
-        setCreated(token);
         form.reset();
-        return refetch();
+        onCreated(token);
       })
       .catch((error) => {
         showErrorNotification({
@@ -100,6 +103,83 @@ export const McpTokens = () => {
       })
       .finally(() => setSaving(false));
   };
+
+  return (
+    <form onSubmit={form.onSubmit(create)}>
+      <Stack gap="xs">
+        <Group align="flex-end">
+          <TextInput
+            label={t('mcp_token_name', 'Token name')}
+            placeholder={t('mcp_token_name_placeholder', 'For example, Claude on my laptop')}
+            maxLength={100}
+            key={form.key('name')}
+            {...form.getInputProps('name')}
+          />
+          <Select
+            label={t('mcp_token_expires', 'Expires')}
+            data={lifetimes.map((days) => ({ value: String(days), label: lifetimeLabel(t, days) }))}
+            allowDeselect={false}
+            w={140}
+            key={form.key('expiresInDays')}
+            {...form.getInputProps('expiresInDays')}
+          />
+          <Button type="submit" leftSection={<IconKey size={16} />} loading={saving}>
+            {t('mcp_token_create', 'Create token')}
+          </Button>
+        </Group>
+        {maxTokenDays > 0 && (
+          <Text size="xs" c="dimmed">
+            {t(
+              'mcp_token_lifetime_limit',
+              'On this site, tokens stop working at most {{lifetime}} after they are created.',
+              {
+                lifetime: lifetimeLabel(t, maxTokenDays),
+              }
+            )}
+          </Text>
+        )}
+      </Stack>
+    </form>
+  );
+};
+
+// Tools give dates and times in the profile's time zone, while the rest of
+// Surmai shows the browser's, so say which one an assistant will use.
+const TimezoneNotice = ({ status }: { status: McpStatus }) => {
+  const { t } = useTranslation();
+  const timezone = status.timezone || 'UTC';
+
+  return (
+    <Alert icon={<IconClock />} color={status.timezoneFromProfile ? 'blue' : 'yellow'} variant="light">
+      <Text size="sm">
+        {status.timezoneFromProfile
+          ? t(
+              'mcp_timezone_profile',
+              'Assistants get dates and times in the time zone set in your preferences, {{timezone}}, not the one your device is in. Each time also carries its UTC offset.',
+              { timezone }
+            )
+          : t(
+              'mcp_timezone_unset',
+              'You have not set a time zone in your preferences, so assistants get dates and times in UTC. Set your time zone so that they match your plans.'
+            )}{' '}
+        <Anchor component={Link} to={{ hash: 'basic_info' }} size="sm">
+          {t('mcp_timezone_change', 'Change your time zone')}
+        </Anchor>
+      </Text>
+    </Alert>
+  );
+};
+
+export const McpTokens = () => {
+  const { t } = useTranslation();
+  const [created, setCreated] = useState<CreatedMcpToken | undefined>();
+  const [revoking, setRevoking] = useState<McpToken | undefined>();
+
+  const { data: status } = useQuery({ queryKey: ['getMcpStatus'], queryFn: getMcpStatus });
+  const { data: tokens, refetch } = useQuery({ queryKey: ['listMcpTokens'], queryFn: listMcpTokens });
+
+  const endpoint = `${pocketBaseUrl}${status?.path || DEFAULT_MCP_PATH}`;
+  const maxTokenDays = status?.maxTokenDays ?? DEFAULT_MAX_TOKEN_DAYS;
 
   const revoke = (token: McpToken) => {
     revokeMcpToken(token.id)
@@ -124,17 +204,18 @@ export const McpTokens = () => {
   };
 
   const expiry = (token: McpToken) => {
-    if (!token.expiresAt) {
+    const expires = effectiveExpiry(token, maxTokenDays);
+    if (!expires) {
       return t('mcp_token_expiry_never', 'Never');
     }
-    if (dayjs(token.expiresAt).isBefore(dayjs())) {
+    if (dayjs(expires).isBefore(dayjs())) {
       return (
         <Badge color="red" variant="light">
           {t('mcp_token_expired', 'Expired')}
         </Badge>
       );
     }
-    return dayjs(token.expiresAt).format('LL');
+    return dayjs(expires).format('LL');
   };
 
   return (
@@ -175,29 +256,15 @@ export const McpTokens = () => {
                 )
               : t('mcp_write_tools_off', 'Assistants can read your trips but not change them.')}
           </Text>
+          <TimezoneNotice status={status} />
 
-          <form onSubmit={form.onSubmit(create)}>
-            <Group align="flex-end">
-              <TextInput
-                label={t('mcp_token_name', 'Token name')}
-                placeholder={t('mcp_token_name_placeholder', 'For example, Claude on my laptop')}
-                maxLength={100}
-                key={form.key('name')}
-                {...form.getInputProps('name')}
-              />
-              <Select
-                label={t('mcp_token_expires', 'Expires')}
-                data={expiryOptions}
-                allowDeselect={false}
-                w={140}
-                key={form.key('expiresInDays')}
-                {...form.getInputProps('expiresInDays')}
-              />
-              <Button type="submit" leftSection={<IconKey size={16} />} loading={saving}>
-                {t('mcp_token_create', 'Create token')}
-              </Button>
-            </Group>
-          </form>
+          <CreateTokenForm
+            maxTokenDays={maxTokenDays}
+            onCreated={(token) => {
+              setCreated(token);
+              refetch();
+            }}
+          />
         </>
       )}
 
