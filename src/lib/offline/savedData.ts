@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { applyChanges, getOutbox, reloadOutbox, subscribeOutbox } from '@src/lib/offline/outbox.ts';
 import { storeDelete, storeGet, storeKeys, storeSet } from '@src/lib/offline/store.ts';
 
 import type { User } from '@src/types/auth.ts';
@@ -33,19 +34,29 @@ export type SavedTrip = {
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
+// Changes made on this device show in the saved copy until they are sent
+subscribeOutbox(changed);
+
 const userId = () => pb.authStore.record?.id;
 const tripKey = (tripId: string) => `${userId()}/trip/${tripId}`;
 const listKey = () => `${userId()}/trips`;
 
-export const getSavedTrip = async (tripId: string) => {
+/** The trip as the server last sent it, without the changes made on this device. */
+export const getServerCopy = async (tripId: string) => {
   return userId() ? storeGet<SavedTrip>(tripKey(tripId)) : undefined;
+};
+
+/** The trip as the server last sent it, with the changes not yet sent applied. */
+export const getSavedTrip = async (tripId: string) => {
+  const saved = await getServerCopy(tripId);
+  return saved && applyChanges(saved, await getOutbox());
 };
 
 export const getSavedTrips = async (): Promise<SavedTrip[]> => {
   const prefix = tripKey('');
   const keys = (await storeKeys()).filter((key) => key.startsWith(prefix));
-  const saved = await Promise.all(keys.map((key) => storeGet<SavedTrip>(key)));
-  return saved.filter((entry): entry is SavedTrip => !!entry);
+  const [saved, outbox] = await Promise.all([Promise.all(keys.map((key) => storeGet<SavedTrip>(key))), getOutbox()]);
+  return saved.filter((entry): entry is SavedTrip => !!entry).map((entry) => applyChanges(entry, outbox));
 };
 
 export const getSavedTripList = async () => (userId() ? storeGet<Trip[]>(listKey()) : undefined);
@@ -59,14 +70,22 @@ const deleteFiles = async (urls: string[]) => {
 };
 
 export const putSavedTrip = async (saved: SavedTrip) => {
-  const previous = await getSavedTrip(saved.trip.id);
+  const previous = await getServerCopy(saved.trip.id);
   await storeSet(tripKey(saved.trip.id), saved);
   await deleteFiles((previous?.files || []).filter((url) => !saved.files.includes(url)));
   changed();
 };
 
+/** Changes the server copy, with what the server answered to changes sent from here. */
+export const updateServerCopy = async (tripId: string, update: (saved: SavedTrip) => SavedTrip) => {
+  const saved = await getServerCopy(tripId);
+  if (!saved) return;
+  await storeSet(tripKey(tripId), update(saved));
+  changed();
+};
+
 export const removeSavedTrip = async (tripId: string) => {
-  const previous = await getSavedTrip(tripId);
+  const previous = await getServerCopy(tripId);
   if (!previous) return;
   await storeDelete(tripKey(tripId));
   await deleteFiles(previous.files);
@@ -80,6 +99,7 @@ export const clearSavedData = async ({ keepCurrentUser = false } = {}) => {
   if (!keepCurrentUser || keys.length > 0) {
     await globalThis.caches?.delete(FILES_CACHE);
   }
+  await reloadOutbox();
   changed();
 };
 

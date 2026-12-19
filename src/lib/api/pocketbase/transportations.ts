@@ -1,6 +1,7 @@
 import { deleteAttachment } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
+import { queueDelete, writeOrQueue } from '@src/lib/offline/writes.ts';
 import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { CreateTransportation, Transportation } from '@src/types/trips.ts';
@@ -17,7 +18,9 @@ export const fetchTransportations = async (tripId?: string): Promise<Transportat
 };
 
 export const listTransportations = async (tripId?: string): Promise<Transportation[]> => {
-  const items = tripId ? await readTripPart(tripId, 'transportations', () => fetchTransportations(tripId)) : await fetchTransportations();
+  const items = tripId
+    ? await readTripPart(tripId, 'transportations', () => fetchTransportations(tripId))
+    : await fetchTransportations();
 
   return items.map((entry) => {
     return {
@@ -44,8 +47,13 @@ export const listTransportationsByYear = async (year: string): Promise<Transport
   });
 };
 
-export const deleteTransportation = (transportationId: string) => {
-  return transportations.delete(transportationId);
+export const deleteTransportation = (transportationId: string, tripId?: string) => {
+  const live = () => transportations.delete(transportationId);
+  if (!tripId) return live();
+  return writeOrQueue(tripId, live, async () => {
+    await queueDelete(tripId, 'transportations', transportationId);
+    return true;
+  });
 };
 
 export const updateTransportation = (transportationId: string, data: CreateTransportation): Promise<Transportation> => {

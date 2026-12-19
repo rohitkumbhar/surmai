@@ -1,6 +1,8 @@
 import { uploadAttachments } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { newRecordId } from '@src/lib/offline/outbox.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
+import { queueCreate, queueDelete, queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
 import { convertSavedToBrowserDate, yearRange } from '@src/lib/time.ts';
 
 import type { ExpenseSummary } from '@src/types/expenses.ts';
@@ -46,16 +48,34 @@ export const getExpenseSummaryForYear = (year: string): Promise<ExpenseSummary> 
   });
 };
 
+// The id is chosen here, so that an expense saved again from the outbox after
+// a lost answer is not created twice
 export const createExpense = async (payload: CreateExpense): Promise<Expense> => {
-  return (await expenses.create(payload)) as Expense;
+  const id = newRecordId();
+  return writeOrQueue(
+    payload.trip,
+    async () => (await expenses.create({ ...payload, id })) as Expense,
+    () => queueCreate<Expense>(payload.trip, 'trip_expenses', payload, id)
+  );
 };
 
-export const updateExpense = async (expenseId: string, payload: Partial<CreateExpense>): Promise<Expense> => {
-  return (await expenses.update(expenseId, payload)) as Expense;
+export const updateExpense = async (
+  expenseId: string,
+  payload: Partial<CreateExpense>,
+  tripId = payload.trip
+): Promise<Expense> => {
+  const live = async () => (await expenses.update(expenseId, payload)) as Expense;
+  if (!tripId) return live();
+  return writeOrQueue(tripId, live, () => queueUpdate<Expense>(tripId, 'trip_expenses', expenseId, payload));
 };
 
-export const deleteExpense = async (expenseId: string) => {
-  return expenses.delete(expenseId);
+export const deleteExpense = async (expenseId: string, tripId?: string) => {
+  const live = () => expenses.delete(expenseId);
+  if (!tripId) return live();
+  return writeOrQueue(tripId, live, async () => {
+    await queueDelete(tripId, 'trip_expenses', expenseId);
+    return true;
+  });
 };
 
 export const addAttachmentsToExpense = async (params: {

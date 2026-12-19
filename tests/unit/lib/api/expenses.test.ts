@@ -81,10 +81,15 @@ describe('expense summaries', () => {
 });
 
 describe('createExpense', () => {
-  it('sends the payload as given', async () => {
+  // The id is chosen on the device, so that sending it again cannot create a second expense
+  it('sends the payload as given, with an id chosen here', async () => {
     await api.createExpense({ name: 'Dinner', trip: 't1' } as never);
 
-    expect(expenses().create).toHaveBeenCalledWith({ name: 'Dinner', trip: 't1' });
+    expect(expenses().create).toHaveBeenCalledWith({
+      name: 'Dinner',
+      trip: 't1',
+      id: expect.stringMatching(/^[a-z0-9]{15}$/),
+    });
   });
 });
 

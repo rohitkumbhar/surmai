@@ -17,6 +17,7 @@ import {
   putSavedTripList,
   removeSavedTrip,
 } from '@src/lib/offline/savedData.ts';
+import { withTripLock } from '@src/lib/offline/tripLock.ts';
 
 import type { SavedTrip } from '@src/lib/offline/savedData.ts';
 
@@ -88,7 +89,9 @@ export const saveTrip = (tripId: string): Promise<SavedTrip> => {
   }
 
   const previous = running.get(tripId);
-  const next = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() => download(tripId));
+  const next = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() =>
+    withTripLock(tripId, () => download(tripId))
+  );
   running.set(tripId, next);
   return next.finally(() => {
     if (running.get(tripId) === next) running.delete(tripId);
