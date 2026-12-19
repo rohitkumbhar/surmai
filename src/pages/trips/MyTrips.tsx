@@ -96,6 +96,9 @@ export const MyTrips = () => {
   });
 
   const nextTripEntries = entries.find((entry) => entry.trip.id === nextTrip?.id);
+  // Until the bookings are in, a missing booking and one not loaded yet look alike
+  const nextTripLoaded =
+    !!nextTripEntries?.transportations && !!nextTripEntries.lodgings && !!nextTripEntries.activities;
   const { data: nextTripTravellers } = useQuery<TravellerProfile[]>({
     queryKey: ['listTripTravellerProfiles', nextTrip?.id],
     queryFn: () => listTripTravellerProfiles(nextTrip?.travellers || []),
@@ -219,7 +222,7 @@ export const MyTrips = () => {
 
         <div className={classes.side}>
           {invitations.length > 0 && <InvitationsCard invitations={invitations} />}
-          {nextTrip && nextTripEntries && (
+          {nextTrip && nextTripLoaded && nextTripEntries && (
             <BeforeYouGoCard trip={nextTrip} todos={tripTodos(nextTripEntries, nextTripTravellers)} />
           )}
           <TravelStatsCard />

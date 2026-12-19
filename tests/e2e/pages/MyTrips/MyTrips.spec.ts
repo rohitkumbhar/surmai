@@ -55,7 +55,7 @@ test.describe('My Trips', () => {
     await signIn(page, user);
     await page.goto('/');
 
-    await expect(page.getByRole('link', { name: mine.name })).toBeVisible();
+    await expect(page.getByRole('link', { name: mine.name, exact: true })).toBeVisible();
     await expect(page.getByText(theirs.name)).toBeHidden();
   });
 
