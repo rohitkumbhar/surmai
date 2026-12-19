@@ -7,7 +7,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 )
 
 // setImapConfig stores an email sync configuration pointing at host:port.

@@ -8,9 +8,9 @@ import (
 	"io"
 	"os"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func ExportTripArchive(app core.App, trip *core.Record, tripExport *os.File, currentUser *core.RequestInfo) error {

@@ -7,7 +7,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 type AirlineDatasetEntry struct {

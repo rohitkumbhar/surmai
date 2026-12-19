@@ -5,7 +5,7 @@ import (
 	zi "backend/trips/import/zip"
 	"bytes"
 	"errors"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"mime/multipart"
 )
 

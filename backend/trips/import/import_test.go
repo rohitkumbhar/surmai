@@ -10,7 +10,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func TestMain(m *testing.M) { testutil.Main(m) }

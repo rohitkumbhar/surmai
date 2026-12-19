@@ -81,8 +81,6 @@ export default defineConfig({
         SURMAI_ADMIN_EMAIL: superuserEmail,
         SURMAI_ADMIN_PASSWORD: superuserPassword,
         PB_DATA_DIRECTORY: './pb_test_data',
-        // see backend/README.md
-        GOEXPERIMENT: 'nojsonv2',
       },
     },
     {

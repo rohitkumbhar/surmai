@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"net/http"
 )
 

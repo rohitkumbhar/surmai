@@ -1,7 +1,7 @@
 package hooks
 
 import (
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func AddTripAccessAttribute(e *core.RecordEnrichEvent) error {

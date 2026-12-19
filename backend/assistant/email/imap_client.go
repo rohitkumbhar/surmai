@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/emersion/go-imap"
 	"github.com/emersion/go-imap/client"
 	"github.com/emersion/go-message/mail"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 func connectToInbox(app core.App) (*client.Client, error, func(c *client.Client)) {

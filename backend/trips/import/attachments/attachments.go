@@ -4,8 +4,8 @@ import (
 	bt "backend/types"
 	"bytes"
 	"encoding/base64"
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/filesystem"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
 	"io"
 )
 

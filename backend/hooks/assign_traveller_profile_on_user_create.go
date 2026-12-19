@@ -4,7 +4,7 @@ import (
 	"backend/settings"
 	"slices"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // AssignTravellerProfileOnUserCreate checks whether a traveller profile already

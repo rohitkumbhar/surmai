@@ -7,7 +7,7 @@ import (
 	"backend/testutil"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 )
 
 func TestMain(m *testing.M) { testutil.Main(m) }

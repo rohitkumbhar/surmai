@@ -4,7 +4,7 @@ import (
 	"backend/jobs"
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func ImportBookingsNow(e *core.RequestEvent) error {
