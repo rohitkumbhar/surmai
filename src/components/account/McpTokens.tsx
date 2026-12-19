@@ -1,0 +1,300 @@
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Code,
+  CopyButton,
+  Group,
+  Modal,
+  Select,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+  Tooltip,
+} from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { IconCheck, IconCopy, IconInfoCircle, IconKey, IconTrash } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
+import dayjs from 'dayjs';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { createMcpToken, getMcpStatus, listMcpTokens, revokeMcpToken } from '@src/lib/api/pocketbase/mcpTokens.ts';
+import { pocketBaseUrl } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
+
+import type { CreatedMcpToken, McpToken } from '@src/types/mcp.ts';
+
+const DEFAULT_MCP_PATH = '/api/surmai/mcp';
+
+const CopyValue = ({ value, label, copiedLabel }: { value: string; label: string; copiedLabel: string }) => (
+  <CopyButton value={value} timeout={2000}>
+    {({ copied, copy }) => (
+      <Tooltip label={copied ? copiedLabel : label} withArrow position="right">
+        <ActionIcon color={copied ? 'teal' : 'gray'} variant="subtle" onClick={copy} aria-label={label}>
+          {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+        </ActionIcon>
+      </Tooltip>
+    )}
+  </CopyButton>
+);
+
+const exampleConfig = (endpoint: string, token: string) =>
+  JSON.stringify(
+    {
+      mcpServers: {
+        surmai: {
+          type: 'http',
+          url: endpoint,
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      },
+    },
+    null,
+    2
+  );
+
+export const McpTokens = () => {
+  const { t } = useTranslation();
+  const [created, setCreated] = useState<CreatedMcpToken | undefined>();
+  const [revoking, setRevoking] = useState<McpToken | undefined>();
+  const [saving, setSaving] = useState(false);
+
+  const { data: status } = useQuery({ queryKey: ['getMcpStatus'], queryFn: getMcpStatus });
+  const { data: tokens, refetch } = useQuery({ queryKey: ['listMcpTokens'], queryFn: listMcpTokens });
+
+  const endpoint = `${pocketBaseUrl}${status?.path || DEFAULT_MCP_PATH}`;
+
+  const form = useForm({
+    mode: 'uncontrolled',
+    initialValues: { name: '', expiresInDays: '90' },
+    validate: {
+      name: (value) => (value.trim() ? null : t('mcp_token_name_required', 'Give the token a name')),
+    },
+  });
+
+  const expiryOptions = [
+    { value: '30', label: t('mcp_token_expiry_30', '30 days') },
+    { value: '90', label: t('mcp_token_expiry_90', '90 days') },
+    { value: '365', label: t('mcp_token_expiry_365', '1 year') },
+    { value: '0', label: t('mcp_token_expiry_never', 'Never') },
+  ];
+
+  const create = (values: { name: string; expiresInDays: string }) => {
+    setSaving(true);
+    createMcpToken(values.name.trim(), Number(values.expiresInDays))
+      .then((token) => {
+        setCreated(token);
+        form.reset();
+        return refetch();
+      })
+      .catch((error) => {
+        showErrorNotification({
+          error,
+          title: t('mcp_tokens', 'Assistant access tokens'),
+          message: t('mcp_token_create_failed', 'The token could not be created'),
+        });
+      })
+      .finally(() => setSaving(false));
+  };
+
+  const revoke = (token: McpToken) => {
+    revokeMcpToken(token.id)
+      .then(() => {
+        if (created?.id === token.id) {
+          setCreated(undefined);
+        }
+        showSaveSuccessNotification({
+          title: t('mcp_tokens', 'Assistant access tokens'),
+          message: t('mcp_token_revoked', 'The token was revoked'),
+        });
+        return refetch();
+      })
+      .catch((error) => {
+        showErrorNotification({
+          error,
+          title: t('mcp_tokens', 'Assistant access tokens'),
+          message: t('mcp_token_revoke_failed', 'The token could not be revoked'),
+        });
+      })
+      .finally(() => setRevoking(undefined));
+  };
+
+  const expiry = (token: McpToken) => {
+    if (!token.expiresAt) {
+      return t('mcp_token_expiry_never', 'Never');
+    }
+    if (dayjs(token.expiresAt).isBefore(dayjs())) {
+      return (
+        <Badge color="red" variant="light">
+          {t('mcp_token_expired', 'Expired')}
+        </Badge>
+      );
+    }
+    return dayjs(token.expiresAt).format('LL');
+  };
+
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">
+        {t(
+          'mcp_tokens_desc',
+          'Connect an AI assistant that supports the Model Context Protocol (MCP) to your trips. The assistant can see every trip you can see in Surmai, as you. Give each assistant its own token so you can revoke it on its own.'
+        )}
+      </Text>
+
+      {status && !status.enabled && (
+        <Alert
+          icon={<IconInfoCircle />}
+          color="yellow"
+          variant="light"
+          title={t('mcp_server_off', 'MCP server is off')}
+        >
+          {t(
+            'mcp_server_off_desc',
+            'An administrator has to turn on the MCP server in the site settings before you can create tokens. Tokens you already have stop working while it is off.'
+          )}
+        </Alert>
+      )}
+
+      {status?.enabled && (
+        <>
+          <Group gap="xs">
+            <Text size="sm">{t('mcp_endpoint', 'Endpoint')}:</Text>
+            <Code>{endpoint}</Code>
+            <CopyValue value={endpoint} label={t('copy', 'Copy')} copiedLabel={t('copied', 'Copied')} />
+          </Group>
+          <Text size="sm" c="dimmed">
+            {status.writeToolsEnabled
+              ? t(
+                  'mcp_write_tools_on',
+                  'Assistants can read your trips, and add expenses and notes to the trips you can edit.'
+                )
+              : t('mcp_write_tools_off', 'Assistants can read your trips but not change them.')}
+          </Text>
+
+          <form onSubmit={form.onSubmit(create)}>
+            <Group align="flex-end">
+              <TextInput
+                label={t('mcp_token_name', 'Token name')}
+                placeholder={t('mcp_token_name_placeholder', 'For example, Claude on my laptop')}
+                maxLength={100}
+                key={form.key('name')}
+                {...form.getInputProps('name')}
+              />
+              <Select
+                label={t('mcp_token_expires', 'Expires')}
+                data={expiryOptions}
+                allowDeselect={false}
+                w={140}
+                key={form.key('expiresInDays')}
+                {...form.getInputProps('expiresInDays')}
+              />
+              <Button type="submit" leftSection={<IconKey size={16} />} loading={saving}>
+                {t('mcp_token_create', 'Create token')}
+              </Button>
+            </Group>
+          </form>
+        </>
+      )}
+
+      {created && (
+        <Alert
+          color="teal"
+          variant="light"
+          title={t('mcp_token_created', 'Token created')}
+          withCloseButton
+          closeButtonLabel={t('close', 'Close')}
+          onClose={() => setCreated(undefined)}
+        >
+          <Stack gap="xs">
+            <Text size="sm">
+              {t('mcp_token_created_desc', 'Copy this token now. It is not stored and will not be shown again.')}
+            </Text>
+            <Group gap="xs" wrap="nowrap">
+              <Code data-testid="mcp-token-secret" style={{ wordBreak: 'break-all' }}>
+                {created.token}
+              </Code>
+              <CopyValue value={created.token} label={t('copy', 'Copy')} copiedLabel={t('copied', 'Copied')} />
+            </Group>
+            <Text size="sm">{t('mcp_example_config', 'Example configuration for an MCP client:')}</Text>
+            <Code block>{exampleConfig(endpoint, created.token)}</Code>
+          </Stack>
+        </Alert>
+      )}
+
+      <Title order={5}>{t('mcp_your_tokens', 'Your tokens')}</Title>
+      {tokens && tokens.length === 0 && (
+        <Text size="sm" c="dimmed">
+          {t('mcp_no_tokens', 'You have no tokens.')}
+        </Text>
+      )}
+      {tokens && tokens.length > 0 && (
+        <Table.ScrollContainer minWidth={600}>
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t('name', 'Name')}</Table.Th>
+                <Table.Th>{t('mcp_token', 'Token')}</Table.Th>
+                <Table.Th>{t('mcp_token_created_on', 'Created')}</Table.Th>
+                <Table.Th>{t('mcp_token_last_used', 'Last used')}</Table.Th>
+                <Table.Th>{t('mcp_token_expires', 'Expires')}</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {tokens.map((token) => (
+                <Table.Tr key={token.id}>
+                  <Table.Td>{token.name}</Table.Td>
+                  <Table.Td>
+                    <Code>{token.tokenPrefix}…</Code>
+                  </Table.Td>
+                  <Table.Td>{dayjs(token.created).format('LL')}</Table.Td>
+                  <Table.Td>
+                    {token.lastUsedAt ? dayjs(token.lastUsedAt).fromNow() : t('mcp_token_never_used', 'Never')}
+                  </Table.Td>
+                  <Table.Td>{expiry(token)}</Table.Td>
+                  <Table.Td>
+                    <Button
+                      size="xs"
+                      color="red"
+                      variant="subtle"
+                      leftSection={<IconTrash size={14} />}
+                      onClick={() => setRevoking(token)}
+                      aria-label={`${t('mcp_token_revoke', 'Revoke')} ${token.name}`}
+                    >
+                      {t('mcp_token_revoke', 'Revoke')}
+                    </Button>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+
+      <Modal
+        opened={!!revoking}
+        onClose={() => setRevoking(undefined)}
+        title={t('mcp_token_revoke_title', 'Revoke token?')}
+      >
+        <Text size="sm">
+          {t('mcp_token_revoke_desc', 'Assistants using "{{name}}" will lose access to your trips right away.', {
+            name: revoking?.name,
+          })}
+        </Text>
+        <Group justify="flex-end" mt="md">
+          <Button variant="default" onClick={() => setRevoking(undefined)}>
+            {t('cancel', 'Cancel')}
+          </Button>
+          <Button color="red" onClick={() => revoking && revoke(revoking)}>
+            {t('mcp_token_revoke_confirm', 'Revoke token')}
+          </Button>
+        </Group>
+      </Modal>
+    </Stack>
+  );
+};
