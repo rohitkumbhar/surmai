@@ -21,7 +21,7 @@ COPY tsconfig.node.json .
 COPY vite.config.ts .
 RUN pnpm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.23 AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24 AS backend
 ARG TARGETOS
 ARG TARGETARCH
 

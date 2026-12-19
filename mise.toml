@@ -1,6 +1,8 @@
 [tools]
 node = "26"
-go = "1.27"
+# Keep this, and the golang image in the Dockerfile, at the Go release
+# PocketBase builds its own binaries with.
+go = "1.27.5"
 # Keep this at the exact version package.json's packageManager field names, and
 # keep that at a release older than minimumReleaseAge in pnpm-workspace.yaml.
 # A floating "12" resolves to whatever 12.x is newest, and when that differs
