@@ -105,6 +105,11 @@ export default defineConfig(({ mode }) => {
           target: process.env.PLAYWRIGHT_TEST_BACKEND || 'http://localhost:9090',
           changeOrigin: false,
         },
+        // Surmai's own route for signing an administrator in as their user
+        '/impersonate': {
+          target: process.env.PLAYWRIGHT_TEST_BACKEND || 'http://localhost:9090',
+          changeOrigin: false,
+        },
       },
     },
     // The e2e suite serves a build rather than the dev server, so that the
@@ -116,6 +121,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: false,
         },
         '/site-settings.json': {
+          target: process.env.PLAYWRIGHT_TEST_BACKEND || 'http://localhost:9090',
+          changeOrigin: false,
+        },
+        // Surmai's own route for signing an administrator in as their user
+        '/impersonate': {
           target: process.env.PLAYWRIGHT_TEST_BACKEND || 'http://localhost:9090',
           changeOrigin: false,
         },
