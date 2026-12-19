@@ -1,13 +1,22 @@
 allowBuilds:
   sharp: false
   unrs-resolver: false
-# A transitive package with an advisory whose own dependents have not picked up
-# the fix yet. Reachable only from dev tooling.
+# Transitive packages with an advisory whose own dependents have not picked up
+# the fix yet. All are reachable only from dev tooling.
 overrides:
   # CVE-2026-126345, a crash parsing an MLSD directory listing. Comes in
   # through release-it -> proxy-agent, which only reaches it when an ftp proxy
   # is configured.
   basic-ftp: '^6.2.4'
+  # CVE-2026-137197/137198/137199, command injection on Windows. Through eslint.
+  cross-spawn@<7.1.1: '^7.1.1'
+  # CVE-2026-140012, sourcemap source leak. Through vite and workbox-build.
+  terser@<5.51.3: '^5.51.3'
+  # CVE-2026-144291, ignore patterns bypassed when the path has braces.
+  # workbox-build 7.4.1 still asks for glob 11.
+  glob@<14.0.6: '^14.0.6'
+  # CVE-2026-118764 and CVE-2026-140006. Through typescript-eslint and glob.
+  minimatch@>=7.0.0 <11.0.8: '^11.0.12'
 
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
