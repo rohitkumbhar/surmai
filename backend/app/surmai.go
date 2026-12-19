@@ -3,6 +3,7 @@ package app
 import (
 	"backend/hooks"
 	"backend/jobs"
+	"backend/mcpserver"
 	"backend/middleware"
 	R "backend/routes"
 	"backend/types"
@@ -12,6 +13,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"github.com/ringsaturn/tzf"
 )
 
@@ -76,6 +78,26 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/save-transportation", R.SaveTransportation)
 		tripRoutes.POST("/save-lodging", R.SaveLodging)
 		tripRoutes.POST("/save-activity", R.SaveActivity)
+
+		// MCP server, for connecting an AI assistant to the user's trips. It
+		// authenticates with personal access tokens rather than sessions, and
+		// answers 404 unless an admin has turned it on.
+		mcpHandler := mcpserver.NewHandler(se.App, surmai.Version.Tag)
+		// The transport is stateless, so GET and DELETE only answer 405, as the
+		// spec allows. PocketBase answers 401 to any Authorization header that
+		// is not one of its own auth tokens; MCP tokens are checked by the
+		// handler instead, so that check is left out on these routes.
+		for _, route := range []*router.Route[*core.RequestEvent]{
+			se.Router.POST(mcpserver.Path, mcpHandler.Serve),
+			se.Router.GET(mcpserver.Path, mcpHandler.Serve),
+			se.Router.DELETE(mcpserver.Path, mcpHandler.Serve),
+		} {
+			route.Unbind(apis.DefaultRejectUnknownTokenMiddlewareId)
+		}
+		mcpRoutes := se.Router.Group("/api/surmai/mcp-tokens")
+		mcpRoutes.Bind(apis.RequireAuth("users"))
+		mcpRoutes.GET("/status", mcpserver.Status)
+		mcpRoutes.POST("", mcpserver.CreateToken)
 
 		// General Utility Routes
 		se.Router.GET("/api/surmai/flight-route/{flightNumber}",

@@ -1,0 +1,305 @@
+package mcpserver_test
+
+import (
+	"backend/mcpserver"
+	"backend/testutil"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
+)
+
+const listTools = "tools/list"
+
+func TestMissingTokenIsRejected(t *testing.T) {
+	s := newServer(t)
+
+	for name, header := range map[string]string{
+		"no header":      "",
+		"empty bearer":   "Bearer ",
+		"basic auth":     "Basic b3duZXJAZXhhbXBsZS5jb206cGFzc3dvcmQ=",
+		"three fields":   "Bearer a b",
+		"token, no type": tokens["owner"],
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := s.post(header, listTools, map[string]any{})
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401, got %d: %s", recorder.Code, recorder.Body.String())
+			}
+		})
+	}
+}
+
+func TestWrongTokenIsRejected(t *testing.T) {
+	s := newServer(t)
+	owner, err := s.app.FindRecordById("users", ownerId)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, token := range map[string]string{
+		"unknown token":         mcpserver.TokenPrefix + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+		"token with extra text": tokens["owner"] + "x",
+		"truncated token":       tokens["owner"][:len(tokens["owner"])-1],
+		"stored hash":           mcpserver.HashToken(tokens["owner"]),
+		// a sign-in token from the app is not an MCP token
+		"session token": testutil.AuthToken(t, owner),
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := s.post("Bearer "+token, listTools, map[string]any{})
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401, got %d: %s", recorder.Code, recorder.Body.String())
+			}
+			if !strings.Contains(recorder.Header().Get("WWW-Authenticate"), "invalid_token") {
+				t.Fatalf("expected an invalid_token challenge, got %q", recorder.Header().Get("WWW-Authenticate"))
+			}
+		})
+	}
+}
+
+func TestExpiredTokenIsRejected(t *testing.T) {
+	s := newServer(t)
+
+	recorder := s.post("Bearer "+tokens["expired"], listTools, map[string]any{})
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", recorder.Code)
+	}
+}
+
+func TestRevokedTokenIsRejected(t *testing.T) {
+	s := newServer(t)
+	owner, _ := s.app.FindRecordById("users", ownerId)
+
+	// the token works before it is revoked
+	s.rpc(tokens["owner"], listTools, map[string]any{})
+
+	record, err := s.app.FindFirstRecordByData(mcpserver.TokensCollection, "tokenHash", mcpserver.HashToken(tokens["owner"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// revoking is deleting the token through the collection API, as the settings page does
+	deleted := s.client.Request(http.MethodDelete, "/api/collections/mcp_tokens/records/"+record.Id, "", owner)
+	if deleted.Code != http.StatusNoContent {
+		t.Fatalf("revoking should succeed, got %d: %s", deleted.Code, deleted.Body.String())
+	}
+
+	recorder := s.post("Bearer "+tokens["owner"], listTools, map[string]any{})
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("a revoked token should be rejected, got %d", recorder.Code)
+	}
+
+	// the other users' tokens still work
+	s.rpc(tokens["collaborator"], listTools, map[string]any{})
+}
+
+func TestDeletedUsersTokensAreRemoved(t *testing.T) {
+	s := newServer(t)
+
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+	if err := s.app.Delete(stranger); err != nil {
+		t.Fatal(err)
+	}
+
+	recorder := s.post("Bearer "+tokens["stranger"], listTools, map[string]any{})
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", recorder.Code)
+	}
+}
+
+func TestTokenOfUserWhoMayNotSignInIsRejected(t *testing.T) {
+	s := newServer(t)
+
+	// the admin requires verified email, and the owner is no longer verified
+	users, _ := s.app.FindCollectionByNameOrId("users")
+	users.AuthRule = types.Pointer("verified = true")
+	if err := s.app.Save(users); err != nil {
+		t.Fatal(err)
+	}
+	owner, _ := s.app.FindRecordById("users", ownerId)
+	owner.Set("verified", false)
+	if err := s.app.Save(owner); err != nil {
+		t.Fatal(err)
+	}
+
+	if recorder := s.post("Bearer "+tokens["owner"], listTools, map[string]any{}); recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", recorder.Code)
+	}
+	// verified users are still let in
+	s.rpc(tokens["collaborator"], listTools, map[string]any{})
+}
+
+func TestServerIsOffByDefault(t *testing.T) {
+	app := testutil.NewApp(t)
+
+	if settings := mcpserver.FetchSettings(app); settings.Enabled || settings.WriteToolsEnabled {
+		t.Fatalf("the MCP server should be off by default, got %+v", settings)
+	}
+}
+
+func TestTurnedOffServerRejectsValidTokens(t *testing.T) {
+	s := newServer(t)
+	setSettings(t, s.app, mcpserver.Settings{Enabled: false, WriteToolsEnabled: true})
+
+	recorder := s.post("Bearer "+tokens["owner"], listTools, map[string]any{})
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "turned off") {
+		t.Fatalf("expected an explanation, got %s", recorder.Body.String())
+	}
+}
+
+func TestOnlyPostIsServed(t *testing.T) {
+	s := newServer(t)
+
+	request := httptest.NewRequest(http.MethodGet, mcpserver.Path, nil)
+	request.Header.Set("Authorization", "Bearer "+tokens["owner"])
+	request.Header.Set("Accept", "text/event-stream")
+	if recorder := s.client.Serve(request); recorder.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405, got %d", recorder.Code)
+	}
+}
+
+func TestTokenUseIsRecorded(t *testing.T) {
+	s := newServer(t)
+
+	record, _ := s.app.FindFirstRecordByData(mcpserver.TokensCollection, "tokenHash", mcpserver.HashToken(tokens["traveller"]))
+	if !record.GetDateTime("lastUsedAt").IsZero() {
+		t.Fatal("a new token should not have been used")
+	}
+
+	s.rpc(tokens["traveller"], listTools, map[string]any{})
+
+	record, _ = s.app.FindRecordById(mcpserver.TokensCollection, record.Id)
+	if record.GetDateTime("lastUsedAt").IsZero() {
+		t.Fatal("lastUsedAt should be set after the token is used")
+	}
+}
+
+func TestTokensAreStoredHashedAndPrivate(t *testing.T) {
+	s := newServer(t)
+	owner, _ := s.app.FindRecordById("users", ownerId)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	records, err := s.app.FindAllRecords(mcpserver.TokensCollection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range records {
+		for _, token := range tokens {
+			if record.GetString("tokenHash") == token || strings.Contains(record.GetString("tokenPrefix"), token[len(mcpserver.TokenPrefix)+4:]) {
+				t.Fatal("the token secret should not be stored")
+			}
+		}
+	}
+
+	// a user lists only their own tokens, without the hash
+	list := testutil.Body(t, s.client.Request(http.MethodGet, "/api/collections/mcp_tokens/records", "", owner))
+	if !strings.Contains(list, `"totalItems":2`) || strings.Contains(list, "tokenHash") {
+		t.Fatalf("the owner should see their two tokens without hashes, got %s", list)
+	}
+	mustNotContain(t, "token list", list, strangerId, mcpserver.HashToken(tokens["owner"]))
+
+	// nobody can revoke another user's token
+	ownerToken, _ := s.app.FindFirstRecordByData(mcpserver.TokensCollection, "tokenHash", mcpserver.HashToken(tokens["owner"]))
+	if code := s.client.Request(http.MethodDelete, "/api/collections/mcp_tokens/records/"+ownerToken.Id, "", stranger).Code; code != http.StatusNotFound {
+		t.Fatalf("revoking someone else's token should fail with 404, got %d", code)
+	}
+
+	// tokens cannot be created or changed through the collection API
+	create := s.client.Request(http.MethodPost, "/api/collections/mcp_tokens/records",
+		`{"user":"`+ownerId+`","name":"mine","tokenHash":"`+mcpserver.HashToken("surmai_mcp_chosen")+`"}`, owner)
+	if create.Code != http.StatusForbidden {
+		t.Fatalf("creating a token record directly should be refused, got %d", create.Code)
+	}
+	update := s.client.Request(http.MethodPatch, "/api/collections/mcp_tokens/records/"+ownerToken.Id, `{"expiresAt":""}`, owner)
+	if update.Code != http.StatusForbidden {
+		t.Fatalf("changing a token record should be refused, got %d", update.Code)
+	}
+}
+
+func TestCreateTokenRoute(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	recorder := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"Claude Desktop","expiresInDays":30}`, stranger)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	created := struct {
+		Id, Name, Token, TokenPrefix string
+		ExpiresAt                    string
+	}{}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(created.Token, mcpserver.TokenPrefix) || !strings.HasPrefix(created.Token, created.TokenPrefix) {
+		t.Fatalf("unexpected token %+v", created)
+	}
+	if created.Name != "Claude Desktop" || created.ExpiresAt == "" {
+		t.Fatalf("unexpected token %+v", created)
+	}
+
+	// the new token works, as its owner
+	var out struct {
+		Trips []struct{ Id string } `json:"trips"`
+	}
+	s.ok(created.Token, "list_trips", map[string]any{}, &out)
+	if len(out.Trips) != 1 || out.Trips[0].Id != strangerTripId {
+		t.Fatalf("the new token should see only the stranger's trip, got %+v", out)
+	}
+
+	// and the secret is not in the stored record
+	record, _ := s.app.FindRecordById(mcpserver.TokensCollection, created.Id)
+	if record.GetString("tokenHash") != mcpserver.HashToken(created.Token) {
+		t.Fatal("the stored hash should match the token")
+	}
+}
+
+func TestCreateTokenValidation(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	for body, status := range map[string]int{
+		`{"name":""}`:                       http.StatusBadRequest,
+		`{"name":"x","expiresInDays":-1}`:   http.StatusBadRequest,
+		`{"name":"x","expiresInDays":9999}`: http.StatusBadRequest,
+		`not json`:                          http.StatusBadRequest,
+		`{"name":"never expires"}`:          http.StatusOK,
+	} {
+		if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", body, stranger).Code; code != status {
+			t.Errorf("%s: expected %d, got %d", body, status, code)
+		}
+	}
+
+	if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"x"}`, nil).Code; code != http.StatusUnauthorized {
+		t.Errorf("anonymous: expected 401, got %d", code)
+	}
+	superuser := testutil.Superuser(t, s.app)
+	if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"x"}`, superuser).Code; code != http.StatusForbidden {
+		t.Errorf("superuser: expected 403, got %d", code)
+	}
+
+	setSettings(t, s.app, mcpserver.Settings{Enabled: false})
+	if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"x"}`, stranger).Code; code != http.StatusForbidden {
+		t.Errorf("turned off: expected 403, got %d", code)
+	}
+}
+
+func TestStatusRoute(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	body := testutil.Body(t, s.client.Request(http.MethodGet, "/api/surmai/mcp-tokens/status", "", stranger))
+	if !strings.Contains(body, `"enabled":true`) || !strings.Contains(body, `"writeToolsEnabled":false`) || !strings.Contains(body, mcpserver.Path) {
+		t.Fatalf("unexpected status %s", body)
+	}
+
+	if code := s.client.Request(http.MethodGet, "/api/surmai/mcp-tokens/status", "", nil).Code; code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: expected 401, got %d", code)
+	}
+}
