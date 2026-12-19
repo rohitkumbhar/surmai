@@ -1,10 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { subscribeReachable } from '@src/lib/offline/connectivity.ts';
+import { isReachable, subscribeReachable } from '@src/lib/offline/connectivity.ts';
 import { getConflicts, getOutbox, reloadOutbox, subscribeOutbox } from '@src/lib/offline/outbox.ts';
 import { saveAllTrips } from '@src/lib/offline/sync.ts';
 import { syncChanges } from '@src/lib/offline/upload.ts';
+
+/** How often to try again while changes are waiting and the server can be reached. */
+const RETRY_MS = 60_000;
 
 const save = () => saveAllTrips().catch((error) => console.log('Could not save trips for offline use', error));
 
@@ -42,9 +45,20 @@ export const useOfflineSync = (userId: string | undefined) => {
     const unsubscribeReachable = subscribeReachable((reachable) => {
       if (reachable) void catchUp({ refetch: true });
     });
+
+    // A change the server failed to take, for example while it restarted, is sent again
+    const retry = () => {
+      if (isReachable() && waiting > 0) void syncChanges();
+    };
+    const onVisible = () => document.visibilityState === 'visible' && retry();
+    const timer = setInterval(retry, RETRY_MS);
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       unsubscribeOutbox();
       unsubscribeReachable();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [userId, queryClient]);
 };
