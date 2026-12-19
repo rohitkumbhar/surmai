@@ -1,65 +1,110 @@
-import {
-  Box,
-  Button,
-  Card,
-  Container,
-  Divider,
-  Flex,
-  Group,
-  LoadingOverlay,
-  Paper,
-  SimpleGrid,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Box, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
+import dayjs from 'dayjs';
+import { useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { BeforeYouGoCard } from '@src/components/home/BeforeYouGoCard.tsx';
+import classes from '@src/components/home/Home.module.css';
+import { InvitationsCard } from '@src/components/home/InvitationsCard.tsx';
+import { TravelStatsCard } from '@src/components/home/TravelStatsCard.tsx';
+import { TripNowCard } from '@src/components/home/TripNowCard.tsx';
+import { UpNextCard } from '@src/components/home/UpNextCard.tsx';
+import { useHomeData } from '@src/components/home/useHomeData.ts';
 import { Header } from '@src/components/nav/Header.tsx';
 import { ImportTripAction } from '@src/components/trip/ImportTripAction.tsx';
 import { TripCard } from '@src/components/trip/TripCard.tsx';
-import { listPastTrips, listUpcomingTrips } from '@src/lib/api';
+import { nextEvent, tripTodos } from '@src/lib/agenda.ts';
+import { listInvitations, listTripTravellerProfiles } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
+import { useTripPhaseLabel } from '@src/lib/hooks/useTripPhaseLabel.ts';
 import { showErrorNotification } from '@src/lib/notifications.tsx';
 import { asReadOnly, NotSavedError } from '@src/lib/offline/readWithFallback.ts';
 import { useSavedTripIds } from '@src/lib/offline/savedData.ts';
-import classes from '@src/pages/trips/MyTrips.module.css';
 
-import type { Trip } from '@src/types/trips.ts';
+import type { Invitation } from '@src/types/invitations.ts';
+import type { TravellerProfile, Trip } from '@src/types/trips.ts';
+import type { ReactNode } from 'react';
 
+// Past trips start folded to one row
+const RECENT_TRIPS = 4;
+
+const Section = ({
+  id,
+  title,
+  description,
+  action,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) => (
+  <section aria-labelledby={id}>
+    <Group justify="space-between" align="flex-end" mb="sm" mt={4}>
+      <div>
+        <Title order={2} id={id} className={classes.sectionTitle}>
+          {title}
+        </Title>
+        {description && (
+          <Text size="xs" c="dimmed">
+            {description}
+          </Text>
+        )}
+      </div>
+      {action}
+    </Group>
+    {children}
+  </section>
+);
+
+const greetingKey = () => {
+  const hour = dayjs().hour();
+  if (hour < 5) return ['greeting_evening', 'Good evening'];
+  if (hour < 12) return ['greeting_morning', 'Good morning'];
+  if (hour < 18) return ['greeting_afternoon', 'Good afternoon'];
+  return ['greeting_evening', 'Good evening'];
+};
+
+/**
+ * The home page: what happens next, what to sort out before the next trip,
+ * and the trips themselves.
+ */
 export const MyTrips = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { offline } = useSurmaiContext();
+  const { user } = useCurrentUser();
   const savedTripIds = useSavedTripIds();
-  usePageTitle(t('all_trips', 'All Trips'));
+  const phaseLabel = useTripPhaseLabel();
+  const [showAllPast, setShowAllPast] = useState(false);
+  usePageTitle(t('home', 'Home'));
 
-  const {
-    isPending: upcomingTripsPending,
-    data: upcomingTrips,
-    error: upcomingTripsError,
-    refetch: upcomingTripsRefetch,
-  } = useQuery<Trip[]>({
-    queryKey: ['upcoming_trips'],
-    queryFn: listUpcomingTrips,
+  const { upcoming, past, entries, agenda, underway, nextTrip } = useHomeData();
+
+  const { data: invitations = [] } = useQuery<Invitation[]>({
+    queryKey: ['listInvitations'],
+    queryFn: () => listInvitations(),
+    enabled: !offline,
   });
 
-  const {
-    isPending: pastTripsPending,
-    data: pastTrips,
-    refetch: pastTripsRefetch,
-    // error: pastTripsError,
-  } = useQuery<Trip[]>({
-    queryKey: ['past_trips'],
-    queryFn: listPastTrips,
+  const nextTripEntries = entries.find((entry) => entry.trip.id === nextTrip?.id);
+  const { data: nextTripTravellers } = useQuery<TravellerProfile[]>({
+    queryKey: ['listTripTravellerProfiles', nextTrip?.id],
+    queryFn: () => listTripTravellerProfiles(nextTrip?.travellers || []),
+    enabled: !!nextTrip && (nextTrip.travellers?.length || 0) > 0,
   });
 
-  const notSaved = upcomingTripsError instanceof NotSavedError;
-  if (upcomingTripsError && !upcomingTrips && !notSaved) {
-    throw upcomingTripsError;
+  const notSaved = upcoming.error instanceof NotSavedError;
+  if (upcoming.error && !upcoming.data && !notSaved) {
+    throw upcoming.error;
   }
 
   const logError = (error: unknown) => {
@@ -70,129 +115,158 @@ export const MyTrips = () => {
     });
   };
 
-  const cards = (data: Trip[]) => {
-    return data?.map((trip) => (
-      <ErrorBoundary key={trip.id} onError={logError} fallback={<p>Uh oh!</p>}>
-        {trip && (
-          <TripCard
-            trip={offline ? asReadOnly(trip) : trip}
-            savedOffline={savedTripIds?.has(trip.id)}
-            onSave={async () => {
-              await upcomingTripsRefetch();
-              await pastTripsRefetch();
-            }}
-          />
-        )}
-      </ErrorBoundary>
-    ));
+  const refetchTrips = async () => {
+    await upcoming.refetch();
+    await past.refetch();
   };
 
+  const cards = (data: Trip[]) =>
+    data.map((trip) => (
+      <ErrorBoundary key={trip.id} onError={logError} fallback={<p>Uh oh!</p>}>
+        <TripCard
+          trip={offline ? asReadOnly(trip) : trip}
+          savedOffline={savedTripIds?.has(trip.id)}
+          onSave={refetchTrips}
+        />
+      </ErrorBoundary>
+    ));
+
+  const startTrip = (event: { preventDefault: () => void }) => {
+    navigate('/trips/create');
+    event.preventDefault();
+  };
+
+  const upNext = nextEvent(agenda);
+  const upcomingTrips = upcoming.data || [];
+  const pastTrips = past.data || [];
+  const shownPast = showAllPast ? pastTrips : pastTrips.slice(0, RECENT_TRIPS);
+  const [greetingId, greetingDefault] = greetingKey();
+  const firstName = user?.name?.split(' ')[0];
+
+  const summary = underway[0]
+    ? `${underway[0].name} · ${phaseLabel(underway[0])}`
+    : nextTrip
+      ? `${nextTrip.name} · ${phaseLabel(nextTrip)}`
+      : t('home_no_trip_planned', 'No trip planned yet');
+
+  const planCard = (
+    <Card withBorder className={classes.plan}>
+      <Group wrap="nowrap" gap="sm">
+        <div className={classes.icon}>
+          <IconPlus size={18} />
+        </div>
+        <div className={classes.rowText}>
+          <Text fw={600} size="sm">
+            {upcomingTrips.length === 0
+              ? t('upcoming_trip_no_content', 'No upcoming trips.')
+              : t('plan_a_trip', 'Plan a trip')}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {t('plan_a_trip_desc', 'Start from the dates and where you are going')}
+          </Text>
+        </div>
+        <Button size="compact-md" disabled={offline} onClick={startTrip}>
+          {t('start_new_trip', 'New Trip')}
+        </Button>
+      </Group>
+    </Card>
+  );
+
   return (
-    <Container py="xl" size={'xl'}>
+    <Box>
       <Header>
-        <Text size={'md'} mt={'md'}>
-          {t('all_trips', 'All Trips')}
+        <Text size={'md'} fw={650}>
+          {t('home', 'Home')}
         </Text>
       </Header>
-      <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'}>
-        <Group justify={'space-between'}>
-          <div>
-            {/*<TextInput name={'Search'} placeholder={'Search...'} leftSection={<IconSearch />} miw={'200'} />*/}
-          </div>
-          <Flex mih={30} justify="flex-end" align="center" wrap="wrap" pos={'relative'}>
-            <Group>
-              {!offline && <ImportTripAction />}
-              <Button
-                disabled={offline}
-                onClick={(event) => {
-                  navigate('/trips/create');
-                  event.preventDefault();
-                }}
-              >
-                {t('start_new_trip', 'New Trip')}
-              </Button>
-            </Group>
-          </Flex>
-        </Group>
-        <Divider mt={'md'} />
-        {notSaved && (
-          <Text mt="md">{t('offline_no_trips', 'Your trips are not saved on this device yet.')}</Text>
-        )}
-        <Group>
-          <Title order={3} className={classes.title} ta="start" mt="sm">
-            {t('upcoming_trips', 'Upcoming Trips')}
-            <Text size={'xs'} c={'dimmed'}>
-              {t('upcoming_trips_under', 'All future trips ordered by start date')}
-            </Text>
+
+      <Group justify="space-between" align="flex-end" className={classes.greeting} wrap="wrap">
+        <div>
+          <Title order={1} size="h2">
+            {firstName ? `${t(greetingId, greetingDefault)}, ${firstName}` : t(greetingId, greetingDefault)}
           </Title>
-        </Group>
-
-        <Box>
-          <LoadingOverlay
-            zIndex={1000}
-            overlayProps={{ radius: 'sm', blur: 2 }}
-            visible={upcomingTripsPending}
-            loaderProps={{ type: 'bars' }}
-          />
-          {upcomingTrips && upcomingTrips.length === 0 && (
-            <Card mt={'md'} w={'100%'} bd={'1px dashed var(--mantine-primary-color-7)'} mih={150}>
-              <Card.Section m={'auto'}>
-                <Box ta={'center'}>
-                  <Text>{t('upcoming_trip_no_content', 'No upcoming trips.')}</Text>
-                  <Button
-                    disabled={offline}
-                    mt={'md'}
-                    onClick={(event) => {
-                      navigate('/trips/create');
-                      event.preventDefault();
-                    }}
-                  >
-                    {t('start_new_trip', 'New Trip')}
-                  </Button>
-                </Box>
-              </Card.Section>
-            </Card>
-          )}
-
-          {upcomingTrips && upcomingTrips.length > 0 && (
-            <SimpleGrid mt={'md'} cols={{ base: 1, sm: 3, md: 4 }}>
-              {upcomingTrips && cards(upcomingTrips)}
-            </SimpleGrid>
-          )}
-        </Box>
-
-        <Divider mt={'md'} />
-        <Title order={3} className={classes.title} ta="start" mt="xl">
-          {t('past_trips', 'Past Trips')}
-          <Text size={'xs'} c={'dimmed'}>
-            {t('past_trips_under', 'In the last 12 months')}
+          <Text c="dimmed" size="sm">
+            {summary}
           </Text>
-        </Title>
-        <Box>
-          <LoadingOverlay
-            zIndex={1000}
-            overlayProps={{ radius: 'sm', blur: 2 }}
-            visible={pastTripsPending}
-            loaderProps={{ type: 'bars' }}
-          />
+        </div>
+        <Group gap="xs">
+          {!offline && <ImportTripAction />}
+          <Button disabled={offline} onClick={startTrip} leftSection={<IconPlus size={16} />}>
+            {t('start_new_trip', 'New Trip')}
+          </Button>
+        </Group>
+      </Group>
 
-          {pastTrips && pastTrips.length === 0 && (
-            <Card mt={'md'} w={'100%'} bd={'1px dashed var(--mantine-primary-color-7)'} mih={150}>
-              <Card.Section m={'auto'}>
-                <Box ta={'center'}>
-                  <Text>{t('past_trip_no_content', 'No trips in the past year.')}</Text>
-                  {/*<Button mt={'md'}>{t('load_older_trips', 'Load All Trips')}</Button>*/}
-                </Box>
-              </Card.Section>
-            </Card>
+      {notSaved && (
+        <Text mb="md">{t('offline_no_trips', 'Your trips are not saved on this device yet.')}</Text>
+      )}
+
+      <div className={classes.layout}>
+        {upNext && (
+          <div className={classes.next}>
+            <UpNextCard event={upNext} />
+          </div>
+        )}
+
+        {underway.length > 0 && (
+          <Stack className={classes.now} gap="md">
+            {underway.map((trip) => {
+              const tripEntries = entries.find((entry) => entry.trip.id === trip.id);
+              return tripEntries && <TripNowCard key={trip.id} entries={tripEntries} agenda={agenda} />;
+            })}
+          </Stack>
+        )}
+
+        <div className={classes.side}>
+          {invitations.length > 0 && <InvitationsCard invitations={invitations} />}
+          {nextTrip && nextTripEntries && (
+            <BeforeYouGoCard trip={nextTrip} todos={tripTodos(nextTripEntries, nextTripTravellers)} />
           )}
-          {pastTrips && pastTrips.length > 0 && (
-            <SimpleGrid mt={'md'} cols={{ base: 1, sm: 3, md: 4 }}>
-              {pastTrips && cards(pastTrips)}
-            </SimpleGrid>
-          )}
-        </Box>
-      </Paper>
-    </Container>
+          <TravelStatsCard />
+          {planCard}
+        </div>
+
+        <div className={classes.trips}>
+          <Section
+            id="upcoming-trips"
+            title={t('upcoming_trips', 'Upcoming Trips')}
+            description={t('upcoming_trips_under', 'All future trips ordered by start date')}
+          >
+            {upcoming.isPending && <Loader type="dots" />}
+            {upcoming.data && upcomingTrips.length === 0 && (
+              <Text size="sm" c="dimmed">
+                {t('upcoming_trip_no_content', 'No upcoming trips.')}
+              </Text>
+            )}
+            {upcomingTrips.length > 0 && <div className={classes.tripGrid}>{cards(upcomingTrips)}</div>}
+          </Section>
+        </div>
+
+        <div className={classes.recent}>
+          <Section
+            id="past-trips"
+            title={t('past_trips', 'Past Trips')}
+            description={t('past_trips_under', 'In the last 12 months')}
+            action={
+              pastTrips.length > RECENT_TRIPS && (
+                <Button variant="subtle" size="compact-sm" onClick={() => setShowAllPast(!showAllPast)}>
+                  {showAllPast
+                    ? t('show_fewer', 'Show fewer')
+                    : t('show_all_count', 'Show all ({{total}})', { total: pastTrips.length })}
+                </Button>
+              )
+            }
+          >
+            {past.isPending && <Loader type="dots" />}
+            {past.data && pastTrips.length === 0 && (
+              <Text size="sm" c="dimmed">
+                {t('past_trip_no_content', 'No trips in the past year.')}
+              </Text>
+            )}
+            {shownPast.length > 0 && <div className={classes.tripGrid}>{cards(shownPast)}</div>}
+          </Section>
+        </div>
+      </div>
+    </Box>
   );
 };

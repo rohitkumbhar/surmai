@@ -2,8 +2,6 @@ import { ActionIcon, AspectRatio, Badge, Card, Group, Image, Overlay, Text } fro
 import { useHover } from '@mantine/hooks';
 import { openContextModal } from '@mantine/modals';
 import { IconCircleCheck, IconPencil, IconPhoto } from '@tabler/icons-react';
-import dayjs from 'dayjs';
-import { nanoid } from 'nanoid';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -11,8 +9,26 @@ import { useNavigate } from 'react-router-dom';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import classes from '@src/components/trip/TripCard.module.css';
 import { getAttachmentUrl, uploadTripCoverImage } from '@src/lib/api';
+import { useTripPhaseLabel } from '@src/lib/hooks/useTripPhaseLabel.ts';
+import { formatTripDates } from '@src/lib/tripPhase.ts';
 
 import type { Trip } from '@src/types/trips.ts';
+
+// Earthy pairs that sit well under white text in light and dark
+const gradients = [
+  ['#d4a373', '#b5653c'],
+  ['#7b9484', '#4a6354'],
+  ['#8792a9', '#41506c'],
+  ['#66b7b0', '#1d7d78'],
+  ['#b9a5a5', '#765252'],
+  ['#c8a26a', '#7d5b2a'],
+];
+
+const placeholderGradient = (seed: string) => {
+  const sum = [...seed].reduce((total, char) => total + char.charCodeAt(0), 0);
+  const [from, to] = gradients[sum % gradients.length];
+  return `linear-gradient(135deg, ${from}, ${to})`;
+};
 
 export const TripCoverImage = ({ trip, onSave }: { trip: Trip; onSave: () => void }) => {
   const { hovered, ref } = useHover();
@@ -28,9 +44,9 @@ export const TripCoverImage = ({ trip, onSave }: { trip: Trip; onSave: () => voi
         <Image src={getAttachmentUrl(trip, tripCoverImage, { thumb: '300x125' })} alt={'Cover Image'} fit={'cover'} />
       )}
       {!tripCoverImage && (
-        <ActionIcon variant={'light'} aria-label={'Trip Details'} style={{ height: '100%' }}>
-          <IconPhoto stroke={1.5} />
-        </ActionIcon>
+        <div className={classes.placeholder} style={{ background: placeholderGradient(trip.id) }}>
+          <IconPhoto stroke={1.5} aria-hidden />
+        </div>
       )}
       {hovered && trip.canUpdate !== false && (
         <Overlay color="#000" backgroundOpacity={0.05}>
@@ -78,57 +94,52 @@ export function TripCard({
 }) {
   const navigateFunction = useNavigate();
   const { t } = useTranslation();
+  const phaseLabel = useTripPhaseLabel();
   const { id, name, destinations } = trip;
-
-  const destinationBadge = destinations?.map((destination) => (
-    <Badge variant="light" key={destination.id || nanoid()}>
-      {destination.name}
-    </Badge>
-  ));
-
-  const singleDay = dayjs(trip.endDate).startOf('day').isSame(trip.startDate);
+  const places = (destinations || []).map((destination) => destination.name).filter(Boolean);
 
   return (
     <Card
       withBorder
-      radius={'md'}
-      p={'md'}
+      p={0}
       className={classes.card}
+      role="link"
+      tabIndex={0}
+      aria-label={name}
       onClick={(event) => {
         navigateFunction(`/trips/${id}`);
         event.preventDefault();
       }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          navigateFunction(`/trips/${id}`);
+        }
+      }}
     >
-      <Card.Section>
+      <div className={classes.cover}>
         <TripCoverImage trip={trip} onSave={onSave} />
-      </Card.Section>
+        <Badge className={classes.badge} size="sm" variant="filled">
+          {phaseLabel(trip)}
+        </Badge>
+      </div>
 
-      <Card.Section className={classes.section} mt="md">
-        <Group justify="apart">
-          <Text fz="md" fw={'bold'}>
-            {name}
-          </Text>
-        </Group>
-        <Text c="dimmed" size="xs" tt="uppercase" fw={700}>
-          {singleDay
-            ? `${dayjs(trip.startDate).format('LL')}`
-            : `${dayjs(trip.startDate).format('LL')} - ${dayjs(trip.endDate).format('LL')}`}
+      <div className={classes.body}>
+        <Text className={classes.name} lineClamp={1}>
+          {name}
         </Text>
-      </Card.Section>
-
-      <Card.Section className={classes.section}>
-        <Group gap={7} mt={'md'}>
-          {destinationBadge}
-        </Group>
+        <Text c="dimmed" size="xs" className="surmai-numbers" lineClamp={1}>
+          {formatTripDates(trip)}
+          {places.length > 0 && ` · ${places.join(', ')}`}
+        </Text>
         {savedOffline && (
-          <Group gap={4} mt={'sm'}>
+          <Group gap={4} mt={6}>
             <IconCircleCheck size={14} color="var(--mantine-color-green-6)" />
             <Text size="xs" c="dimmed">
               {t('offline_available', 'Available offline')}
             </Text>
           </Group>
         )}
-      </Card.Section>
+      </div>
     </Card>
   );
 }

@@ -8,7 +8,8 @@ test.describe('My Trips', () => {
 
     await page.goto('/');
 
-    const card = page.getByText(trip.name);
+    // A trip under way also shows in "Happening now", so open it from the list
+    const card = page.getByRole('region', { name: 'Upcoming Trips' }).getByRole('link', { name: trip.name });
     await expect(card).toBeVisible();
 
     await card.click();
@@ -31,13 +32,13 @@ test.describe('My Trips', () => {
     await signIn(page, user);
     await page.goto('/');
 
-    // The page renders one grid per section, upcoming first.
-    const grids = page.locator('.mantine-SimpleGrid-root');
-    await expect(grids.nth(0).getByText(upcoming.name)).toBeVisible();
-    await expect(grids.nth(1).getByText(past.name)).toBeVisible();
+    const upcomingTrips = page.getByRole('region', { name: 'Upcoming Trips' });
+    const pastTrips = page.getByRole('region', { name: 'Past Trips' });
+    await expect(upcomingTrips.getByText(upcoming.name)).toBeVisible();
+    await expect(pastTrips.getByText(past.name)).toBeVisible();
 
-    await expect(grids.nth(0).getByText(past.name)).toBeHidden();
-    await expect(grids.nth(1).getByText(upcoming.name)).toBeHidden();
+    await expect(upcomingTrips.getByText(past.name)).toBeHidden();
+    await expect(pastTrips.getByText(upcoming.name)).toBeHidden();
   });
 
   test('does not list a trip belonging to somebody else', async ({
@@ -54,7 +55,7 @@ test.describe('My Trips', () => {
     await signIn(page, user);
     await page.goto('/');
 
-    await expect(page.getByText(mine.name)).toBeVisible();
+    await expect(page.getByRole('link', { name: mine.name })).toBeVisible();
     await expect(page.getByText(theirs.name)).toBeHidden();
   });
 
@@ -62,7 +63,7 @@ test.describe('My Trips', () => {
     await signIn(page, user);
     await page.goto('/');
 
-    await expect(page.getByText('No upcoming trips.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Upcoming Trips' }).getByText('No upcoming trips.')).toBeVisible();
     await expect(page.getByText('No trips in the past year.')).toBeVisible();
 
     await page.getByRole('button', { name: 'New Trip' }).first().click();

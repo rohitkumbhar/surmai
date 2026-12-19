@@ -1,28 +1,54 @@
 .card {
-  /*background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));*/
-  border: 1px solid var(--mantine-primary-color-light);
+  overflow: hidden;
+  cursor: pointer;
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease;
+    transform 120ms ease,
+    box-shadow 120ms ease;
 
   &:hover {
-    transform: scale(1.01);
-    box-shadow: var(--mantine-shadow-lg);
-    cursor: pointer;
+    transform: translateY(-1px);
+    box-shadow: var(--mantine-shadow-md);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
   }
 }
 
-.section {
-  border-bottom: rem(1px) solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-  padding-left: var(--mantine-spacing-md);
-  padding-right: var(--mantine-spacing-md);
-  padding-bottom: var(--mantine-spacing-md);
+.cover {
+  position: relative;
 }
 
-.like {
-  color: var(--mantine-color-red-6);
-  width: rem(20px);
-  height: rem(20px);
+/* A trip without a picture still gets a colour of its own */
+.placeholder {
+  height: 100%;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1;
+  background: rgba(10, 12, 18, 0.55);
+  color: var(--mantine-color-white);
+  backdrop-filter: blur(4px);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.body {
+  padding: 10px 12px 12px;
+}
+
+.name {
+  font-weight: 650;
+  font-size: var(--mantine-font-size-md);
+  line-height: 1.3;
 }
 
 .label {

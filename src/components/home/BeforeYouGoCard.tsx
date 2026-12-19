@@ -1,0 +1,119 @@
+import { Card, Text } from '@mantine/core';
+import { IconBed, IconCircleCheck, IconId, IconPlaneDeparture, IconRoute } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+
+import classes from '@src/components/home/Home.module.css';
+
+import type { TodoItem } from '@src/lib/agenda.ts';
+import type { Trip } from '@src/types/trips.ts';
+import type { ReactNode } from 'react';
+
+const Row = ({ icon, warn, title, detail }: { icon: ReactNode; warn?: boolean; title: string; detail?: string }) => (
+  <div className={classes.row}>
+    <div className={`${classes.icon} ${warn ? classes.warn : ''}`}>{icon}</div>
+    <div className={classes.rowText}>
+      <Text fw={600} size="sm">
+        {title}
+      </Text>
+      {detail && (
+        <Text size="xs" c="dimmed">
+          {detail}
+        </Text>
+      )}
+    </div>
+  </div>
+);
+
+/** What is still to sort out before a trip, worked out from what is saved. */
+export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[] }) => {
+  const { t } = useTranslation();
+
+  const rows = todos.map((todo, index) => {
+    switch (todo.kind) {
+      case 'passport_expired':
+        return (
+          <Row
+            key={index}
+            warn
+            icon={<IconId size={18} stroke={1.6} />}
+            title={t('todo_passport_expired', "{{name}}'s passport expires {{date}}", {
+              name: todo.traveller.legalName,
+              date: todo.expiry.format('ll'),
+            })}
+            detail={t('todo_passport_expired_detail', 'Before this trip ends')}
+          />
+        );
+      case 'passport_expiring':
+        return (
+          <Row
+            key={index}
+            warn
+            icon={<IconId size={18} stroke={1.6} />}
+            title={t('todo_passport_expired', "{{name}}'s passport expires {{date}}", {
+              name: todo.traveller.legalName,
+              date: todo.expiry.format('ll'),
+            })}
+            detail={t('todo_passport_expiring_detail', 'Within 6 months of coming back, which some countries refuse')}
+          />
+        );
+      case 'nights_without_lodging':
+        return (
+          <Row
+            key={index}
+            warn
+            icon={<IconBed size={18} stroke={1.6} />}
+            title={t('todo_nights_without_lodging', '{{count}} nights without lodging', { count: todo.nights })}
+            detail={
+              todo.nights === 1
+                ? todo.from.format('ddd, ll')
+                : `${todo.from.format('ddd, ll')} – ${todo.to.format('ddd, ll')}`
+            }
+          />
+        );
+      case 'missing_confirmation':
+        return (
+          <Row
+            key={index}
+            icon={<IconPlaneDeparture size={18} stroke={1.6} />}
+            title={t('todo_missing_confirmation', '{{name}} has no confirmation code', {
+              name:
+                todo.transportation.metadata?.flightNumber ||
+                `${todo.transportation.origin} → ${todo.transportation.destination}`,
+            })}
+            detail={dayjs(todo.transportation.departureTime).format('ddd, ll')}
+          />
+        );
+      case 'no_transportation':
+        return (
+          <Row
+            key={index}
+            icon={<IconRoute size={18} stroke={1.6} />}
+            title={t('todo_no_transportation', 'No travel booked yet')}
+            detail={t('todo_no_transportation_detail', 'Add flights, trains or a car to get there')}
+          />
+        );
+    }
+    return null;
+  });
+
+  return (
+    <Card withBorder component="section" aria-label={t('before_trip', 'Before {{name}}', { name: trip.name })}>
+      <Text className={classes.cardTitle} mb={4} truncate>
+        <Link to={`/trips/${trip.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+          {t('before_trip', 'Before {{name}}', { name: trip.name })}
+        </Link>
+      </Text>
+      {rows.length > 0 ? (
+        rows
+      ) : (
+        <Row
+          icon={<IconCircleCheck size={18} stroke={1.6} />}
+          title={t('todo_all_set', 'All set')}
+          detail={t('todo_all_set_detail', 'Lodging covers every night and the bookings have their codes.')}
+        />
+      )}
+    </Card>
+  );
+};
