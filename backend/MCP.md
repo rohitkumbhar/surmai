@@ -140,6 +140,9 @@ Traveller profiles are shared by name only; document numbers and other profile f
 - Every tool reads through the same collection API rules as the app, evaluated as the token's user. Write tools also
   check that the user may edit the trip. A trip the user cannot see is reported as not found.
 - Superuser accounts cannot create tokens.
+- PocketBase answers `401` to any `Authorization` header that is not one of its own sign-in tokens. The MCP routes skip
+  that check (`pbRejectUnknownToken`) and verify MCP tokens themselves; the web app never calls the MCP endpoint, so a
+  refused MCP token cannot sign anyone out of the app.
 
 If you run Surmai behind a reverse proxy, make sure it passes the `Authorization` header through, as most do by
 default.
