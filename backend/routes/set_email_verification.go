@@ -3,7 +3,7 @@ package routes
 import (
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // SetEmailVerification turns "only verified accounts may sign in" on or off.

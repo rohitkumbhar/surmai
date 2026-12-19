@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	ics "github.com/arran4/golang-ical"
-	"github.com/pocketbase/pocketbase/core"
 	"github.com/samber/lo"
 )
 

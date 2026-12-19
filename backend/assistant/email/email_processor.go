@@ -5,7 +5,7 @@ import (
 	bt "backend/types"
 	"fmt"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"jaytaylor.com/html2text"
 )
 

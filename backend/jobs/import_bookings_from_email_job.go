@@ -4,7 +4,7 @@ import (
 	"backend/assistant"
 	"backend/settings"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 type ImportBookingsFromEmailJob struct {

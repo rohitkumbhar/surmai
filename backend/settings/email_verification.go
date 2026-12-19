@@ -3,7 +3,7 @@ package settings
 import (
 	"strings"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // RequiresVerifiedEmail reports whether only verified accounts may sign in. The

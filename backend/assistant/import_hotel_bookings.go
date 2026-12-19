@@ -4,8 +4,8 @@ import (
 	bt "backend/types"
 	"fmt"
 
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/types"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
 func ProcessAccommodations(app core.App, msg *bt.Email, user *core.Record, accommodations []*bt.EmailHotelInfo) {

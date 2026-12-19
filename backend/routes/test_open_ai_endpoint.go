@@ -4,7 +4,7 @@ import (
 	"backend/assistant/ai"
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func TestOpenAiEndpoint(e *core.RequestEvent) error {

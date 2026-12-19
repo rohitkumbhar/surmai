@@ -7,9 +7,8 @@ import (
 )
 
 // The signup and sign-in method settings update the users collection over the
-// API. Built with Go's json v2, PocketBase recurses until the process dies, so
-// the backend has to be built and tested with GOEXPERIMENT=nojsonv2. A stack
-// overflow here means that setting is missing.
+// API. PocketBase before 0.40 recursed until the process died when built with
+// Go's json v2.
 func TestUsersCollectionCanBeUpdatedOverTheAPI(t *testing.T) {
 	app := testutil.NewApp(t)
 	client := testutil.NewClient(t, app)

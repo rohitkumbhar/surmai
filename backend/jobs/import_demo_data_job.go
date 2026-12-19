@@ -4,8 +4,8 @@ import (
 	_import "backend/trips/import"
 	"os"
 
-	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // DefaultDemoTripPath is where the image keeps the bundled demo archive.

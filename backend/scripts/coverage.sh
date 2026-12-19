@@ -9,9 +9,6 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-# see ../README.md
-export GOEXPERIMENT=nojsonv2
-
 packages=$(go list ./... | grep -v -e '/migrations$' -e '/testutil$' | paste -sd, -)
 
 go test -race -coverpkg="$packages" -coverprofile=coverage.out ./...

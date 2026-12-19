@@ -3,7 +3,7 @@ package routes
 import (
 	"fmt"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // requiredString reads a string field from the request body.

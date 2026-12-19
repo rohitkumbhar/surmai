@@ -1,6 +1,6 @@
 package types
 
-import "github.com/pocketbase/pocketbase/tools/types"
+import "ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 
 type VersionInfo struct {
 	Tag    string `json:"tag"`

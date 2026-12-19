@@ -1,6 +1,6 @@
 package hooks
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // EnrichTravellerProfileManagers replaces the raw manager IDs in the
 // "managers" field with lightweight objects containing the user's id,

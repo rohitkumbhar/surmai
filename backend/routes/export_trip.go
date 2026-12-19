@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func ExportTrip(e *core.RequestEvent) error {

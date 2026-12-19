@@ -4,7 +4,7 @@ import (
 	"backend/datasets"
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/ringsaturn/tzf"
 )
 

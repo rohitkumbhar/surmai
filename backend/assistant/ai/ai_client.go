@@ -6,11 +6,11 @@ import (
 	"context"
 	"encoding/json"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/invopop/jsonschema"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/responses"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 type Ai struct {

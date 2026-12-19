@@ -6,8 +6,8 @@ import (
 	bt "backend/types"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 )
 
 // A booking is attached to the trip that spans its dates, so the fixtures all

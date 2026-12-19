@@ -10,8 +10,8 @@ import (
 	"os"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/pocketbase"
 	"github.com/joho/godotenv"
-	"github.com/pocketbase/pocketbase"
 )
 
 func main() {

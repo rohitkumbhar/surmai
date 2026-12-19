@@ -4,7 +4,7 @@ import (
 	imap "backend/assistant/email"
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func TestImapConnectivity(e *core.RequestEvent) error {

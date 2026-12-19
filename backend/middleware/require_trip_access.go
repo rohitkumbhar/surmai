@@ -3,8 +3,8 @@ package middleware
 import (
 	"strings"
 
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/hook"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/hook"
 )
 
 func RequireTripAccess() *hook.Handler[*core.RequestEvent] {

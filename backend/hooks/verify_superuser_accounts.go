@@ -3,7 +3,7 @@ package hooks
 import (
 	"backend/settings"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // VerifySuperuserAccounts marks the user accounts of administrators as verified

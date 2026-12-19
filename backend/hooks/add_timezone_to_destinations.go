@@ -3,7 +3,7 @@ package hooks
 import (
 	bt "backend/types"
 	"encoding/json"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/ringsaturn/tzf"
 	"strconv"
 )

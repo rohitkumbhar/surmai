@@ -2,7 +2,7 @@ package json
 
 import (
 	"errors"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func ImportJsonFile(e core.App, fileContents []byte, ownerId string) (string, error) {
