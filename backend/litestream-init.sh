@@ -6,11 +6,12 @@ if [ "${SURMAI_DB_BKP_ENABLED}" = "true" ]; then
   # If enabled, use litestream
   pb_data_dir=${PB_DATA_DIRECTORY:-/pb_data}
 
-  if [ -d "${pb_data_dir}/data.db" ]; then
+  if [ -f "${pb_data_dir}/data.db" ]; then
     echo "Database already exists, skipping restore"
   else
     echo "No database found, restoring from replica if exists"
-    litestream restore -if-db-not-exists -if-replica-exists -o "${pb_data_dir}/data.db" --replica s3 "${pb_data_dir}/data.db"
+    # Litestream 0.5 also restores backups made by 0.3
+    litestream restore -if-db-not-exists -if-replica-exists -o "${pb_data_dir}/data.db" "${pb_data_dir}/data.db"
   fi
 
   echo "Starting Surmai server with litestream replicate"
