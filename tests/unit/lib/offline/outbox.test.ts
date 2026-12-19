@@ -399,14 +399,19 @@ describe('syncChanges', () => {
     expect((await getSavedTrip('t1'))?.expenses).toHaveLength(1);
   });
 
-  it('reports the changes of a trip that is no longer available instead of retrying them forever', async () => {
-    setReachable(false);
-    await createExpense({ name: 'Coffee', trip: 't1' });
-    setReachable(true);
-    client.pb.send.mockRejectedValueOnce(new ClientResponseError({ status: 404, response: { message: 'Not found' } }));
+  // 404: the trip was deleted. 403: it is no longer shared with this user, who is still signed in.
+  it.each([404, 403])(
+    'reports the changes of a trip answered with %i instead of retrying them forever',
+    async (status) => {
+      setReachable(false);
+      await createExpense({ name: 'Coffee', trip: 't1' });
+      setReachable(true);
+      client.pb.send.mockRejectedValueOnce(new ClientResponseError({ status, response: { message: 'No access' } }));
 
-    await syncChanges();
-    expect(await getOutbox()).toEqual([]);
-    expect(await getConflicts()).toMatchObject([{ status: 'rejected' }]);
-  });
+      await syncChanges();
+      expect(await getOutbox()).toEqual([]);
+      expect(await getConflicts()).toMatchObject([{ status: 'rejected' }]);
+      expect(getSyncState().needsSignIn).toBe(false);
+    }
+  );
 });

@@ -418,11 +418,21 @@ func TestSyncRequiresEditAccess(t *testing.T) {
 	})
 	testutil.NewClient(t, app)
 
-	for name, user := range map[string]*core.Record{"a stranger": stranger, "a traveller who can only read": traveller, "anonymous": nil} {
+	// A user without access is still signed in, so the answer must not be a
+	// 401, which clients take as a session that ended
+	refused := map[string]struct {
+		user   *core.Record
+		status int
+	}{
+		"a stranger":                    {stranger, http.StatusForbidden},
+		"a traveller who can only read": {traveller, http.StatusForbidden},
+		"anonymous":                     {nil, http.StatusUnauthorized},
+	}
+	for name, tc := range refused {
 		t.Run(name, func(t *testing.T) {
-			status, _ := postSync(t, app, trip.Id, user, createExpenseChange(expenseId))
-			if status == http.StatusOK {
-				t.Errorf("status = %d, want the request refused", status)
+			status, _ := postSync(t, app, trip.Id, tc.user, createExpenseChange(expenseId))
+			if status != tc.status {
+				t.Errorf("status = %d, want %d", status, tc.status)
 			}
 			if got := countExpenses(t, app); got != 0 {
 				t.Errorf("there are %d expenses, want none", got)

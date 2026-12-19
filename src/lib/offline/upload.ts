@@ -133,10 +133,9 @@ const sendBatch = async (tripId: string, batch: Change[]) => {
     });
   } catch (error) {
     const status = (error as ClientResponseError).status;
-    const message = String((error as ClientResponseError).response?.message || '');
     // Deleted, or no longer shared with this user, or now read-only
-    if (status === 404 || status === 403 || (status === 401 && message.includes('Cannot access this trip'))) {
-      throw new TripGoneError(message);
+    if (status === 404 || status === 403) {
+      throw new TripGoneError(String((error as ClientResponseError).response?.message || ''));
     }
     throw error;
   }
