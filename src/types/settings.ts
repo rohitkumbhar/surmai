@@ -27,4 +27,5 @@ export type SiteSettings = {
   offline: boolean;
   version: VersionInfo;
   mapTiles?: MapTilesSettings;
+  placesExplorerEnabled?: boolean;
 };

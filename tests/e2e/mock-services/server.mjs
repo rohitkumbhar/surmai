@@ -6,6 +6,7 @@
  *   /openai   an OpenAI compatible Responses API, for the assistant
  *   /rates    the exchange rate API
  *   /tiles    map tiles, every one the same blank square
+ *   /overpass the Overpass API, for the destination explorer
  *
  * Responses are canned. Add a route rather than reaching for the real service.
  */
@@ -75,6 +76,15 @@ const responsesReply = (text) => ({
   ],
 });
 
+// What the destination explorer finds, wherever it looks. The queries it was
+// sent are kept, so a test can check what the backend asked for.
+const overpassElements = [
+  { type: 'way', id: 1001, center: { lat: 48.8606, lon: 2.3376 }, tags: { name: 'Louvre Museum', tourism: 'museum', 'addr:street': 'Rue de Rivoli', 'addr:city': 'Paris' } },
+  { type: 'node', id: 1002, lat: 48.8584, lon: 2.2945, tags: { name: 'Eiffel Tower', tourism: 'attraction' } },
+  { type: 'way', id: 1003, center: { lat: 48.8462, lon: 2.3372 }, tags: { name: 'Jardin du Luxembourg', leisure: 'garden' } },
+  { type: 'node', id: 1004, lat: 48.854, lon: 2.3325, tags: { name: 'Café de Flore', amenity: 'cafe' } },
+];
+
 // A 1x1 light grey PNG, served for every map tile.
 const blankTile = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4/v37fwAJ+wP9BUNFygAAAABJRU5ErkJggg==',
@@ -124,6 +134,14 @@ const server = createServer(async (request, response) => {
   if (/^\/tiles\/\d+\/\d+\/\d+\.png$/.test(url.pathname)) {
     response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': blankTile.length });
     return response.end(blankTile);
+  }
+
+  if (url.pathname === '/overpass/api/interpreter' && request.method === 'POST') {
+    const query = new URLSearchParams(await readBody(request)).get('data') || '';
+    if (!query.startsWith('[out:json][timeout:')) {
+      return json(response, 400, { error: 'not a query the backend builds' });
+    }
+    return json(response, 200, { elements: overpassElements });
   }
 
   if (url.pathname === '/health') {

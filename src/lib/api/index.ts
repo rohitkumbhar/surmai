@@ -147,3 +147,11 @@ export {
 } from '@src/lib/api/pocketbase/notifications.ts';
 
 export * from '@src/lib/api/pocketbase/assistant.ts';
+
+export {
+  explorePlaces,
+  type ExploreArea,
+  type ExplorePlace,
+  type ExplorePoint,
+  type ExploreSearch,
+} from '@src/lib/api/pocketbase/explore.ts';

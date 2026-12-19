@@ -82,6 +82,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/save-lodging", R.SaveLodging)
 		tripRoutes.POST("/save-activity", R.SaveActivity)
 		tripRoutes.POST("/sync", R.SyncTrip)
+		tripRoutes.POST("/explore-places", R.ExplorePlaces)
 
 		// MCP server, for connecting an AI assistant to the user's trips. It
 		// authenticates with personal access tokens rather than sessions, and

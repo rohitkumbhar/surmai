@@ -39,6 +39,10 @@ setup('seed the test backend', async ({ request, baseURL }) => {
     url: `${mockServices}/tiles/{z}/{x}/{y}.png`,
     attribution: 'Test tiles',
   });
+  await api.writeSetting('places_explorer', {
+    enabled: true,
+    overpassUrl: `${mockServices}/overpass/api/interpreter`,
+  });
 
   const existing = await api.listRecords('users', { filter: `email="${defaultUser.email}"` });
   if (existing.totalItems === 0) {

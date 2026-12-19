@@ -1,0 +1,7 @@
+/*
+ * Leaflet gives its panes and controls z-indexes from 400 to 1000. Without a
+ * stacking context of its own, a map paints over modals, menus and popovers.
+ */
+.leaflet-container {
+  isolation: isolate;
+}

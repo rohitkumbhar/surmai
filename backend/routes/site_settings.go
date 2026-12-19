@@ -20,6 +20,7 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 		"emailVerificationRequired": emailVerificationRequired(e),
 		"version":                   version,
 		"mapTiles":                  settings.FetchMapTiles(e.App),
+		"placesExplorerEnabled":     settings.FetchPlacesExplorer(e.App).Enabled,
 	}
 	return e.JSON(http.StatusOK, data)
 
