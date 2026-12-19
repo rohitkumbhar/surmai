@@ -70,7 +70,7 @@
     "nanoid": "^5.1.16",
     "pdfjs-dist": "5.4.296",
     "pdfmake": "^0.3.14",
-    "pocketbase": "0.26.8",
+    "pocketbase": "0.29.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-easy-crop": "^5.5.7",

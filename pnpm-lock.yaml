@@ -299,8 +299,8 @@ importers:
         specifier: ^0.3.14
         version: 0.3.14
       pocketbase:
-        specifier: 0.26.8
-        version: 0.26.8
+        specifier: 0.29.0
+        version: 0.29.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -4584,8 +4584,8 @@ packages:
   png-js@2.0.0:
     resolution: {integrity: sha512-GdzJuUMc6ZSpxFJWVxtOH1bzYHym+TOnveqUjb+VJIbZWbZzyiRGFiKhbiielfpYbgMlhHVhsJ0FTazfuRFkMA==}
 
-  pocketbase@0.26.8:
-    resolution: {integrity: sha512-aQ/ewvS7ncvAE8wxoW10iAZu6ElgbeFpBhKPnCfvRovNzm2gW8u/sQNPGN6vNgVEagz44kK//C61oKjfa+7Low==}
+  pocketbase@0.29.0:
+    resolution: {integrity: sha512-GIEcwI9zTeK++TMV97nIjMbcLvzTzvbQQF32af5WikWQpELHQosI5Rb6+y1ikVL2ezl0X+Itd9ds1USpYvGYug==}
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -9895,7 +9895,7 @@ snapshots:
     dependencies:
       fflate: 0.8.3
 
-  pocketbase@0.26.8: {}
+  pocketbase@0.29.0: {}
 
   possible-typed-array-names@1.1.0: {}
 
