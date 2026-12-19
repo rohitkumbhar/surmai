@@ -1,13 +1,17 @@
-import { Button, Center, Stack, Stepper, Text } from '@mantine/core';
-import { useState } from 'react';
+import { Button, Center, Loader, Stack, Stepper, Text } from '@mantine/core';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { CropModal } from '@src/components/upload/CropModal.tsx';
 import { ImageDropZone } from '@src/components/upload/ImageDropZone.tsx';
 import { getCroppedImg } from '@src/lib/image.ts';
 
 import type { ContextModalProps } from '@mantine/modals';
 import type { CroppedImage } from '@src/types/trips.ts';
+
+// The cropper is only needed once an image has been picked
+const CropModal = lazy(() =>
+  import('@src/components/upload/CropModal.tsx').then((module) => ({ default: module.CropModal }))
+);
 
 export const UploadImageForm = ({
   context,
@@ -50,7 +54,11 @@ export const UploadImageForm = ({
         </Stepper.Step>
         <Stepper.Step label="Crop Image">
           <Text size={'sm'}>{t('scroll_to_zoom', 'Scroll to zoom')}</Text>
-          {uploadedFile && <CropModal file={uploadedFile} onCropComplete={onCropComplete} aspectRatio={aspectRatio} />}
+          {uploadedFile && (
+            <Suspense fallback={<Loader type="dots" />}>
+              <CropModal file={uploadedFile} onCropComplete={onCropComplete} aspectRatio={aspectRatio} />
+            </Suspense>
+          )}
           <Center>
             <Button w={'fit-content'} mt={'sm'} mb={'sm'} onClick={completeUpload}>
               Done

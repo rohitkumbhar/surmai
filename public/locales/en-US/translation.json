@@ -403,6 +403,7 @@
   "load_more_results": "Load more results",
   "load_older_trips": "Load All Trips",
   "load_places": "Load Places",
+  "loading": "Loading",
   "loading_airlines_dataset": "Loading Airlines dataset",
   "loading_airlines_info": "This action will load airline information into your database and will take a long time.",
   "loading_airports_dataset": "Loading Airports dataset",

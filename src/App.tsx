@@ -5,6 +5,7 @@ import {
   Box,
   Burger,
   Group,
+  Loader,
   rem,
   Text,
   useMantineColorScheme,
@@ -12,7 +13,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconInfoCircle, IconWifiOff } from '@tabler/icons-react';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
@@ -135,7 +136,9 @@ function App() {
                 {t('offline_page_unavailable', 'This page needs a connection to your server.')}
               </Alert>
             ) : (
-              <Outlet />
+              <Suspense fallback={<Loader type="dots" m="md" aria-label={t('loading', 'Loading')} />}>
+                <Outlet />
+              </Suspense>
             )}
           </ErrorBoundary>
         </div>

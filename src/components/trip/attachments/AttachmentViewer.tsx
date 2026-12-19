@@ -1,11 +1,18 @@
-import { Button, Container, Group, Space } from '@mantine/core';
+import { Button, Container, Group, Loader, Space } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
+import { lazy, Suspense } from 'react';
 
-import { HtmlViewer } from '@src/components/trip/attachments/HtmlViewer.tsx';
 import { ImageViewer } from '@src/components/trip/attachments/ImageViewer.tsx';
-import { PDFViewer } from '@src/components/trip/attachments/PDFViewer.tsx';
 
 import type { ContextModalProps } from '@mantine/modals';
+
+// PDF.js and the HTML sanitiser are large, and only needed once a document is opened
+const PDFViewer = lazy(() =>
+  import('@src/components/trip/attachments/PDFViewer.tsx').then((module) => ({ default: module.PDFViewer }))
+);
+const HtmlViewer = lazy(() =>
+  import('@src/components/trip/attachments/HtmlViewer.tsx').then((module) => ({ default: module.HtmlViewer }))
+);
 
 export const AttachmentViewer = ({
   innerProps,
@@ -34,11 +41,12 @@ export const AttachmentViewer = ({
       </Group>
       <Space h="md" />
       <Group>
-        {' '}
-        {isPdf && <PDFViewer documentUrl={attachmentUrl} />}
-        {isImage && <ImageViewer imageUrl={attachmentUrl} imageName={fileName} />}
-        {isHtml && <HtmlViewer url={attachmentUrl} />}
-        {!(isPdf || isImage) && <div> Unable to render this file</div>}
+        <Suspense fallback={<Loader type="dots" />}>
+          {isPdf && <PDFViewer documentUrl={attachmentUrl} />}
+          {isImage && <ImageViewer imageUrl={attachmentUrl} imageName={fileName} />}
+          {isHtml && <HtmlViewer url={attachmentUrl} />}
+          {!(isPdf || isImage) && <div> Unable to render this file</div>}
+        </Suspense>
       </Group>
     </Container>
   );

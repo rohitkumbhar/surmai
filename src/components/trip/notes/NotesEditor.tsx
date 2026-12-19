@@ -1,3 +1,4 @@
+import '@mantine/tiptap/styles.css';
 import { Button, Group, Stack } from '@mantine/core';
 import { getTaskListExtension, Link, RichTextEditor } from '@mantine/tiptap';
 import { IconDeviceFloppy } from '@tabler/icons-react';
