@@ -20,3 +20,9 @@ You can either export them into your shell or make use of [GoDotEnv](https://git
 go run . serve
 go run . serve --http 0.0.0.0:8060 # specify port number
 ```
+
+## MCP server
+
+Surmai can serve a Model Context Protocol endpoint at `/api/surmai/mcp`, so a user can connect an AI assistant to
+their own trips. It is off by default. See [MCP.md](./MCP.md) for how to turn it on, create a token and connect a
+client.
