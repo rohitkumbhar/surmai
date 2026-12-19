@@ -47,7 +47,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Assistant' }).click();
+    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
 
     await expect(page.getByLabel('Endpoint')).toHaveValue('https://ai.example.com/v1');
     await expect(page.getByLabel('Model')).toHaveValue('saved-model');
@@ -63,7 +63,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Integrations' }).click();
+    await page.getByRole('link', { name: 'Integrations', exact: true }).click();
 
     await expect(page.getByLabel('API Key')).toHaveValue('saved-flight-key');
   });
@@ -80,7 +80,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Assistant' }).click();
+    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
 
     await expect(page.getByLabel('IMAP Host')).toHaveValue('imap.example.com');
   });
@@ -97,7 +97,7 @@ test.describe('Settings', () => {
 
       await signInAsSuperuser(page, user);
       await page.goto('/settings');
-      await page.getByRole('tab', { name: 'Configuration' }).click();
+      await page.getByRole('link', { name: 'Sign-in & email', exact: true }).click();
 
       // these inputs are required, so their accessible name carries the
       // asterisk; the name attribute is unambiguous
@@ -120,7 +120,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Assistant' }).click();
+    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
 
     await expect(page.getByLabel('Endpoint')).toHaveValue('https://ai.example.com/v1');
   });
@@ -142,7 +142,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Assistant' }).click();
+    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
 
     await page.getByRole('button', { name: 'Test Prompt' }).click();
 
