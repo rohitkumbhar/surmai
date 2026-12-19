@@ -16,6 +16,9 @@ The MCP server is **off** by default.
 2. Under **MCP Server**, turn on **Allow AI assistants to connect**.
 3. Optionally turn on **Allow assistants to make changes**. This adds tools that add expenses and notes to trips. Without
    it, assistants can only read.
+4. Choose **Longest a token can last**: 30 days, 90 days, 180 days, 1 year (the default) or no limit. A token stops
+   working this long after it was created, whatever expiry its user picked, and a shorter limit also applies to tokens
+   that already exist. Only with no limit can users create tokens that never expire.
 
 Turning the server off stops every token from working straight away; tokens start working again when it is turned back
 on. The setting is the `mcp_server` record in the `surmai_settings` collection, so it can also be changed from the
@@ -26,7 +29,8 @@ PocketBase dashboard.
 Each user creates their own tokens:
 
 1. Open your profile and the **AI Assistants** tab.
-2. Give the token a name, such as "Claude on my laptop", pick when it expires, and choose **Create token**.
+2. Give the token a name, such as "Claude on my laptop", pick when it expires (up to the site's limit), and choose
+   **Create token**.
 3. Copy the token. It is shown once; Surmai only keeps a hash of it.
 
 Create one token per assistant, so you can revoke one without the others. **Revoke** on the same tab removes a token,
@@ -100,22 +104,29 @@ curl https://surmai.example.com/api/surmai/mcp \
 
 ## Tools
 
-| Tool            | What it returns                                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`. |
-| `get_trip`      | One trip: description, notes as plain text, budget, traveller names, transportations, lodgings, activities, expense totals. |
+| Tool            | What it returns                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.                 |
+| `get_trip`      | One trip: description, notes as plain text, budget, traveller names, transportations, lodgings, activities, expense totals.                |
 | `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities. Pass `date` for one day, `timezone` to change zones. |
-| `list_expenses` | Expenses, totals by currency and category, the total in the budget currency when exchange rates are known, and what is left. |
+| `list_expenses` | Expenses, totals by currency and category, the total in the budget currency when exchange rates are known, and what is left.               |
 
 With **Allow assistants to make changes** on, there are also:
 
-| Tool            | What it does                                                                |
-| --------------- | --------------------------------------------------------------------------- |
-| `add_expense`   | Adds an expense to a trip you own or collaborate on.                        |
-| `add_trip_note` | Appends plain text to a trip's notes, keeping what is there.                |
+| Tool            | What it does                                                 |
+| --------------- | ------------------------------------------------------------ |
+| `add_expense`   | Adds an expense to a trip you own or collaborate on.         |
+| `add_trip_note` | Appends plain text to a trip's notes, keeping what is there. |
 
-Times are shown in the time zone set in your profile, or UTC when none is set. Traveller profiles are shared by name
-only; document numbers and other profile fields are never returned.
+### Time zones
+
+Assistants get dates and times in the time zone set under **Preferences** in your profile, or in UTC when you have not
+set one. This can differ from the web app, which shows times in your device's time zone. The **AI Assistants** tab says
+which zone assistants will use, and warns when it is UTC because none is set. Every tool that returns times names the
+zone in a `timezone` field, each time carries its UTC offset, and the server asks assistants to say which zone a time
+is in. `get_itinerary` also takes a `timezone` to lay out a trip in another zone.
+
+Traveller profiles are shared by name only; document numbers and other profile fields are never returned.
 
 ## How it works
 
@@ -124,8 +135,8 @@ only; document numbers and other profile fields are never returned.
   Only `POST` is served; `GET` and `DELETE` answer `405`.
 - Tokens are stored in the `mcp_tokens` collection as a SHA-256 hash. Users can list and delete their own tokens through
   the collection API; they are created by `POST /api/surmai/mcp-tokens`, which generates the secret.
-- A token is refused when it is unknown, revoked, expired, or when its user could not sign in, for example because
-  the site requires a verified email.
+- A token is refused when it is unknown, revoked, expired, older than the site's lifetime limit, or when its user could
+  not sign in, for example because the site requires a verified email.
 - Every tool reads through the same collection API rules as the app, evaluated as the token's user. Write tools also
   check that the user may edit the trip. A trip the user cannot see is reported as not found.
 - Superuser accounts cannot create tokens.
