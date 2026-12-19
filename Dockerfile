@@ -39,9 +39,23 @@ RUN go mod download
 COPY backend .
 RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o surmai-backend
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.23 AS litestream
-ADD https://github.com/benbjohnson/litestream/releases/download/v0.3.13/litestream-v0.3.13-linux-amd64.tar.gz /tmp/litestream.tar.gz
-RUN tar -C /usr/local/bin -xzf /tmp/litestream.tar.gz
+FROM --platform=$BUILDPLATFORM alpine:3.22 AS litestream
+ARG TARGETARCH
+ARG LITESTREAM_VERSION=0.5.21
+
+# The release names amd64 x86_64. Each image gets the binary for its own
+# architecture, checked against the release's checksums.
+WORKDIR /tmp/litestream
+RUN case "${TARGETARCH}" in \
+      amd64) arch=x86_64 ;; \
+      arm64) arch=arm64 ;; \
+      *) echo "no Litestream build for ${TARGETARCH}" && exit 1 ;; \
+    esac && \
+    file="litestream-${LITESTREAM_VERSION}-linux-${arch}.tar.gz" && \
+    base="https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}" && \
+    wget -q "${base}/${file}" "${base}/checksums.txt" && \
+    grep " ${file}\$" checksums.txt | sha256sum -c - && \
+    tar -C /usr/local/bin -xzf "${file}" litestream
 
 FROM alpine:3.22
 
