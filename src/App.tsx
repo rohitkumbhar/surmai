@@ -4,7 +4,6 @@ import {
   AppShell,
   Box,
   Burger,
-  Container,
   Group,
   rem,
   Text,
@@ -19,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import classes from '@src/App.module.css';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Error } from '@src/components/error/Error.tsx';
 import { Navbar } from '@src/components/nav/Navbar.tsx';
@@ -79,36 +79,38 @@ function App() {
 
   return (
     <AppShell
-      header={{
-        height: { base: rem('60px'), md: rem('60px'), lg: rem('60px') },
-      }}
+      header={{ height: rem('52px') }}
       navbar={{
-        width: { base: rem('1vw'), sm: rem('80px') },
+        width: { base: rem('260px'), sm: rem('64px') },
         breakpoint: 'sm',
         collapsed: { mobile: !opened },
       }}
       layout={'alt'}
-      padding="md"
-      bg={'var(--mantine-color-dark-light)'}
+      padding={0}
+      className={classes.shell}
     >
-      <AppShell.Header>
-        <Container size={'xl'} h={'100%'} px={'md'}>
-          <Group justify={'space-between'} wrap="nowrap">
-            <Group justify={'flex-start'} align={'center'} wrap="nowrap" miw={0} style={{ overflow: 'hidden' }}>
-              <Burger mt={'md'} opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-              <Box component="div" id={'app-header'} miw={0} />
-            </Group>
-            <Group gap={'xs'} mt={'sm'} wrap="nowrap" style={{ flexShrink: 0 }}>
-              <ConnectionStatus />
-              <Group gap={'xs'} visibleFrom={'xs'}>
-                <NotificationIndicator />
-                <UserInfo />
-              </Group>
+      <AppShell.Header className={classes.header}>
+        <Group h={'100%'} px={{ base: 'sm', sm: 'md' }} justify={'space-between'} wrap="nowrap">
+          <Group gap={'xs'} align={'center'} wrap="nowrap" miw={0} h={'100%'} style={{ overflow: 'hidden' }}>
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label={t('toggle_navigation', 'Toggle navigation')}
+            />
+            <Box component="div" id={'app-header'} className={classes.headerTitle} miw={0} />
+          </Group>
+          <Group gap={'xs'} wrap="nowrap" style={{ flexShrink: 0 }}>
+            <ConnectionStatus />
+            <Group gap={'xs'} visibleFrom={'xs'} wrap="nowrap">
+              <NotificationIndicator />
+              <UserInfo />
             </Group>
           </Group>
-        </Container>
+        </Group>
       </AppShell.Header>
-      <AppShell.Navbar>
+      <AppShell.Navbar className={classes.navbar}>
         <Navbar
           close={() => {
             if (opened) {
@@ -117,42 +119,36 @@ function App() {
           }}
         />
       </AppShell.Navbar>
-      <AppShell.Main>
-        <ErrorBoundary FallbackComponent={Error}>
-          {demoMode && (
-            <Container size={'xl'}>
+      <AppShell.Main className={classes.main}>
+        <div className={classes.page}>
+          <ErrorBoundary FallbackComponent={Error}>
+            {demoMode && (
               <Alert variant="light" title={t('demo_instance', 'Demo Instance')} icon={<IconInfoCircle />} mb="sm">
                 <Text>
                   This is a demo instance which gets resets every hour. If you end up creating a trip that you would
                   want to keep, please export it for your record.
                 </Text>
               </Alert>
-            </Container>
-          )}
-          {offline && !availableOffline ? (
-            <Container size={'xl'}>
+            )}
+            {offline && !availableOffline ? (
               <Alert variant="light" color="orange" icon={<IconWifiOff />} title={t('offline', 'Offline')}>
                 {t('offline_page_unavailable', 'This page needs a connection to your server.')}
               </Alert>
-            </Container>
-          ) : (
-            <Outlet />
-          )}
-        </ErrorBoundary>
+            ) : (
+              <Outlet />
+            )}
+          </ErrorBoundary>
+        </div>
+        <footer className={classes.footer}>
+          <Anchor href={'https://surmai.app/documentation'} target={'_blank'} size={'xs'} c={'dimmed'}>
+            {t('documentation', 'Documentation')}
+          </Anchor>
+          <span aria-hidden>·</span>
+          <Anchor href={'https://surmai.app/documentation/about.html'} target={'_blank'} size={'xs'} c={'dimmed'}>
+            {t('about_surmai', 'About Surmai')}
+          </Anchor>
+        </footer>
       </AppShell.Main>
-      <AppShell.Footer visibleFrom={'md'}>
-        <Container size={'xl'}>
-          <Group h={'xl'} justify={'flex-end'} px={'sm'}>
-            <Anchor href={'https://surmai.app/documentation'} target={'_blank'}>
-              {t('documentation', 'Documentation')}
-            </Anchor>{' '}
-            |
-            <Anchor href={'https://surmai.app/documentation/about.html'} target={'_blank'}>
-              {t('about_surmai', 'About Surmai')}
-            </Anchor>
-          </Group>
-        </Container>
-      </AppShell.Footer>
     </AppShell>
   );
 }

@@ -38,7 +38,7 @@ export const CreateNewTrip = () => {
   return (
     <Container py="xl" px="xs">
       <Header>
-        <Text size="md" p={'sm'}>
+        <Text size="md" fw={650}>
           {t('trip_new', 'Start A New Trip')}
         </Text>
       </Header>

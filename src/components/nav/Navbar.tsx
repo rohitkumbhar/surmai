@@ -1,4 +1,4 @@
-import { Anchor, Center, Group, rem, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { Anchor, Group, rem, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { useClickOutside } from '@mantine/hooks';
 import {
   IconChartBar,
@@ -29,7 +29,13 @@ interface NavbarLinkProps {
 function NavbarLink({ icon: Icon, label, active, onClick }: NavbarLinkProps) {
   return (
     <Tooltip label={label} position="right" transitionProps={{ duration: 0 }}>
-      <UnstyledButton onClick={onClick} className={classes.link} data-active={active || undefined}>
+      <UnstyledButton
+        onClick={onClick}
+        className={classes.link}
+        data-active={active || undefined}
+        aria-label={label}
+        aria-current={active ? 'page' : undefined}
+      >
         <Group>
           <Icon style={{ width: rem(20), height: rem(20) }} stroke={1.5} />
           <Text hiddenFrom={'sm'}>{label}</Text>
@@ -77,18 +83,16 @@ export function Navbar({ close }: NavbarProps) {
       <UnstyledButton onClick={close} className={`${classes.link} ${classes.close}`} hiddenFrom={'sm'}>
         <IconX style={{ width: rem(20), height: rem(20) }} stroke={1.5} />
       </UnstyledButton>
-      <Center>
-        <Anchor href={'https://surmai.app'} target={'_blank'}>
-          <FishOne size={30} />
-        </Anchor>
-      </Center>
+      <Anchor href={'https://surmai.app'} target={'_blank'} className={classes.logo} aria-label={'Surmai'}>
+        <FishOne size={26} />
+      </Anchor>
       <div className={classes.navbarMain}>
-        <Stack justify="center" gap={0}>
+        <Stack justify="center" gap={2}>
           {links}
         </Stack>
       </div>
 
-      <Stack justify="center" gap={0}>
+      <Stack justify="center" gap={2}>
         <Tooltip label={t('profile', 'Profile')} position="right" transitionProps={{ duration: 0 }}>
           <UnstyledButton
             onClick={() => {

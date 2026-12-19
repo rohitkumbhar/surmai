@@ -14,7 +14,7 @@ const ManageTravellerProfiles = () => {
   return (
     <Container size={'xl'} px={0} py={'sm'}>
       <Header>
-        <Text size={'md'} mt={'md'}>
+        <Text size={'md'} fw={650}>
           {t('manage_traveller_profiles', 'Traveler Profiles')}
         </Text>
       </Header>

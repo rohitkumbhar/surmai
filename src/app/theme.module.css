@@ -1,0 +1,86 @@
+/* Shared looks for Mantine components, applied through the theme so that every
+   page picks them up. The colours come from the variables in index.css. */
+
+.card,
+.paper {
+  border-color: var(--surmai-border);
+
+  &:where([data-with-border]) {
+    box-shadow: var(--mantine-shadow-xs);
+  }
+}
+
+.button {
+  font-weight: 600;
+}
+
+.badge {
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.title {
+  letter-spacing: -0.015em;
+}
+
+.th {
+  font-size: var(--mantine-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mantine-color-dimmed);
+  font-weight: 700;
+}
+
+.accordionItem {
+  --item-border-color: var(--surmai-border);
+  --item-filled-color: var(--surmai-surface-2);
+}
+
+/* Separated items are cards of their own */
+.accordion[data-variant='separated'] .accordionItem {
+  background-color: var(--surmai-surface);
+  border-color: var(--surmai-border);
+  box-shadow: var(--mantine-shadow-xs);
+
+  & + .accordionItem {
+    margin-top: var(--mantine-spacing-sm);
+  }
+}
+
+/* Horizontal tabs read as one segmented control rather than an underline */
+.tabsList:where(:not([data-orientation='vertical'])) {
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 3px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+
+  &::before {
+    display: none;
+  }
+}
+
+.tab:where(:not([data-orientation='vertical'])) {
+  border: 0;
+  margin: 0;
+  border-radius: calc(var(--mantine-radius-lg) - 4px);
+  padding: 7px 12px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+
+  &:hover {
+    background: var(--surmai-hover);
+    color: var(--mantine-color-text);
+  }
+
+  &:where([data-active]) {
+    background: var(--surmai-tint);
+    color: var(--surmai-tint-text);
+  }
+}

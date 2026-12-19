@@ -13,6 +13,7 @@ import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
 import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx';
 import { TripNotes } from '@src/components/trip/notes/TripNotes.tsx';
 import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
+import { TripHero } from '@src/components/trip/TripHero.tsx';
 import { TabsList } from '@src/components/util/TabsList.tsx';
 import { getTrip, getTripAttachments, listExpenses, listTripTravellerProfiles } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
@@ -143,8 +144,8 @@ export const ViewTrip = () => {
   return (
     <Container py={'sm'} size="xl" px={0}>
       <Header>
-        <Group mt={'md'} wrap="nowrap">
-          <Text size={'md'} lineClamp={1}>
+        <Group wrap="nowrap">
+          <Text size={'md'} fw={650} lineClamp={1}>
             {trip?.name}
           </Text>
           <Text size={'sm'} visibleFrom={'sm'} c={'dimmed'}>
@@ -155,10 +156,11 @@ export const ViewTrip = () => {
         </Group>
       </Header>
 
+      <TripHero trip={trip} />
       <TripOfflineStatus tripId={trip.id} />
 
       <Tabs value={activeTab} onChange={(tabValue) => setActiveTab(tabValue || 'organization')} keepMounted={false}>
-        <TabsList tabs={tabs} changeTabFn={setActiveTab} activeTab={activeTab} />
+        <TabsList tabs={tabs} />
         <Tabs.Panel value="organization">
           <OrganizationTab
             trip={trip}

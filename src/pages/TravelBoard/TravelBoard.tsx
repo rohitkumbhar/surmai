@@ -103,8 +103,8 @@ const TravelBoard = () => {
   return (
     <Container py="sm" size="xl">
       <Header>
-        <Group justify="space-between" mt="md">
-          <Text size="md">{t('travel_board', 'Travel Board')}</Text>
+        <Group justify="space-between">
+          <Text size="md" fw={650}>{t('travel_board', 'Travel Board')}</Text>
         </Group>
       </Header>
 

@@ -1,34 +1,52 @@
 .navbar {
-  /*width: rem(80px);*/
   height: 100%;
-  padding: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
   display: flex;
   flex-direction: column;
-  background-color: var(--mantine-primary-color-filled);
+  gap: 2px;
+  background: var(--surmai-rail);
+  color: var(--mantine-color-white);
+
+  [data-mantine-color-scheme='dark'] & {
+    border-inline-end: 1px solid var(--surmai-border);
+  }
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-md);
+  background: rgba(255, 255, 255, 0.12);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    margin: 0 0 var(--mantine-spacing-md) var(--mantine-spacing-xs);
+  }
 }
 
 .navbarMain {
   flex: 1;
-  margin-top: rem(50px);
 }
 
 .link {
-  /*width: rem(50px);*/
-  height: rem(50px);
+  height: 42px;
   border-radius: var(--mantine-radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--mantine-color-white);
+  color: rgba(255, 255, 255, 0.75);
+  transition: background-color 120ms ease, color 120ms ease;
 
   @media (max-width: $mantine-breakpoint-sm) {
-    align-items: center;
-    padding-left: rem(10px);
+    padding-left: rem(12px);
     justify-content: flex-start;
   }
 
   &:hover {
-    background-color: var(--mantine-primary-color-7);
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--mantine-color-white);
   }
 
   &[data-active] {
@@ -36,16 +54,25 @@
     &:hover {
       box-shadow: var(--mantine-shadow-sm);
       background-color: var(--mantine-color-white);
-      color: var(--mantine-primary-color-6);
+      color: var(--mantine-primary-color-7);
+    }
+
+    [data-mantine-color-scheme='dark'] & {
+      &,
+      &:hover {
+        background-color: var(--mantine-primary-color-filled);
+        color: var(--mantine-color-white);
+      }
     }
   }
 }
 
 .close {
-  height: rem(30px);
+  height: rem(32px);
+  width: rem(32px);
   position: absolute;
-
-  @media (max-width: $mantine-breakpoint-sm) {
-    padding-right: rem(10px);
-  }
+  right: var(--mantine-spacing-xs);
+  top: var(--mantine-spacing-sm);
+  justify-content: center;
+  padding: 0;
 }

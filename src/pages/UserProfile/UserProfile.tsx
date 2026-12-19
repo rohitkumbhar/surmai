@@ -24,7 +24,7 @@ export const UserProfile = () => {
   return (
     <Container size={'xl'}>
       <Header>
-        <Text size={'md'} mt={'md'}>
+        <Text size={'md'} fw={650}>
           {t('user_profile', 'User Profile')}
         </Text>
       </Header>
