@@ -51,6 +51,11 @@ test.describe('Assistant access tokens', () => {
     await revoked;
 
     await expect(page.getByRole('row', { name: /Claude on my laptop/ })).toBeHidden();
-    expect((await callTool(request, token, 'list_trips')).status()).toBe(401);
+    const rejected = await callTool(request, token, 'list_trips');
+    expect(rejected.status()).toBe(401);
+    // the refusal comes from the MCP server, and the user stays signed in to the app
+    expect(rejected.headers()['www-authenticate']).toContain('invalid_token');
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: 'Token name' })).toBeVisible();
   });
 });
