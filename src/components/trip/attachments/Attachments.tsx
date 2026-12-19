@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import { getAttachmentUrl } from '@src/lib/api';
 import { showDeleteNotification } from '@src/lib/notifications.tsx';
 
@@ -25,6 +26,8 @@ export const Attachments = ({
 }) => {
   const { t } = useTranslation();
   const isMobile = useMediaQuery('(max-width: 50em)');
+  // Deleting a file needs the server
+  const { offline } = useNeedsServer();
 
   const getFileTypeIcon = (name: string) => {
     const fileName = name.toLowerCase();
@@ -56,7 +59,7 @@ export const Attachments = ({
                 radius={0}
                 leftSection={getFileTypeIcon(entry.name)}
                 rightSection={
-                  <CloseButton
+                  !offline && <CloseButton
                     size={20}
                     title={t('delete_attachment', 'Delete Attachment')}
                     onClick={(event) => {

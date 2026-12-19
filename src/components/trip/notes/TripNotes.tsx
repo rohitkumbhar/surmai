@@ -3,6 +3,7 @@ import { IconPencil } from '@tabler/icons-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
 import styles from '@src/components/trip/notes/TripNotes.module.css';
 import { saveTripNotes } from '@src/lib/api';
 import { showSaveSuccessNotification } from '@src/lib/notifications.tsx';
@@ -19,6 +20,9 @@ export const TripNotes = ({ trip, refetch }: { trip: Trip; refetch: () => void }
     <Paper p={'xs'} mt="sm">
       {!editing && (
         <Box>
+          <Group justify={'flex-end'}>
+            <NotSyncedBadge tripId={trip.id} recordId={trip.id} />
+          </Group>
           {trip.notes && <div className={styles.tiptap} dangerouslySetInnerHTML={{ __html: trip.notes }} />}
           {!trip.notes && (
             <Text>

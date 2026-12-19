@@ -3,14 +3,17 @@ import { Dropzone, IMAGE_MIME_TYPE, PDF_MIME_TYPE } from '@mantine/dropzone';
 import { modals } from '@mantine/modals';
 import { useTranslation } from 'react-i18next';
 
+import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
+
 export const AttachmentsUploadField = ({ files, setFiles }: { files: File[]; setFiles: (files: File[]) => void }) => {
   const { t } = useTranslation();
+  const { offline, reason } = useNeedsServer();
   return (
     <Stack>
       <Text component={'div'} size={'md'}>
         {t('attachments', 'Attachments')}
         <Text size={'xs'} c={'dimmed'}>
-          {t('activity_attachments_desc', 'Upload any related documents e.g. confirmation email')}
+          {offline ? reason : t('activity_attachments_desc', 'Upload any related documents e.g. confirmation email')}
         </Text>
       </Text>
       <Group>
@@ -23,6 +26,7 @@ export const AttachmentsUploadField = ({ files, setFiles }: { files: File[]; set
 
       <Dropzone
         onDrop={setFiles}
+        disabled={offline}
         onReject={(rejectedFiles) => {
           modals.open({
             title: t('files_rejected', 'Rejected Files'),

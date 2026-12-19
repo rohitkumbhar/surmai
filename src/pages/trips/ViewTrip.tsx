@@ -16,7 +16,7 @@ import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
 import { TabsList } from '@src/components/util/TabsList.tsx';
 import { getTrip, getTripAttachments, listExpenses, listTripTravellerProfiles } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
-import { asReadOnly, NotSavedError } from '@src/lib/offline/readWithFallback.ts';
+import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
 import { saveTrip } from '@src/lib/offline/sync.ts';
 import { formatDate } from '@src/lib/time.ts';
 
@@ -62,8 +62,9 @@ export const ViewTrip = () => {
     queryFn: () => listExpenses(tripId || ''),
   });
 
-  // Nothing can be changed without the server
-  const trip = useMemo(() => (offline && liveTrip ? asReadOnly(liveTrip) : liveTrip), [offline, liveTrip]);
+  // Offline, changes to bookings, expenses and notes wait on this device, and
+  // actions that need the server say so themselves
+  const trip = liveTrip;
 
   // Refresh the saved copy whenever the data on screen was fetched again
   useEffect(() => {

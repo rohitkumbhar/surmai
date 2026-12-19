@@ -141,7 +141,7 @@ describe('ExpenseFormModal', () => {
       category: 'lodging',
       attachmentReferences: ['att-1'],
       splits: undefined,
-    });
+    }, 'trip-1');
     expect(api.createExpense).not.toHaveBeenCalled();
   });
 

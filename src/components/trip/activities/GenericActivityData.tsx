@@ -48,6 +48,7 @@ export const GenericActivityData = ({
   return (
     <DataLine
       trip={trip}
+      recordId={activity.id}
       link={activity.link}
       onEdit={() => {
         openForm();
@@ -63,7 +64,7 @@ export const GenericActivityData = ({
           },
           onCancel: () => {},
           onConfirm: () => {
-            deleteActivity(activity.id).then(() => {
+            deleteActivity(activity.id, trip.id).then(() => {
               showDeleteNotification({
                 title: t('activity_label', 'Activity'),
                 message: t('activity_deleted', 'Activity {{name}} has been deleted', { name: activity.name }),

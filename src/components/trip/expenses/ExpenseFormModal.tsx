@@ -146,7 +146,7 @@ export const ExpenseFormModal = ({
       };
 
       if (expense) {
-        await updateExpense(expense.id, payload);
+        await updateExpense(expense.id, payload, trip.id);
       } else {
         await createExpense(payload);
       }
@@ -167,7 +167,7 @@ export const ExpenseFormModal = ({
   };
 
   const { mutate: removeExpense } = useMutation({
-    mutationFn: (id: string) => deleteExpense(id),
+    mutationFn: (id: string) => deleteExpense(id, trip.id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['listExpenses', trip.id] });
     },

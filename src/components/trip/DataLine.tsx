@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
+
 import type { Trip } from '@src/types/trips.ts';
 
 export const DataLine = ({
@@ -11,9 +13,12 @@ export const DataLine = ({
   onEdit,
   onDelete,
   trip,
+  recordId,
   link = undefined,
 }: {
   trip: Trip;
+  /** Marks the line while its changes are on this device only */
+  recordId?: string;
   link: string | undefined;
   children: React.ReactNode;
   onEdit?: () => void;
@@ -24,7 +29,8 @@ export const DataLine = ({
 
   return (
     <Paper withBorder pos={'relative'}>
-      <Group pos={'absolute'} right={'5px'} top={'2px'}>
+      <Group pos={'absolute'} right={'5px'} top={'2px'} gap={4}>
+        {recordId && <NotSyncedBadge tripId={trip.id} recordId={recordId} />}
         <Menu position="bottom-start" onClose={() => setMenuOpened(false)} onOpen={() => setMenuOpened(true)}>
           <Menu.Target>
             <ActionIcon variant={'transparent'} p={'2px'}>

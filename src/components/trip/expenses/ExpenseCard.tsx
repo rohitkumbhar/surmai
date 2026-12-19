@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { getAttachmentUrl } from '@src/lib/api';
 
@@ -48,6 +49,9 @@ export const ExpenseCard = ({
             <Text fw={500} size="lg" lineClamp={1}>
               {expense.name}
             </Text>
+            <Group>
+              <NotSyncedBadge tripId={expense.trip} recordId={expense.id} />
+            </Group>
           </Stack>
           <ActionIcon
             variant="default"

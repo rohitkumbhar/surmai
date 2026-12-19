@@ -54,6 +54,7 @@ export const GenericTransportationData = ({
   return (
     <DataLine
       trip={trip}
+      recordId={transportation.id}
       link={transportation.link}
       onEdit={() => {
         if (transportation.type === 'flight') {
@@ -73,7 +74,7 @@ export const GenericTransportationData = ({
           },
           onCancel: () => {},
           onConfirm: () => {
-            deleteTransportation(transportation.id).then(() => {
+            deleteTransportation(transportation.id, trip.id).then(() => {
               showDeleteNotification({
                 title: t('transportation_section_name', 'Transportation'),
                 message: t(

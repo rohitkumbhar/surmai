@@ -4,6 +4,7 @@ import { IconTrash } from '@tabler/icons-react';
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { deleteCollaborator, getAttachmentUrl } from '@src/lib/api';
 
 import type { User } from '@src/types/auth.ts';
@@ -18,6 +19,7 @@ export const CollaboratorButton = forwardRef<
   }
 >((props, ref) => {
   const { t } = useTranslation();
+  const { offline } = useSurmaiContext();
   const { trip, user, onSave } = props;
   const { name, avatar } = user;
   return (
@@ -33,7 +35,7 @@ export const CollaboratorButton = forwardRef<
               {user.email}
             </Text>
           </Stack>
-          {trip.canUpdate && (
+          {trip.canUpdate && !offline && (
             <ActionIcon
               size={'xs'}
               variant="subtle"

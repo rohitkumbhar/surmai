@@ -4,6 +4,7 @@ import { IconTrash, IconUpload } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import { deleteAttachment, getAttachmentUrl, uploadAttachments } from '@src/lib/api';
 import { showDeleteNotification, showErrorNotification } from '@src/lib/notifications.tsx';
 
@@ -19,6 +20,7 @@ export const TripAttachments = ({
   refetchTrip: () => void;
 }) => {
   const { t } = useTranslation();
+  const { offline, reason } = useNeedsServer();
   const { isMobile } = useSurmaiContext();
 
   const openAttachmentViewer = (attachment: Attachment) => {
@@ -76,6 +78,7 @@ export const TripAttachments = ({
         </Text>
         {trip.canUpdate && (
           <FileButton
+            disabled={offline}
             onChange={(files: File[]) => {
               uploadAttachments(trip.id, files)
                 .then(() => {
@@ -96,7 +99,7 @@ export const TripAttachments = ({
           >
             {(props) => {
               return (
-                <Button {...props} leftSection={<IconUpload height={20} />}>
+                <Button {...props} leftSection={<IconUpload height={20} />} title={reason}>
                   {t('upload', 'Upload')}
                 </Button>
               );
@@ -127,7 +130,7 @@ export const TripAttachments = ({
                     {attachment.name}
                   </Text>
                 </Stack>
-                {trip.canUpdate && (
+                {trip.canUpdate && !offline && (
                   <ActionIcon
                     variant="default"
                     color="red"

@@ -51,6 +51,7 @@ export const GenericLodgingData = ({
   return (
     <DataLine
       trip={trip}
+      recordId={lodging.id}
       link={lodging.link}
       onEdit={() => {
         openForm();
@@ -66,7 +67,7 @@ export const GenericLodgingData = ({
           },
           onCancel: () => {},
           onConfirm: () => {
-            deleteLodging(lodging.id).then(() => {
+            deleteLodging(lodging.id, trip.id).then(() => {
               showDeleteNotification({
                 title: t('lodging_section_name', 'Lodging'),
                 message: t('lodging_deleted', 'Lodging at {{name}} has been deleted', { name: lodging.name }),

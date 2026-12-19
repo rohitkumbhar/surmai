@@ -20,9 +20,11 @@ export const TripOfflineStatus = ({ tripId }: { tripId: string }) => {
     return (
       <Alert variant="light" color="orange" icon={<IconWifiOff />} mb="sm" title={t('offline', 'Offline')}>
         {saved
-          ? t('offline_showing_saved', 'Showing the copy saved {{age}}. You can make changes once you reconnect.', {
-              age,
-            })
+          ? t(
+              'offline_showing_saved_editable',
+              'Showing the copy saved {{age}}. Changes you make are kept on this device and sent when you reconnect.',
+              { age }
+            )
           : t('offline_not_saved', 'This trip is not saved on this device.')}
         {missing > 0 && <Text size="sm">{missingText}</Text>}
       </Alert>
