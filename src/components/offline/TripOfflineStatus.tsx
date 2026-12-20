@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { useSavedTrip } from '@src/lib/offline/savedData.ts';
+import { canSaveFiles, useSavedTrip } from '@src/lib/offline/savedData.ts';
 
 /** Says whether the trip on screen is live, saved, or neither. */
 export const TripOfflineStatus = ({ tripId }: { tripId: string }) => {
@@ -14,7 +14,10 @@ export const TripOfflineStatus = ({ tripId }: { tripId: string }) => {
 
   const age = saved ? dayjs(saved.savedAt).fromNow() : '';
   const missing = saved?.missingFiles || 0;
-  const missingText = t('offline_missing_files', 'Documents not downloaded: {{missing}}', { missing });
+  const needsHttps = !canSaveFiles();
+  const missingText = needsHttps
+    ? t('offline_files_need_https', 'Documents are not saved on this device: browsers only allow it over HTTPS.')
+    : t('offline_missing_files', 'Documents not downloaded: {{missing}}', { missing });
 
   if (offline) {
     return (
@@ -35,11 +38,17 @@ export const TripOfflineStatus = ({ tripId }: { tripId: string }) => {
   // under the pointer when it appears
   return (
     <Group gap={6} mb="xs" mih={20} justify="flex-end">
-      {saved && missing === 0 && <IconCircleCheck size={14} color="var(--mantine-color-green-6)" />}
-      {missing > 0 && <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />}
+      {saved && missing === 0 && !needsHttps && <IconCircleCheck size={14} color="var(--mantine-color-green-6)" />}
+      {saved && (missing > 0 || needsHttps) && <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />}
       {saved && (
         <Text size="xs" c="dimmed">
-          {missing > 0 ? missingText : t('offline_saved_status', 'Available offline, saved {{age}}', { age })}
+          {needsHttps
+            ? t('offline_saved_needs_https', 'Saved {{age}}. Documents, and opening Surmai offline, need HTTPS.', {
+                age,
+              })
+            : missing > 0
+              ? missingText
+              : t('offline_saved_status', 'Available offline, saved {{age}}', { age })}
         </Text>
       )}
     </Group>

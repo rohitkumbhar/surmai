@@ -57,6 +57,10 @@ It's possible
 to install it as a regular app on mobile
 phones. [Installation Instructions](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid&oco=1)
 
+Installing the app, saving trip documents for offline use and opening Surmai without a connection all need Surmai to be
+served over HTTPS (or opened at `localhost`). Browsers allow none of them for a site on plain HTTP, such as
+`http://192.168.1.10:9090`, which can only keep trip details for a tab that is already open.
+
 # Screenshots / Screencasts
 
 Can be seen at http://surmai.app/documentation/screenshots

@@ -15,6 +15,13 @@ import type { Activity, Attachment, Expense, Lodging, Transportation, TravellerP
 
 export const FILES_CACHE = 'surmai-files';
 
+/**
+ * Browsers keep files, and the service worker that opens Surmai without a
+ * connection, only for pages served over HTTPS or from localhost. Over plain
+ * HTTP the trips are still saved, but not their documents.
+ */
+export const canSaveFiles = () => Boolean(globalThis.caches);
+
 export type SavedTrip = {
   savedAt: number;
   trip: Trip;
