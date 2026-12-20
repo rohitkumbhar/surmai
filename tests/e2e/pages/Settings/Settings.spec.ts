@@ -9,7 +9,8 @@ import { expect, test } from '@tests/e2e/fixtures/test';
  */
 // These settings are single records shared by the whole instance, not per
 // user, so these tests cannot run alongside each other or leave changes behind
-// for the rest of the suite.
+// for the rest of the suite. For the same reason playwright.config.ts runs
+// this file in chromium only: firefox would run it at the same time.
 test.describe.configure({ mode: 'serial' });
 
 test.describe('Settings', () => {

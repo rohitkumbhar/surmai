@@ -57,9 +57,11 @@ test.describe('Trip itinerary', () => {
 
     await expect(page.getByText(heading(1))).toBeVisible();
 
+    // Trains, stays and activities load separately and the day is drawn again
+    // as each arrives, so reading the panel once can catch it with only the
+    // train in it. Wait for both, in order.
     const dayPanel = page.getByRole('region').filter({ hasText: 'Morning train' }).first();
-    const text = (await dayPanel.textContent()) || '';
-    expect(text.indexOf('Morning train')).toBeLessThan(text.indexOf('Afternoon museum'));
+    await expect(dayPanel).toHaveText(/Morning train[\s\S]*Afternoon museum/);
   });
 
   test('says when there is nothing in the window being shown', async ({ page, user, createTrip, signIn, api }) => {

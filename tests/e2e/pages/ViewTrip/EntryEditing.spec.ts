@@ -148,6 +148,8 @@ test.describe('Editing and deleting entries', () => {
     await signIn(page, user);
     await page.goto(`/trips/${trip.id}`);
     await new ViewTripPage(page).openAccordionSection('Activities');
+    // Until the activity has loaded, its menu is not there to open.
+    await expect(page.getByText('Spared activity')).toBeVisible();
 
     await entryMenu(page, 'Delete');
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
