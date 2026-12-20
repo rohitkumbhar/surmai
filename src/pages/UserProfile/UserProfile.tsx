@@ -1,9 +1,10 @@
 import { Container, Paper, SimpleGrid, Tabs, Text, Title } from '@mantine/core';
-import { IconBell, IconEPassport, IconInfoCircle, IconKey } from '@tabler/icons-react';
+import { IconBell, IconEPassport, IconInfoCircle, IconKey, IconPlugConnected } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { ChangePasswordForm } from '@src/components/account/ChangePasswordForm.tsx';
+import { McpTokens } from '@src/components/account/McpTokens.tsx';
 import { UserAvatarForm } from '@src/components/account/UserAvatarForm.tsx';
 import { UserSettingsForm } from '@src/components/account/UserSettingsForm.tsx';
 import { Header } from '@src/components/nav/Header.tsx';
@@ -15,7 +16,7 @@ export const UserProfile = () => {
   const { t } = useTranslation();
   const { hash } = useLocation();
   const navigate = useNavigate();
-  const validTabs = ['basic_info', 'security', 'travel_info', 'notifications'];
+  const validTabs = ['basic_info', 'security', 'travel_info', 'notifications', 'assistants'];
   const fragment = hash.slice(1);
   const activeTab = validTabs.includes(fragment) ? fragment : validTabs[0];
   usePageTitle(t('settings', 'Settings'));
@@ -40,6 +41,9 @@ export const UserProfile = () => {
           </Tabs.Tab>
           <Tabs.Tab value="notifications" leftSection={<IconBell size={12} />}>
             {t('notifications', 'Notifications')}
+          </Tabs.Tab>
+          <Tabs.Tab value="assistants" leftSection={<IconPlugConnected size={12} />}>
+            {t('ai_assistants', 'AI Assistants')}
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="basic_info">
@@ -77,6 +81,14 @@ export const UserProfile = () => {
               {t('notifications', 'Notifications')}
             </Title>
             <UserNotifications />
+          </Paper>
+        </Tabs.Panel>
+        <Tabs.Panel value="assistants">
+          <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'} mt={'md'}>
+            <Title order={4} mb="md">
+              {t('mcp_tokens', 'Assistant access tokens')}
+            </Title>
+            <McpTokens />
           </Paper>
         </Tabs.Panel>
       </Tabs>

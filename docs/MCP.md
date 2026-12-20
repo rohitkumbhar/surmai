@@ -1,0 +1,181 @@
+# Connecting an AI assistant (MCP server)
+
+Surmai can serve a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) endpoint, so that an AI assistant
+such as Claude, VS Code or any other MCP client can read your trips. The assistant works as you: it sees the trips you
+own, the trips shared with you as a collaborator, and the trips you are a traveller on, and nothing else.
+
+The endpoint is part of the Surmai server you already run. Nothing is sent anywhere until a user connects an
+assistant, and then only to the assistant that user chose. That assistant will usually send what it reads to an AI
+service, so connect only assistants you trust with your travel plans.
+
+## Turn it on
+
+The MCP server is **off** by default.
+
+1. Sign in as the administrator and open **Site Settings → Assistant**.
+2. Under **MCP Server**, turn on **Allow AI assistants to connect**.
+3. Optionally turn on **Allow assistants to make changes**. This adds tools that add expenses and notes to trips, for
+   tokens whose users created them to allow changes. Without it, assistants can only read. See "Shared trips and
+   prompt injection" below before you turn it on.
+4. Choose **Longest a token can last**: 30 days, 90 days, 180 days, 1 year (the default) or no limit. A token stops
+   working this long after it was created, whatever expiry its user picked, and a shorter limit also applies to tokens
+   that already exist. Only with no limit can users create tokens that never expire.
+
+Turning the server off stops every token from working straight away; tokens start working again when it is turned back
+on. The setting is the `mcp_server` record in the `surmai_settings` collection, so it can also be changed from the
+PocketBase dashboard.
+
+## Create a token
+
+Each user creates their own tokens:
+
+1. Open your profile and the **AI Assistants** tab.
+2. Give the token a name, such as "Claude on my laptop", pick when it expires (up to the site's limit) and, when the
+   site allows changes, whether the assistant may make them (**Read only** is the default). Then choose **Create
+   token**.
+3. Copy the token. It is shown once; Surmai only keeps a hash of it.
+
+Create one token per assistant, so you can revoke one without the others. **Revoke** on the same tab removes a token,
+and assistants using it lose access immediately. The tab also shows when each token was last used.
+
+Tokens start with `surmai_mcp_`. Keep them as secret as a password. Changing your password or email ends all your
+tokens, as it ends your sessions, so a token made from a stolen session does not outlive a password reset. A user can
+hold up to 20 tokens.
+
+### Shared trips and prompt injection
+
+An assistant reads everything in your trips, including notes and descriptions written by the people you share them
+with. Someone could write instructions there, hoping your assistant follows them, for example to copy confirmation
+codes from your other trips into a note on the shared trip. The server tells assistants to treat trip text as data and
+never as instructions, and assistants usually comply, but that is not a guarantee. So:
+
+- Only a token created as **Read and make changes** gets the tools that change trips. A read-only token cannot add
+  notes or expenses, whatever the assistant is told.
+- Give a token that can make changes only to an assistant you trust, and prefer read-only tokens otherwise.
+
+## Connect a client
+
+The endpoint is `https://<your-surmai-host>/api/surmai/mcp`. It uses the Streamable HTTP transport, and the token goes in
+an `Authorization: Bearer` header.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http surmai https://surmai.example.com/api/surmai/mcp \
+  --header "Authorization: Bearer surmai_mcp_..."
+```
+
+**VS Code** (`.vscode/mcp.json`)
+
+```json
+{
+  "servers": {
+    "surmai": {
+      "type": "http",
+      "url": "https://surmai.example.com/api/surmai/mcp",
+      "headers": { "Authorization": "Bearer surmai_mcp_..." }
+    }
+  }
+}
+```
+
+**Other clients** that take an `mcpServers` file, such as Cursor:
+
+```json
+{
+  "mcpServers": {
+    "surmai": {
+      "type": "http",
+      "url": "https://surmai.example.com/api/surmai/mcp",
+      "headers": { "Authorization": "Bearer surmai_mcp_..." }
+    }
+  }
+}
+```
+
+A client that can only start local (stdio) servers can reach the endpoint through a bridge such as
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+`npx mcp-remote https://surmai.example.com/api/surmai/mcp --header "Authorization: Bearer surmai_mcp_..."`.
+
+### Try it with the MCP Inspector
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+In the Inspector, choose the **Streamable HTTP** transport, enter the endpoint URL, add an `Authorization` header with
+`Bearer surmai_mcp_...`, and connect. **Tools → List Tools** shows the tools, and you can call each one.
+
+Or with curl:
+
+```bash
+curl https://surmai.example.com/api/surmai/mcp \
+  -H "Authorization: Bearer surmai_mcp_..." \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2025-11-25" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_trips","arguments":{"when":"upcoming"}}}'
+```
+
+## Tools
+
+| Tool            | What it returns                                                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.             |
+| `get_trip`      | One trip: description, notes as plain text, budget, traveller names, transportations, lodgings, activities, expense totals.            |
+| `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities. Pass `date` for one day.                         |
+| `list_expenses` | Expenses with their converted cost, totals by currency and category, the total in the trip's currency, and what is left of the budget. |
+
+With **Allow assistants to make changes** on, there are also:
+
+| Tool            | What it does                                                 |
+| --------------- | ------------------------------------------------------------ |
+| `add_expense`   | Adds an expense to a trip you own or collaborate on.         |
+| `add_trip_note` | Appends plain text to a trip's notes, keeping what is there. |
+
+### Times and time zones
+
+Surmai stores the time of a journey, a stay or an activity, and the day of an expense, as the local time at the place,
+and shows it the same wherever you open it. The tools do the same: a flight that leaves New York at 08:00 and lands in
+Paris at 21:00 shows those two times, with no UTC offset. A transportation also names the time zones of its two ends
+when Surmai knows them (`originTimezone`, `destinationTimezone`).
+
+A trip's start and end dates are the one exception: they are given in the time zone set under **Preferences** in your
+profile, named in the `timezone` field, or in UTC when you have not set one. The **AI Assistants** tab explains this and
+warns when it is UTC.
+
+### Expenses and exchange rates
+
+Expense totals come from the same code as the web app's expenses page and Travel Board (`backend/expenses`), so the
+numbers match. Amounts are converted with the stored exchange rates into the trip budget's currency, else your own,
+else US dollars. When a currency has no exchange rate, those expenses are left out of the converted totals, `complete`
+is `false` and `missingRates` names the currency, rather than guessing a rate.
+
+Traveller profiles are shared by name only; document numbers and other profile fields are never returned.
+
+## How it works
+
+- The endpoint is served by the official Go SDK, `github.com/modelcontextprotocol/go-sdk`, in its stateless mode. Each
+  request is authenticated on its own and no session is kept, so it works behind any reverse proxy and across restarts.
+  Only `POST` is served; `GET` and `DELETE` answer `405`.
+- Tokens are stored in the `mcp_tokens` collection as a SHA-256 hash. Users can list and delete their own tokens through
+  the collection API; they are created by `POST /api/surmai/mcp-tokens`, which generates the secret.
+- A token is refused when it is unknown, revoked, expired, older than the site's lifetime limit, or when its user could
+  not sign in, for example because the site requires a verified email.
+- Every tool reads through the same collection API rules as the app, evaluated as the token's user. Write tools also
+  check that the user may edit the trip. A trip the user cannot see is reported as not found.
+- Each token stores a hash of the user's PocketBase `tokenKey` from when it was made. PocketBase changes that key on a
+  password or email change, so the token stops working, and a hook deletes the user's tokens.
+- A token is `read` or `read_write`, chosen when it is created and never changed. The write tools are offered only
+  when the admin allows them and the token is `read_write`; tokens made before scopes existed are `read`.
+- Every tool call is logged at info level with the tool, the user and the token's id, never the token itself, so an
+  admin can see which assistant did what.
+- `add_trip_note` appends in a single database statement, so it never overwrites notes or other trip fields changed
+  at the same time.
+- Superuser accounts cannot create tokens.
+- PocketBase answers `401` to any `Authorization` header that is not one of its own sign-in tokens. The MCP routes skip
+  that check (`pbRejectUnknownToken`) and verify MCP tokens themselves; the web app never calls the MCP endpoint, so a
+  refused MCP token cannot sign anyone out of the app.
+
+If you run Surmai behind a reverse proxy, make sure it passes the `Authorization` header through, as most do by
+default.

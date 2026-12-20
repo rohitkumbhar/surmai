@@ -3,22 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withQueryClient } from '@tests/unit/helpers/queryClient';
 
-import type { Activity, Expense, Lodging, Transportation, Trip } from '@src/types/trips';
+import type { ExpenseSummary } from '@src/types/expenses';
+import type { Activity, Lodging, Transportation, Trip } from '@src/types/trips';
 
 const listTripsByYear = vi.fn();
 const listTransportationsByYear = vi.fn();
 const listLodgingsByYear = vi.fn();
-const listExpensesByYear = vi.fn();
+const getExpenseSummaryForYear = vi.fn();
 const listActivitiesByYear = vi.fn();
-const getCurrencyConversionRates = vi.fn();
 
 vi.mock('@src/lib/api', () => ({
   listTripsByYear: (...args: unknown[]) => listTripsByYear(...args),
   listTransportationsByYear: (...args: unknown[]) => listTransportationsByYear(...args),
   listLodgingsByYear: (...args: unknown[]) => listLodgingsByYear(...args),
-  listExpensesByYear: (...args: unknown[]) => listExpensesByYear(...args),
+  getExpenseSummaryForYear: (...args: unknown[]) => getExpenseSummaryForYear(...args),
   listActivitiesByYear: (...args: unknown[]) => listActivitiesByYear(...args),
-  getCurrencyConversionRates: (...args: unknown[]) => getCurrencyConversionRates(...args),
 }));
 
 const currentUser: { user: { currencyCode?: string } | undefined } = { user: { currencyCode: 'USD' } };
@@ -41,6 +40,18 @@ const aTrip = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   }) as unknown as Trip;
 
+const summary = (overrides: Partial<ExpenseSummary> = {}): ExpenseSummary => ({
+  currency: 'USD',
+  count: 0,
+  converted: {},
+  total: 0,
+  complete: true,
+  missingRates: [],
+  byCurrency: [],
+  byCategory: [],
+  ...overrides,
+});
+
 const renderStats = async (year = '2026') => {
   const rendered = renderHook(() => useTravelBoardStatistics(year), { wrapper: withQueryClient() });
   await waitFor(() => expect(rendered.result.current.stats).not.toBeNull());
@@ -53,9 +64,8 @@ beforeEach(() => {
   listTripsByYear.mockResolvedValue([]);
   listTransportationsByYear.mockResolvedValue([]);
   listLodgingsByYear.mockResolvedValue([]);
-  listExpensesByYear.mockResolvedValue([]);
+  getExpenseSummaryForYear.mockResolvedValue(summary());
   listActivitiesByYear.mockResolvedValue([]);
-  getCurrencyConversionRates.mockResolvedValue([{ currencyCode: 'USD', conversionRate: 1 }]);
 });
 
 describe('with no trips', () => {
@@ -206,43 +216,44 @@ describe('lodging totals', () => {
 
 describe('expense totals', () => {
   // Regression for #363: the headline total is in the converted currency.
-  it('converts into the user currency and keeps the original amounts', async () => {
+  it("shows the server's total in the user currency and keeps the original amounts", async () => {
     listTripsByYear.mockResolvedValue([aTrip()]);
-    listExpensesByYear.mockResolvedValue([
-      { id: 'e1', name: 'Hotel', cost: { value: 90, currency: 'EUR' } },
-      { id: 'e2', name: 'Dinner', cost: { value: 50, currency: 'USD' } },
-    ] as unknown as Expense[]);
-    getCurrencyConversionRates.mockResolvedValue([
-      { currencyCode: 'USD', conversionRate: 1 },
-      { currencyCode: 'EUR', conversionRate: 0.9 },
-    ]);
+    getExpenseSummaryForYear.mockResolvedValue(
+      summary({
+        count: 2,
+        total: 150,
+        byCurrency: [
+          { currency: 'EUR', total: 90, count: 1, converted: 100 },
+          { currency: 'USD', total: 50, count: 1, converted: 50 },
+        ],
+      })
+    );
 
     const { result } = await renderStats();
 
     await waitFor(() => expect(result.current.stats?.numCurrencies).toBe(2));
-
-    // 90 EUR is 100 USD, plus 50 USD
-    expect(result.current.stats?.totalExpenseAmount).toBeCloseTo(150, 2);
+    expect(getExpenseSummaryForYear).toHaveBeenCalledWith('2026');
+    expect(result.current.stats?.totalExpenseAmount).toBe(150);
     expect(result.current.stats?.userCurrency).toBe('USD');
     expect(result.current.stats?.totalsByCurrency).toEqual({ EUR: 90, USD: 50 });
+    expect(result.current.stats?.missingRates).toEqual([]);
   });
 
-  it('asks for the rates of every currency in use', async () => {
+  it('passes on the currencies that have no exchange rate', async () => {
     listTripsByYear.mockResolvedValue([aTrip()]);
-    listExpensesByYear.mockResolvedValue([
-      { id: 'e1', name: 'Hotel', cost: { value: 90, currency: 'EUR' } },
-    ] as unknown as Expense[]);
-    listLodgingsByYear.mockResolvedValue([
-      { id: 'l1', type: 'hotel', startDate: '2026-06-01', endDate: '2026-06-02', cost: { value: 10, currency: 'GBP' } },
-    ] as unknown as Lodging[]);
+    getExpenseSummaryForYear.mockResolvedValue(
+      summary({
+        count: 1,
+        complete: false,
+        missingRates: ['JPY'],
+        byCurrency: [{ currency: 'JPY', total: 4000, count: 1, converted: null }],
+      })
+    );
 
-    await renderStats();
+    const { result } = await renderStats();
 
-    await waitFor(() => expect(getCurrencyConversionRates).toHaveBeenCalled());
-    const requested = getCurrencyConversionRates.mock.calls.at(-1)?.[0] as string[];
-    expect(requested).toContain('USD');
-    expect(requested).toContain('EUR');
-    expect(requested).toContain('GBP');
+    await waitFor(() => expect(result.current.stats?.missingRates).toEqual(['JPY']));
+    expect(result.current.stats?.totalExpenseAmount).toBe(0);
   });
 
   it('falls back to USD when the user has no currency set', async () => {

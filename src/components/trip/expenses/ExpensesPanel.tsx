@@ -1,5 +1,5 @@
-import { Button, Card, Grid, Group, Loader, Select, Text } from '@mantine/core';
-import { IconDownload, IconPlus } from '@tabler/icons-react';
+import { Alert, Button, Card, Grid, Group, Loader, Select, Text } from '@mantine/core';
+import { IconAlertTriangle, IconDownload, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -43,7 +43,8 @@ export const ExpensesPanel = ({
     other: { label: t('expense_category_other', 'Other'), color: 'indigo' },
   };
 
-  const { convertedExpenses, totalsByCurrency, targetCurrency, isLoading } = useTripExpenses({ trip });
+  const { convertedExpenses, totalsByCurrency, targetCurrency, missingRates, summaryUnavailable, isLoading } =
+    useTripExpenses({ trip });
 
   const openModalForAdd = () => {
     setSelectedExpense(null);
@@ -165,7 +166,26 @@ export const ExpensesPanel = ({
         </Group>
       </Group>
 
-      {!isLoading && sortedExpenses.length > 0 && (
+      {!isLoading && summaryUnavailable && sortedExpenses.length > 0 && (
+        <Alert icon={<IconAlertTriangle />} color="yellow" variant="light" mb="md">
+          {t(
+            'expenses_totals_unavailable',
+            'Expense totals are not available right now. They will show again once Surmai can reach the server.'
+          )}
+        </Alert>
+      )}
+
+      {!isLoading && missingRates.length > 0 && (
+        <Alert icon={<IconAlertTriangle />} color="yellow" variant="light" mb="md">
+          {t(
+            'expenses_missing_rates',
+            'There is no exchange rate for {{currencies}}, so expenses in it are left out of the totals in {{currency}}.',
+            { currencies: missingRates.join(', '), currency: targetCurrency }
+          )}
+        </Alert>
+      )}
+
+      {!isLoading && !summaryUnavailable && sortedExpenses.length > 0 && (
         <ExpenseStatCards
           trip={trip}
           expenses={sortedExpenses}

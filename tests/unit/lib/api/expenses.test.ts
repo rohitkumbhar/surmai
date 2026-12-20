@@ -63,14 +63,20 @@ describe('listExpenses', () => {
   });
 });
 
-describe('listExpensesByYear', () => {
-  it("filters on the trip's start date within the year", async () => {
-    await api.listExpensesByYear('2026');
+describe('expense summaries', () => {
+  it("asks the server for a trip's summary", async () => {
+    await api.fetchTripExpenseSummary('t1');
 
-    const filter = listCall(expenses().getList).options.filter ?? '';
-    expect(filter).toContain('trip.startDate >=');
-    expect(filter).toContain('trip.startDate <');
-    expect(filter).toContain('2026');
+    expect(client.pb.send).toHaveBeenCalledWith('/api/surmai/trip/t1/expenses/summary', { method: 'GET' });
+  });
+
+  it("asks for the trips that start in a year, from the browser's midnight", async () => {
+    await api.getExpenseSummaryForYear('2026');
+
+    const [path, options] = client.pb.send.mock.calls.at(-1) as unknown as [string, { query: Record<string, string> }];
+    expect(path).toBe('/api/surmai/expenses/summary');
+    expect(new Date(options.query.tripStartFrom).getTime()).toBe(new Date('2026-01-01T00:00:00').getTime());
+    expect(new Date(options.query.tripStartTo).getTime()).toBe(new Date('2027-01-01T00:00:00').getTime());
   });
 });
 
@@ -100,8 +106,9 @@ describe('deleteExpense', () => {
 
 describe('addAttachmentsToExpense', () => {
   it('uploads the files and appends their ids', async () => {
-    client.collection('trip_attachments').create
-      .mockResolvedValueOnce({ id: 'a1', name: 'one.pdf' })
+    client
+      .collection('trip_attachments')
+      .create.mockResolvedValueOnce({ id: 'a1', name: 'one.pdf' })
       .mockResolvedValueOnce({ id: 'a2', name: 'two.pdf' });
 
     const result = await api.addAttachmentsToExpense({

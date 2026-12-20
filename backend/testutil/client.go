@@ -104,6 +104,12 @@ func (c *Client) Serve(request *http.Request) *httptest.ResponseRecorder {
 	return recorder
 }
 
+// Handler returns the router, for tests that serve it with httptest.NewServer,
+// such as those driving a real protocol client.
+func (c *Client) Handler() http.Handler {
+	return c.mux
+}
+
 // Body returns the response body as a string.
 func Body(t testing.TB, recorder *httptest.ResponseRecorder) string {
 	t.Helper()

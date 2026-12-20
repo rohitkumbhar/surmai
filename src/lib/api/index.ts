@@ -58,7 +58,6 @@ export {
   searchPlaces,
   searchAirports,
   searchAirlines,
-  getCurrencyConversionRates,
 } from '@src/lib/api/pocketbase/lists.ts';
 
 export {
@@ -109,7 +108,8 @@ export { getTripAttachments, deleteAttachment, uploadAttachments, getHtmlFile } 
 
 export {
   listExpenses,
-  listExpensesByYear,
+  getTripExpenseSummary,
+  getExpenseSummaryForYear,
   createExpense,
   updateExpense,
   deleteExpense,

@@ -1,49 +1,7 @@
-import { type User } from '@src/types/auth';
-import { type ConversionRate } from '@src/types/expenses';
-import { type ConvertedExpense, type Expense, type Trip, type Cost } from '@src/types/trips';
+import { type Cost } from '@src/types/trips';
 
-export const getTargetCurrency = (user: User | undefined, trip: Trip) =>
-  trip.budget?.currency || user?.currencyCode || 'USD';
-
-export const convertExpenses = (
-  user: User | undefined,
-  trip: Trip,
-  expenses: Expense[],
-  rates: ConversionRate[]
-): ConvertedExpense[] => {
-  const budgetCurrencyCode = getTargetCurrency(user, trip);
-  const budgetCurrencyConversionRate = rates.find((r) => r.currencyCode === budgetCurrencyCode);
-
-  return expenses.map((e) => {
-    const expenseCurrencyCode = e.cost?.currency || trip.budget?.currency || user?.currencyCode || 'USD';
-    const conversionRate = rates.find((r) => r.currencyCode === expenseCurrencyCode);
-    const expenseValueInUSD = (e.cost?.value || 0) / (conversionRate?.conversionRate || 1);
-    const expenseInBudgetCurrency = expenseValueInUSD * (budgetCurrencyConversionRate?.conversionRate || 1);
-
-    return {
-      ...e,
-      convertedCost: {
-        currency: budgetCurrencyCode,
-        value: parseFloat(expenseInBudgetCurrency.toFixed(2)),
-      },
-    };
-  });
-};
-
-export const getExpenseTotalsByCurrency = (user: User | undefined, trip: Trip, expenses: ConvertedExpense[]) => {
-  return expenses.reduce((acc: { [key: string]: { total: number; convertedTotal: number } }, e: ConvertedExpense) => {
-    const currencyCode = e.cost?.currency || trip.budget?.currency || user?.currencyCode || 'USD';
-    const total = (acc[currencyCode]?.total || 0) + (e.cost?.value || 0);
-    const convertedTotal = (acc[currencyCode]?.convertedTotal || 0) + (e.convertedCost?.value || 0);
-    return {
-      ...acc,
-      [currencyCode]: {
-        total,
-        convertedTotal,
-      },
-    };
-  }, {});
-};
+// Converting expenses between currencies and totalling them is done by the
+// server (backend/expenses); see useTripExpenses.
 
 const currencyColors = new Map([
   ['USD', '#4CAF50'], // Green - US Dollar
