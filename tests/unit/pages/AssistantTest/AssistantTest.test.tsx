@@ -99,17 +99,9 @@ const dryRun: AssistantDryRun = {
           },
         ],
       },
-      records: [
-        {
-          collection: 'transportations',
-          role: 'booking',
-          fields: { trip: 'trip1', type: 'flight', departureTime: '2026-06-01 22:00:00.000Z' },
-        },
-      ],
     },
   ],
   notes: ["The email's Date header is Mon, 01 Jun 2026 09:00:00 +0000."],
-  instructions: 'You are an expert information extractor.',
 };
 
 const renderPage = () =>
@@ -167,6 +159,8 @@ describe('Assistant test page', () => {
     expect(within(arrival).getByText('UTC')).toBeInTheDocument();
 
     expect(screen.getByTestId('raw-response').textContent).toContain('"flight_number": "AF007"');
+    expect(screen.queryByText('Records, as they would be stored')).toBeNull();
+    expect(screen.queryByText('Instructions sent to the model')).toBeNull();
     expect(screen.getByText(/Date header is/)).toBeInTheDocument();
   });
 

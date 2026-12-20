@@ -34,18 +34,11 @@ export type TripMatch = {
   candidates: TripCandidate[];
 };
 
-export type PlannedRecord = {
-  collection: string;
-  role: 'attachment' | 'expense' | 'booking';
-  fields: Record<string, unknown>;
-};
-
 export type BookingPlan = {
   kind: 'flight' | 'lodging' | 'activity' | 'car_rental' | 'parking' | 'transportation';
   timestamps: TimestampTrace[];
   trip: TripMatch;
   wouldSave: boolean;
-  records: PlannedRecord[];
 };
 
 export type AssistantDryRun = {
@@ -80,5 +73,4 @@ export type AssistantDryRun = {
   extracted: Record<string, unknown> | null;
   bookings: BookingPlan[];
   notes: string[];
-  instructions: string;
 };

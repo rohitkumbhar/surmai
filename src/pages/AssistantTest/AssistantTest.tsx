@@ -233,18 +233,6 @@ const BookingCard = ({ booking, index }: { booking: BookingPlan; index: number }
             </Table.ScrollContainer>
           )}
         </div>
-
-        <div>
-          <Text fw={500}>{t('assistant_test_records', 'Records, as they would be stored')}</Text>
-          {booking.records.map((record, recordIndex) => (
-            <div key={`${record.collection}-${recordIndex}`}>
-              <Text size="sm" mt="xs">
-                <Code>{record.collection}</Code> ({record.role})
-              </Text>
-              <Code block>{prettyJson(record.fields)}</Code>
-            </div>
-          ))}
-        </div>
       </Stack>
     </Card>
   );
@@ -351,12 +339,6 @@ const DryRunResult = ({ result }: { result: AssistantDryRun }) => {
           <Accordion.Control>{t('assistant_test_model_input', 'Text sent to the model')}</Accordion.Control>
           <Accordion.Panel>
             <Code block>{result.modelInput}</Code>
-          </Accordion.Panel>
-        </Accordion.Item>
-        <Accordion.Item value="instructions">
-          <Accordion.Control>{t('assistant_test_instructions', 'Instructions sent to the model')}</Accordion.Control>
-          <Accordion.Panel>
-            <Code block>{result.instructions}</Code>
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion>

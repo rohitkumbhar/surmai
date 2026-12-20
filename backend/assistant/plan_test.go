@@ -56,11 +56,8 @@ func TestPlanSavesNothingUntilSaved(t *testing.T) {
 		CheckInDate: "2026-06-02T15:00:00Z", CheckOutDate: "2026-06-05T11:00:00Z",
 		Cost: bt.Cost{Value: 800, Currency: "EUR"},
 	})
-	if !plan.WouldSave || plan.Trip.TripId != trip.Id || len(plan.Records) != 3 {
+	if !plan.WouldSave || plan.Trip.TripId != trip.Id {
 		t.Fatalf("plan = %+v", plan)
-	}
-	if place := plan.Records[2].Fields["metadata"]; place == nil {
-		t.Error("the stay's metadata is missing")
 	}
 	for _, collection := range []string{"lodgings", "trip_expenses", "trip_attachments"} {
 		if count, _ := app.CountRecords(collection); count != 0 {
@@ -79,6 +76,9 @@ func TestPlanSavesNothingUntilSaved(t *testing.T) {
 	}
 	if refs := lodging.GetStringSlice("attachmentReferences"); len(refs) != 1 || refs[0] != attachment.Id {
 		t.Errorf("attachmentReferences = %v, want [%s]", refs, attachment.Id)
+	}
+	if lodging.GetString("metadata") == "" || lodging.GetString("metadata") == "null" {
+		t.Error("the stay's metadata is missing")
 	}
 }
 

@@ -54,35 +54,18 @@ func (r readOnly) FindAuthRecordByEmail(collection any, email string) (*core.Rec
 func (r readOnly) Logger() *slog.Logger { return r.app.Logger() }
 
 // BookingPlan is what importing one extracted booking would save: the trip it
-// goes to, and the records, built but not saved, in the order they are saved.
+// goes to, and the records, built but not saved.
 type BookingPlan struct {
 	Kind       string           `json:"kind"`
 	Timestamps []TimestampTrace `json:"timestamps"`
 	Trip       TripMatch        `json:"trip"`
 	WouldSave  bool             `json:"wouldSave"`
-	Records    []PlannedRecord  `json:"records"`
 
 	trip        *bt.Trip
 	attachments []*core.Record
 	expense     *core.Record
 	entity      *core.Record
 }
-
-// PlannedRecord is one record a plan would save, with its fields as they
-// would be written. Ids that only exist once an earlier record is saved are
-// shown as placeholders.
-type PlannedRecord struct {
-	Collection string         `json:"collection"`
-	Role       string         `json:"role"`
-	Fields     map[string]any `json:"fields"`
-}
-
-// The roles a planned record plays.
-const (
-	RoleAttachment = "attachment"
-	RoleExpense    = "expense"
-	RoleBooking    = "booking"
-)
 
 // Timestamp flags, for values the page should point out.
 const (
@@ -290,14 +273,14 @@ func tripCandidate(record *core.Record, start, end types.DateTime) TripCandidate
 // newPlan starts a plan for one booking: it parses the two timestamps the way
 // the importers do and finds the trip they fall in.
 func newPlan(app Reader, kind string, user *core.Record, start, end TimestampTrace, startAt, endAt types.DateTime) *BookingPlan {
-	plan := &BookingPlan{Kind: kind, Timestamps: []TimestampTrace{start, end}, Records: []PlannedRecord{}}
+	plan := &BookingPlan{Kind: kind, Timestamps: []TimestampTrace{start, end}}
 	plan.trip, plan.Trip = matchTrip(app, user, startAt, endAt)
 	plan.WouldSave = plan.trip != nil
 	return plan
 }
 
 // tripId is the trip a planned record is for: empty when no trip matched, so
-// the records can still be shown.
+// the timestamps can still be shown.
 func (plan *BookingPlan) tripId() string {
 	if plan.trip == nil {
 		return ""
@@ -355,46 +338,6 @@ func planEntity(app Reader, plan *BookingPlan, collection string, fields map[str
 		entity.Set(key, value)
 	}
 	plan.entity = entity
-	plan.Records = plan.export()
-}
-
-// export lists the plan's records as they would be written.
-func (plan *BookingPlan) export() []PlannedRecord {
-	records := []PlannedRecord{}
-	attachmentIds := []string{}
-	for i, attachment := range plan.attachments {
-		fields := exportFields(attachment)
-		if file, ok := attachment.Get("file").(*filesystem.File); ok && file != nil {
-			fields["file"] = map[string]any{"name": file.OriginalName, "size": file.Size}
-		}
-		records = append(records, PlannedRecord{Collection: "trip_attachments", Role: RoleAttachment, Fields: fields})
-		attachmentIds = append(attachmentIds, fmt.Sprintf("<new trip_attachments record %d>", i+1))
-	}
-
-	expenseId := ""
-	if plan.expense != nil {
-		records = append(records, PlannedRecord{Collection: "trip_expenses", Role: RoleExpense, Fields: exportFields(plan.expense)})
-		expenseId = "<new trip_expenses record>"
-	}
-
-	if plan.entity != nil {
-		fields := exportFields(plan.entity)
-		fields["expenseId"] = expenseId
-		fields["attachmentReferences"] = attachmentIds
-		records = append(records, PlannedRecord{Collection: plan.entity.Collection().Name, Role: RoleBooking, Fields: fields})
-	}
-
-	return records
-}
-
-// exportFields gives a record's field values as they would be written,
-// leaving out the ones the database fills in.
-func exportFields(record *core.Record) map[string]any {
-	fields := record.FieldsData()
-	for _, generated := range []string{"id", "created", "updated"} {
-		delete(fields, generated)
-	}
-	return fields
 }
 
 // SaveBookingPlan saves a plan's records in one transaction: the attachments,

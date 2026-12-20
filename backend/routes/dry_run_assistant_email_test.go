@@ -96,14 +96,8 @@ type dryRunResponse struct {
 				Why    string `json:"why"`
 			} `json:"candidates"`
 		} `json:"trip"`
-		Records []struct {
-			Collection string         `json:"collection"`
-			Role       string         `json:"role"`
-			Fields     map[string]any `json:"fields"`
-		} `json:"records"`
 	} `json:"bookings"`
-	Notes        []string `json:"notes"`
-	Instructions string   `json:"instructions"`
+	Notes []string `json:"notes"`
 }
 
 func dryRunBody(t testing.TB, email, userEmail string) string {
@@ -278,9 +272,6 @@ func TestDryRunAssistantEmailShowsWhatWouldBeImported(t *testing.T) {
 	if !strings.Contains(string(result.Extracted), `"flight_number":"AF007"`) {
 		t.Errorf("extracted = %s", result.Extracted)
 	}
-	if result.Instructions == "" {
-		t.Error("the prompt is missing")
-	}
 
 	if len(result.Bookings) != 1 {
 		t.Fatalf("bookings = %+v", result.Bookings)
@@ -311,36 +302,6 @@ func TestDryRunAssistantEmailShowsWhatWouldBeImported(t *testing.T) {
 	}
 	if arrival.Stored != "2026-06-02 07:00:00.000Z" || arrival.Offset != "Z" || arrival.Flag != "" {
 		t.Errorf("arrival trace = %+v", arrival)
-	}
-
-	roles := []string{}
-	for _, record := range booking.Records {
-		roles = append(roles, record.Collection+"/"+record.Role)
-	}
-	if strings.Join(roles, ",") != "trip_attachments/attachment,trip_expenses/expense,transportations/booking" {
-		t.Fatalf("records = %v", roles)
-	}
-	flight := booking.Records[2].Fields
-	for field, want := range map[string]any{
-		"trip":          trip.Id,
-		"type":          "flight",
-		"origin":        "JFK",
-		"destination":   "CDG",
-		"departureTime": "2026-06-01 22:00:00.000Z",
-		"arrivalTime":   "2026-06-02 07:00:00.000Z",
-		"expenseId":     "<new trip_expenses record>",
-		"link":          "https://example.com/b",
-	} {
-		if flight[field] != want {
-			t.Errorf("%s = %v, want %v", field, flight[field], want)
-		}
-	}
-	metadata, _ := flight["metadata"].(map[string]any)
-	if metadata["flightNumber"] != "AF007" || metadata["seats"] != "14C" || metadata["provider"] == nil {
-		t.Errorf("metadata = %v", metadata)
-	}
-	if expense := booking.Records[1].Fields; expense["name"] != "Flight: JFK -> CDG" || expense["trip"] != trip.Id {
-		t.Errorf("expense = %v", expense)
 	}
 }
 

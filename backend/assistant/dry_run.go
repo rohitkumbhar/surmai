@@ -25,7 +25,6 @@ type DryRunResult struct {
 	Extracted      *bt.EmailScanResult  `json:"extracted"`
 	Bookings       []*BookingPlan       `json:"bookings"`
 	Notes          []string             `json:"notes"`
-	Instructions   string               `json:"instructions"`
 }
 
 // DryRunEmail is what was read from the pasted email.
@@ -93,11 +92,10 @@ func DryRunEmailImport(app core.App, raw string, userEmail string) (*DryRunResul
 	reader := ReadOnly(app)
 	msg := &pasted.Email
 	result := &DryRunResult{
-		DryRun:       true,
-		Email:        describeEmail(pasted),
-		Bookings:     []*BookingPlan{},
-		Notes:        []string{},
-		Instructions: email.ClassificationInstruction,
+		DryRun:   true,
+		Email:    describeEmail(pasted),
+		Bookings: []*BookingPlan{},
+		Notes:    []string{},
 	}
 	if config, configErr := settings.FetchAiConfig(app); configErr == nil {
 		result.Model = config.Model
