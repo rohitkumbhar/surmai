@@ -52,7 +52,7 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 		"name":        "Paris in June",
 		"description": "A week away",
 		"startDate":   "2026-06-01 00:00:00.000Z",
-		"endDate":     "2026-06-10 23:59:59.000Z",
+		"endDate":     "2026-06-10 00:00:00.000Z",
 	})
 
 	ics, _ := calendarFor(t, app, trip, owner)
@@ -64,7 +64,7 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 		"SUMMARY:Paris in June",
 		"DESCRIPTION:A week away",
 		"DTSTART;VALUE=DATE:20260601",
-		"DTEND;VALUE=DATE:20260611", // the day after the last day
+		"DTEND;VALUE=DATE:20260610",
 		"TRANSP:TRANSPARENT", // an all-day trip must not show as busy
 		"END:VCALENDAR",
 	} {
@@ -74,35 +74,50 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 	}
 }
 
-// Trip dates are local days written as UTC (see backend/tripdates). The
-// exported days must not depend on the zone of whoever exports the trip.
+// The UI stores trip dates as local midnight and end of day in the zone the
+// trip was created in. The exported days must not depend on that zone or on
+// the zone of whoever exports it.
 func TestCalendarTripDaysDoNotDependOnTheZone(t *testing.T) {
+	created := []string{"Pacific/Honolulu", "America/Los_Angeles", "America/New_York", "UTC",
+		"Europe/Paris", "Asia/Kolkata", "Asia/Tokyo", "Pacific/Auckland", "Pacific/Tongatapu"}
+	exported := []string{"America/Los_Angeles", "Europe/Paris", "Asia/Tokyo"}
+
 	local := time.Local
 	t.Cleanup(func() { time.Local = local })
 
-	for _, to := range []string{"Pacific/Honolulu", "America/Los_Angeles", "UTC", "Europe/Paris", "Asia/Tokyo", "Pacific/Tongatapu"} {
-		t.Run("exported from "+to, func(t *testing.T) {
-			exportLoc, err := time.LoadLocation(to)
-			if err != nil {
-				t.Fatal(err)
-			}
-			time.Local = exportLoc
+	for _, from := range created {
+		loc, err := time.LoadLocation(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const layout = "2006-01-02 15:04:05.000Z"
+		start := time.Date(2026, 6, 1, 0, 0, 0, 0, loc).UTC().Format(layout)
+		end := time.Date(2026, 6, 10, 23, 59, 59, 0, loc).UTC().Format(layout)
 
-			app := testutil.NewApp(t)
-			owner := testutil.CreateUser(t, app, "owner@example.com")
-			trip := testutil.CreateTrip(t, app, owner, map[string]any{
-				"name":      "June 1 to 10",
-				"startDate": "2026-06-01 00:00:00.000Z",
-				"endDate":   "2026-06-10 23:59:59.000Z",
-			})
-
-			ics, _ := calendarFor(t, app, trip, owner)
-			for _, want := range []string{"DTSTART;VALUE=DATE:20260601", "DTEND;VALUE=DATE:20260611"} {
-				if !strings.Contains(ics, want) {
-					t.Errorf("calendar is missing %q\n%s", want, ics)
+		for _, to := range exported {
+			t.Run(from+" exported from "+to, func(t *testing.T) {
+				exportLoc, err := time.LoadLocation(to)
+				if err != nil {
+					t.Fatal(err)
 				}
-			}
-		})
+				time.Local = exportLoc
+
+				app := testutil.NewApp(t)
+				owner := testutil.CreateUser(t, app, "owner@example.com")
+				trip := testutil.CreateTrip(t, app, owner, map[string]any{
+					"name":      "June 1 to 10",
+					"startDate": start,
+					"endDate":   end,
+				})
+
+				ics, _ := calendarFor(t, app, trip, owner)
+				for _, want := range []string{"DTSTART;VALUE=DATE:20260601", "DTEND;VALUE=DATE:20260611"} {
+					if !strings.Contains(ics, want) {
+						t.Errorf("calendar is missing %q\n%s", want, ics)
+					}
+				}
+			})
+		}
 	}
 }
 

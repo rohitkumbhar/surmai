@@ -164,7 +164,7 @@ describe('McpTokens', () => {
     renderWithProviders(<McpTokens />);
 
     expect(
-      await screen.findByText(/The time zone in your preferences, Europe\/Paris, decides what counts as today/)
+      await screen.findByText(/Trip start and end dates use the time zone in your preferences, Europe\/Paris/)
     ).toBeDefined();
     expect(screen.getByRole('link', { name: 'Change your time zone' }).getAttribute('href')).toBe('/#basic_info');
   });

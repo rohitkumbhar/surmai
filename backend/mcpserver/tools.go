@@ -90,7 +90,7 @@ type ListTripsInput struct {
 type ListTripsOutput struct {
 	Trips    []TripSummary `json:"trips"`
 	Total    int           `json:"total" jsonschema:"how many trips matched before the limit was applied"`
-	Timezone string        `json:"timezone" jsonschema:"the user's time zone, which decides what today is for upcoming, ongoing and past"`
+	Timezone string        `json:"timezone" jsonschema:"the time zone of the trips' start and end dates"`
 }
 
 func listTrips(_ context.Context, c *caller, in ListTripsInput) (ListTripsOutput, error) {
@@ -155,13 +155,11 @@ func matches(trip TripSummary, query string) bool {
 func (c *caller) summarize(trip *core.Record, loc *time.Location, now time.Time) TripSummary {
 	start, end := trip.GetDateTime("startDate"), trip.GetDateTime("endDate")
 
-	// trip dates are days, compared with today where the user is
-	today := now.In(loc).Format(dateLayout)
 	status := "ongoing"
 	switch {
-	case !start.IsZero() && tripDate(start) > today:
+	case !start.IsZero() && start.Time().After(now):
 		status = "upcoming"
-	case !end.IsZero() && tripDate(end) < today:
+	case !end.IsZero() && endOfDay(end.Time(), loc).Before(now):
 		status = "past"
 	}
 
@@ -175,13 +173,18 @@ func (c *caller) summarize(trip *core.Record, loc *time.Location, now time.Time)
 	return TripSummary{
 		Id:           trip.Id,
 		Name:         trip.GetString("name"),
-		StartDate:    tripDate(start),
-		EndDate:      tripDate(end),
+		StartDate:    tripDate(start, loc),
+		EndDate:      tripDate(end, loc),
 		Status:       status,
 		Destinations: destinationNames(trip),
 		Role:         role,
 		CanEdit:      role != "traveller" && c.canUpdate(trip),
 	}
+}
+
+func endOfDay(t time.Time, loc *time.Location) time.Time {
+	local := t.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 23, 59, 59, 0, loc)
 }
 
 func destinationNames(trip *core.Record) []string {
@@ -220,7 +223,7 @@ type GetTripOutput struct {
 	Lodgings        []Lodging        `json:"lodgings"`
 	Activities      []Activity       `json:"activities"`
 	Expenses        ExpenseTotals    `json:"expenses"`
-	Timezone        string           `json:"timezone" jsonschema:"the user's time zone, which decides what today is; dates and times are local days and times at each place"`
+	Timezone        string           `json:"timezone" jsonschema:"the time zone of startDate and endDate; booking times are local times at each place"`
 }
 
 func getTrip(_ context.Context, c *caller, in TripInput) (GetTripOutput, error) {

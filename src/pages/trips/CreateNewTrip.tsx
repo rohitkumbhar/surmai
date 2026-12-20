@@ -1,6 +1,7 @@
 import { Accordion, Button, Container, Group, rem, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconInfoSquare } from '@tabler/icons-react';
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -11,7 +12,6 @@ import { EditTripBasicForm } from '@src/components/trip/basic/EditTripBasicForm.
 import { basicInfoFormValidation } from '@src/components/trip/basic/validation.ts';
 import { createTrip } from '@src/lib/api';
 import { showErrorNotification } from '@src/lib/notifications.tsx';
-import { tripEndString, tripStartString } from '@src/lib/time.ts';
 
 import type { CreateTripForm, NewTrip } from '@src/types/trips.ts';
 
@@ -48,11 +48,14 @@ export const CreateNewTrip = () => {
           setCreatingTrip(true);
           const { name, description, dateRange, participants, destinations, budgetAmount, budgetCurrency } = values;
 
+          const startDate = dayjs(dayjs(dateRange[0]).startOf('day')).tz(dayjs.tz.guess());
+          const endDate = dayjs(dayjs(dateRange[1]).endOf('day')).tz(dayjs.tz.guess());
+
           const data: NewTrip = {
             name: name,
             description: description,
-            startDate: tripStartString(dateRange[0]),
-            endDate: tripEndString(dateRange[1]),
+            startDate: startDate.format('YYYY-MM-DDTHH:mm:ssZ'),
+            endDate: endDate.format('YYYY-MM-DDTHH:mm:ssZ'),
             ownerId: user?.id || '',
             participants: participants?.map((p) => {
               return { name: p };

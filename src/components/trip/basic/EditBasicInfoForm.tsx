@@ -1,5 +1,6 @@
 import { Button, Group } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import dayjs from 'dayjs';
 import { nanoid } from 'nanoid';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,6 @@ import { EditTripBasicForm } from '@src/components/trip/basic/EditTripBasicForm.
 import { basicInfoFormValidation } from '@src/components/trip/basic/validation.ts';
 import { updateTrip } from '@src/lib/api';
 import { showErrorNotification } from '@src/lib/notifications.tsx';
-import { tripEndString, tripStartString } from '@src/lib/time.ts';
 
 import type { ContextModalProps } from '@mantine/modals';
 import type { CreateTripForm, Trip } from '@src/types/trips.ts';
@@ -59,8 +59,8 @@ export const EditBasicInfoForm = ({
         const data = {
           name: values.name,
           description: values.description,
-          startDate: tripStartString(values.dateRange[0]),
-          endDate: tripEndString(values.dateRange[1]),
+          startDate: dayjs(values.dateRange[0]).startOf('day').toDate(),
+          endDate: dayjs(values.dateRange[1]).endOf('day').toDate(),
           destinations: values.destinations?.map((d) => {
             return {
               id: d.id,

@@ -59,17 +59,12 @@ export const travelMinutes = (
   return dayjs(arrivalTime).diff(dayjs(departureTime), 'minute');
 };
 
-// Trip dates, like every other date, are local days and times written as UTC (see below),
-// so a year runs from 1 January to 1 January in UTC.
+// Trip dates are saved in UTC from the browser's midnight, so the year has to start and
+// end at the browser's midnight too, or 1 January falls into the previous year east of UTC.
 export const yearRange = (year: string): [Dayjs, Dayjs] => {
-  const start = dayjs.utc(`${year}-01-01T00:00:00Z`);
+  const start = dayjs(`${year}-01-01T00:00:00`);
   return [start, start.add(1, 'year')];
 };
-
-// A trip runs from midnight of its first day to the last second of its last day, both
-// written as UTC like the times of its bookings, so a trip reads the same everywhere.
-export const tripStartString = (date: Date | string | null) => dayjs(date).format('YYYY-MM-DD[T00:00:00Z]');
-export const tripEndString = (date: Date | string | null) => dayjs(date).format('YYYY-MM-DD[T23:59:59Z]');
 
 export const startDateInYearFilter = (field: string, year: string) => {
   const [start, end] = yearRange(year);
@@ -101,9 +96,6 @@ export const formatDateTime = (input: string, user?: User | undefined) => {
    Given that ^, we either save these timestamps as strings in the database or do some shenanigans to make them look the
    same everywhere. Having them as dates are helpful for UX or manipulation e.g. DateTimePicker control expects dates,
    it's easier to sort dates etc.
-
-   Trip start and end dates follow the same rule: midnight of the first day and the last second of the last
-   day, written as UTC (see backend/tripdates, which also converts trips saved before).
 
    So, the implementation is:
    - A date/time picked by the date picker is converted (faked) as a UTC timestamp by appending the Z before

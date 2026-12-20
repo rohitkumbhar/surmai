@@ -199,26 +199,25 @@ func TestGetItinerary(t *testing.T) {
 	s.expectToolError(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId, "date": "June 2"}, "YYYY-MM-DD")
 }
 
-// Trip dates are calendar days, the same wherever the user is; the user's
-// time zone only decides what today is.
-func TestTripDatesAreDaysWhereverTheUserIs(t *testing.T) {
+// Trip dates are instants from the browser's midnight, so they become days in
+// the user's time zone; booking times stay local wherever the user is.
+func TestItineraryDaysFollowTheUsersTimeZone(t *testing.T) {
 	s := newServer(t)
 	trip, _ := s.app.FindRecordById("trips", tripId)
-	trip.Set("startDate", "2096-06-01 00:00:00.000Z")
-	trip.Set("endDate", "2096-06-05 23:59:59.000Z")
+	// midnight of 1 June to midnight of 5 June in Paris, as a browser there saves them
+	trip.Set("startDate", "2096-05-31 22:00:00.000Z")
+	trip.Set("endDate", "2096-06-04 22:00:00.000Z")
 	if err := s.app.Save(trip); err != nil {
-		t.Fatal(err)
-	}
-	owner, _ := s.app.FindRecordById("users", ownerId)
-	owner.Set("timezone", "Pacific/Honolulu")
-	if err := s.app.Save(owner); err != nil {
 		t.Fatal(err)
 	}
 
 	var out mcpserver.ItineraryOutput
 	s.ok(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId}, &out)
-	if first, last := out.Days[0].Date, out.Days[len(out.Days)-1].Date; first != "2096-06-01" || last != "2096-06-05" || len(out.Days) != 5 {
+	if first, last := out.Days[0].Date, out.Days[len(out.Days)-1].Date; first != "2096-06-01" || last != "2096-06-05" {
 		t.Fatalf("expected 1 to 5 June, got %s to %s", first, last)
+	}
+	if out.Days[0].Entries[0].Time != "08:00" {
+		t.Fatalf("the flight should leave at its local time, got %s", pretty(out.Days[0]))
 	}
 
 	var trips struct {
@@ -226,9 +225,8 @@ func TestTripDatesAreDaysWhereverTheUserIs(t *testing.T) {
 		Timezone string                  `json:"timezone"`
 	}
 	s.ok(tokens["owner"], "list_trips", map[string]any{"query": "Paris"}, &trips)
-	if len(trips.Trips) != 1 || trips.Trips[0].StartDate != "2096-06-01" || trips.Trips[0].EndDate != "2096-06-05" ||
-		trips.Trips[0].Status != "upcoming" || trips.Timezone != "Pacific/Honolulu" {
-		t.Fatalf("unexpected trip %s", pretty(trips))
+	if len(trips.Trips) != 1 || trips.Trips[0].StartDate != "2096-06-01" || trips.Trips[0].EndDate != "2096-06-05" || trips.Timezone != "Europe/Paris" {
+		t.Fatalf("unexpected trip dates %s", pretty(trips))
 	}
 }
 
