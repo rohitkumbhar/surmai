@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { asReadOnly, readTripPart, readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrip, getSavedTripList, removeSavedTrip } from '@src/lib/offline/savedData.ts';
+import { queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
 import { startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { User } from '@src/types/auth.ts';
@@ -30,12 +31,11 @@ export const fetchTrip = (tripId: string): Promise<Trip> => {
 
 export const getTrip = async (tripId: string): Promise<Trip> => {
   try {
+    // Parts of a saved trip can be changed offline, so it keeps the access the server gave
     return await readWithFallback(
       () => fetchTrip(tripId),
-      async () => {
-        const saved = await getSavedTrip(tripId);
-        return saved && asReadOnly(saved.trip);
-      }
+      async () => (await getSavedTrip(tripId))?.trip,
+      tripId
     );
   } catch (error) {
     // Deleted, or no longer shared with this user
@@ -134,9 +134,11 @@ export const deleteCollaborator = (tripId: string, userId: string): Promise<Coll
 };
 
 export const saveTripNotes = (tripId: string, notes: string): Promise<Trip> => {
-  return trips.update(tripId, {
-    notes: notes,
-  });
+  return writeOrQueue(
+    tripId,
+    () => trips.update<Trip>(tripId, { notes }),
+    () => queueUpdate<Trip>(tripId, 'trips', tripId, { notes })
+  );
 };
 
 export const exportTripData = async (tripId: string) => {

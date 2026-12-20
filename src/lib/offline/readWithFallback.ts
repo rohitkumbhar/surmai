@@ -2,6 +2,7 @@ import { ClientResponseError } from 'pocketbase';
 
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { isReachable, setReachable } from '@src/lib/offline/connectivity.ts';
+import { hasPendingChanges } from '@src/lib/offline/outbox.ts';
 import { getSavedTrip } from '@src/lib/offline/savedData.ts';
 
 import type { SavedTrip } from '@src/lib/offline/savedData.ts';
@@ -35,12 +36,23 @@ const withTimeout = <T>(request: Promise<T>) => {
   return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
 };
 
-/** Asks the server, and falls back to the saved copy when it cannot answer. */
-export const readWithFallback = async <T>(live: () => Promise<T>, saved: () => Promise<T | undefined>): Promise<T> => {
+/**
+ * Asks the server, and falls back to the saved copy when it cannot answer.
+ * Data of a trip with changes not yet sent is read from the saved copy, which
+ * shows them.
+ */
+export const readWithFallback = async <T>(
+  live: () => Promise<T>,
+  saved: () => Promise<T | undefined>,
+  tripId?: string
+): Promise<T> => {
   const copy = await saved().catch(() => undefined);
 
   // With an expired session the server answers with empty lists, not an error
   if (copy !== undefined && (!isReachable() || !pb.authStore.isValid)) {
+    return copy;
+  }
+  if (copy !== undefined && tripId && (await hasPendingChanges(tripId))) {
     return copy;
   }
 
@@ -66,8 +78,8 @@ type TripPart =
   | 'collaborators';
 
 export const readTripPart = <K extends TripPart>(tripId: string, part: K, live: () => Promise<SavedTrip[K]>) => {
-  return readWithFallback<SavedTrip[K]>(live, async () => (await getSavedTrip(tripId))?.[part]);
+  return readWithFallback<SavedTrip[K]>(live, async () => (await getSavedTrip(tripId))?.[part], tripId);
 };
 
-/** Nothing can be changed without the server, so a saved trip is read-only. */
+/** For a trip list read from this device, whose actions all need the server. */
 export const asReadOnly = (trip: Trip): Trip => ({ ...trip, canUpdate: false });

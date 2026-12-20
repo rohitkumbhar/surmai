@@ -1,6 +1,7 @@
 import { deleteAttachment } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
+import { queueDelete, writeOrQueue } from '@src/lib/offline/writes.ts';
 import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { Activity, CreateActivity } from '@src/types/trips.ts';
@@ -16,7 +17,9 @@ export const fetchActivities = async (tripId?: string): Promise<Activity[]> => {
 };
 
 export const listActivities = async (tripId?: string): Promise<Activity[]> => {
-  const items = tripId ? await readTripPart(tripId, 'activities', () => fetchActivities(tripId)) : await fetchActivities();
+  const items = tripId
+    ? await readTripPart(tripId, 'activities', () => fetchActivities(tripId))
+    : await fetchActivities();
 
   // @ts-expect-error type is correct
   return items.map((entry) => {
@@ -53,8 +56,13 @@ export const updateActivityEntry = (activityId: string, payload: CreateActivity)
   return activities.update(activityId, payload);
 };
 
-export const deleteActivity = (activityId: string) => {
-  return activities.delete(activityId);
+export const deleteActivity = (activityId: string, tripId?: string) => {
+  const live = () => activities.delete(activityId);
+  if (!tripId) return live();
+  return writeOrQueue(tripId, live, async () => {
+    await queueDelete(tripId, 'activities', activityId);
+    return true;
+  });
 };
 
 export const saveActivityAttachments = (activityId: string, files: File[]) => {

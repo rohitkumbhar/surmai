@@ -57,8 +57,9 @@ func TestGetTripExpenseSummary(t *testing.T) {
 		}
 	}
 
-	if code := client.Request(http.MethodGet, path, "", stranger).Code; code == http.StatusOK {
-		t.Fatalf("a stranger should not get the summary, got %d", code)
+	// 403 rather than 401, which would sign the web app out
+	if code := client.Request(http.MethodGet, path, "", stranger).Code; code != http.StatusForbidden {
+		t.Fatalf("a stranger should not get the summary: expected 403, got %d", code)
 	}
 	if code := client.Request(http.MethodGet, path, "", nil).Code; code != http.StatusUnauthorized {
 		t.Fatalf("anonymous: expected 401, got %d", code)

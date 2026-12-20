@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { AirlineSelect } from '@src/components/trip/transportation/AirlineSelect.tsx';
 import { AirportSelect } from '@src/components/trip/transportation/AirportSelect.tsx';
@@ -48,6 +49,7 @@ export const FlightForm = ({
   tripTravellers?: TravellerProfile[];
 }) => {
   const { t } = useTranslation();
+  const { offline } = useNeedsServer();
   const [files, setFiles] = useState<File[]>([]);
   const { user } = useCurrentUser();
   const [saving, setSaving] = useState<boolean>(false);
@@ -174,10 +176,14 @@ export const FlightForm = ({
               label={t('transportation_flight_number', 'Flight Number')}
               key={form.key('flightNumber')}
               rightSection={<IconPlane size={15} />}
-              description={t('flight_number_desc', 'ICAO Flight Designation')}
+              description={
+                offline
+                  ? t('flight_lookup_offline', 'Looking up the flight needs a connection to your server')
+                  : t('flight_number_desc', 'ICAO Flight Designation')
+              }
               {...form.getInputProps('flightNumber')}
               onBlur={(ev) => {
-                getFlightInfo(form, ev.target.value);
+                if (!offline) getFlightInfo(form, ev.target.value);
               }}
             />
           </Grid.Col>

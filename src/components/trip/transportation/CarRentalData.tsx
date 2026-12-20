@@ -45,12 +45,13 @@ export const CarRentalData = ({
   return (
     <DataLine
       trip={trip}
+      recordId={rental.id}
       link={rental.link}
       onEdit={() => {
         open();
       }}
       onDelete={() => {
-        deleteTransportation(rental.id).then(() => {
+        deleteTransportation(rental.id, trip.id).then(() => {
           refetch();
         });
       }}

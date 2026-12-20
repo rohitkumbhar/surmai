@@ -25,6 +25,7 @@ import {
   uploadTripCoverImage,
 } from '@src/lib/api';
 import { showDeleteNotification, showErrorNotification, showInfoNotification } from '@src/lib/notifications.tsx';
+import { canSaveFiles } from '@src/lib/offline/savedData.ts';
 import { saveTrip } from '@src/lib/offline/sync.ts';
 
 
@@ -46,8 +47,9 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
+        {offline && <Menu.Label>{t('offline_needs_server', 'Needs a connection to your server')}</Menu.Label>}
         <Menu.Item
-          disabled={!trip.canUpdate}
+          disabled={!trip.canUpdate || offline}
           onClick={() => {
             openContextModal({
               modal: 'editBasicInfoForm',
@@ -69,7 +71,7 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
           {t('edit', 'Edit')}
         </Menu.Item>
         <Menu.Item
-          disabled={!trip.canUpdate}
+          disabled={!trip.canUpdate || offline}
           onClick={() => {
             openContextModal({
               modal: 'uploadImageForm',
@@ -93,7 +95,7 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
           {t('trip_cover_image', 'Cover Image')}
         </Menu.Item>
         <Menu.Item
-          disabled={!trip.canUpdate}
+          disabled={!trip.canUpdate || offline}
           onClick={() => {
             openContextModal({
               modal: 'collaboratorsForm',
@@ -120,6 +122,17 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
           onClick={() => {
             saveTrip(trip.id)
               .then((saved) => {
+                if (saved.missingFiles > 0 && !canSaveFiles()) {
+                  showInfoNotification({
+                    title: t('offline_access', 'Offline Access'),
+                    message: t(
+                      'offline_access_without_files',
+                      'Data for {{tripName}} has been added to the cache, but not its documents: browsers only save files for sites opened over HTTPS.',
+                      { tripName: trip.name }
+                    ),
+                  });
+                  return;
+                }
                 if (saved.missingFiles > 0) throw new Error('Some files could not be downloaded');
                 showInfoNotification({
                   title: t('offline_access', 'Offline Access'),
@@ -213,7 +226,7 @@ export const BasicInfoMenu = ({ trip, refetch }: { trip: Trip; refetch: () => vo
         <Menu.Divider />
         <Menu.Item
           c={'red'}
-          disabled={!trip.canUpdate}
+          disabled={!trip.canUpdate || offline}
           onClick={() => {
             openConfirmModal({
               title: t('delete_trip', 'Delete Trip'),

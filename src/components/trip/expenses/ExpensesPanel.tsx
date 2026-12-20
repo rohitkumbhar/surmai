@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Grid, Group, Loader, Select, Text } from '@mantine/core';
-import { IconAlertTriangle, IconDownload, IconPlus } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCloudUpload, IconDownload, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -43,8 +43,17 @@ export const ExpensesPanel = ({
     other: { label: t('expense_category_other', 'Other'), color: 'indigo' },
   };
 
-  const { convertedExpenses, totalsByCurrency, targetCurrency, missingRates, summaryUnavailable, isLoading } =
-    useTripExpenses({ trip });
+  const {
+    convertedExpenses,
+    totalsByCurrency,
+    targetCurrency,
+    totalConverted,
+    categoryTotals,
+    missingRates,
+    summaryUnavailable,
+    pendingExpenseChanges,
+    isLoading,
+  } = useTripExpenses({ trip });
 
   const openModalForAdd = () => {
     setSelectedExpense(null);
@@ -175,6 +184,16 @@ export const ExpensesPanel = ({
         </Alert>
       )}
 
+      {!isLoading && !summaryUnavailable && pendingExpenseChanges > 0 && (
+        <Alert icon={<IconCloudUpload />} color="orange" variant="light" mb="md">
+          {t(
+            'expenses_totals_pending',
+            "These totals are from your server and don't include {{count}} expense changes saved on this device. They update once the changes are synced.",
+            { count: pendingExpenseChanges }
+          )}
+        </Alert>
+      )}
+
       {!isLoading && missingRates.length > 0 && (
         <Alert icon={<IconAlertTriangle />} color="yellow" variant="light" mb="md">
           {t(
@@ -188,7 +207,8 @@ export const ExpensesPanel = ({
       {!isLoading && !summaryUnavailable && sortedExpenses.length > 0 && (
         <ExpenseStatCards
           trip={trip}
-          expenses={sortedExpenses}
+          totalExpenses={totalConverted}
+          categoryTotals={categoryTotals}
           totalsByCurrency={totalsByCurrency}
           categoryData={EXPENSE_CATEGORY_DATA}
           currency={targetCurrency}

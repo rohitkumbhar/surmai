@@ -149,6 +149,13 @@ const TravelBoard = () => {
                           { currencies: filteredData.missingRates.join(', '), currency: filteredData.userCurrency }
                         )
                       : '',
+                    filteredData.pendingExpenseChanges > 0
+                      ? t(
+                          'expenses_totals_pending',
+                          "These totals are from your server and don't include {{count}} expense changes saved on this device. They update once the changes are synced.",
+                          { count: filteredData.pendingExpenseChanges }
+                        )
+                      : '',
                   ]
                     .filter(Boolean)
                     .join(' ') || undefined

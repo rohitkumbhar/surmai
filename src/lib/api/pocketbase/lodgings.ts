@@ -1,6 +1,7 @@
 import { deleteAttachment } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
+import { queueDelete, writeOrQueue } from '@src/lib/offline/writes.ts';
 import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { CreateLodging, Lodging } from '@src/types/trips.ts';
@@ -52,8 +53,13 @@ export const updateLodgingEntry = (lodgingId: string, payload: CreateLodging): P
   return lodgings.update(lodgingId, payload);
 };
 
-export const deleteLodging = (lodgingId: string) => {
-  return lodgings.delete(lodgingId);
+export const deleteLodging = (lodgingId: string, tripId?: string) => {
+  const live = () => lodgings.delete(lodgingId);
+  if (!tripId) return live();
+  return writeOrQueue(tripId, live, async () => {
+    await queueDelete(tripId, 'lodgings', lodgingId);
+    return true;
+  });
 };
 
 export const saveLodgingAttachments = (lodgingId: string, files: File[]) => {

@@ -39,8 +39,10 @@ func requireTripAccess() func(*core.RequestEvent) error {
 			app.Logger().Error("User cannot access trip", "id", tripId)
 			return err
 		}
+		// 403, not 401: the session is fine, this user just has no access to
+		// the trip (any more). Clients treat a 401 as being signed out.
 		if !canAccess {
-			return e.UnauthorizedError("Cannot access this trip", nil)
+			return e.ForbiddenError("Cannot access this trip", nil)
 		}
 
 		e.Set("trip", trip)

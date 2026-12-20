@@ -70,11 +70,12 @@ describe('readWithFallback', () => {
 });
 
 describe('saved trips', () => {
-  it('serves a saved trip read-only while the server is unreachable', async () => {
+  // Expenses, bookings and notes can be changed offline, so the trip keeps the access the server gave
+  it('serves a saved trip with its access while the server is unreachable', async () => {
     await putSavedTrip(saved(trip('a', '2030-01-01')));
     client.collection('trips').getOne.mockImplementationOnce(noResponse);
 
-    await expect(getTrip('a')).resolves.toMatchObject({ id: 'a', canUpdate: false });
+    await expect(getTrip('a')).resolves.toMatchObject({ id: 'a', canUpdate: true });
   });
 
   it('forgets a trip the server no longer has', async () => {

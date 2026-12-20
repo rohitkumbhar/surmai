@@ -50,6 +50,7 @@ export const BikeData = ({
   return (
     <DataLine
       trip={trip}
+      recordId={transportation.id}
       link={transportation.link}
       onEdit={() => {
         open();
@@ -65,7 +66,7 @@ export const BikeData = ({
           },
           onCancel: () => {},
           onConfirm: () => {
-            deleteTransportation(transportation.id).then(() => {
+            deleteTransportation(transportation.id, trip.id).then(() => {
               showDeleteNotification({
                 title: t('transportation_section_name', 'Transportation'),
                 message: t(

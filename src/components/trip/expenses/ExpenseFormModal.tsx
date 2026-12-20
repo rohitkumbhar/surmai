@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { refreshQueries } from '@src/components/offline/refreshTrips.ts';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { ExpenseSplitSection } from '@src/components/trip/expenses/ExpenseSplitSection.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
@@ -146,11 +147,11 @@ export const ExpenseFormModal = ({
       };
 
       if (expense) {
-        await updateExpense(expense.id, payload);
+        await updateExpense(expense.id, payload, trip.id);
       } else {
         await createExpense(payload);
       }
-      await queryClient.invalidateQueries({ queryKey: ['listExpenses', trip.id] });
+      await refreshQueries(queryClient, { queryKey: ['listExpenses', trip.id] });
       await queryClient.invalidateQueries({ queryKey: ['getTripAttachments', trip.id] });
       onClose();
     } catch (err) {
@@ -167,9 +168,9 @@ export const ExpenseFormModal = ({
   };
 
   const { mutate: removeExpense } = useMutation({
-    mutationFn: (id: string) => deleteExpense(id),
+    mutationFn: (id: string) => deleteExpense(id, trip.id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['listExpenses', trip.id] });
+      await refreshQueries(queryClient, { queryKey: ['listExpenses', trip.id] });
     },
   });
 

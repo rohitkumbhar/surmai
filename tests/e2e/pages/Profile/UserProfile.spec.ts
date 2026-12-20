@@ -115,7 +115,7 @@ test.describe('Signing out', () => {
   // signed out page would sign itself straight back in.
   test('ends the session and asks to sign in again', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('Upcoming Trips')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Upcoming Trips/ })).toBeVisible();
 
     // The navbar's logout only shows its label on a narrow viewport, so go
     // through the user menu in the header.

@@ -5,8 +5,10 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { logoutCurrentUser } from '@src/lib/api';
+import { getConflicts, getOutbox } from '@src/lib/offline/outbox.ts';
+import { syncChanges } from '@src/lib/offline/upload.ts';
 
-/** Signing out removes the saved trips, which is worth a warning offline. */
+/** Signing out removes the saved trips and any changes not yet sent, which is worth a warning. */
 export const useSignOut = () => {
   const { offline } = useSurmaiContext();
   const { t } = useTranslation();
@@ -17,21 +19,47 @@ export const useSignOut = () => {
     navigate(0);
   };
 
-  return () => {
+  return async () => {
     if (!offline) {
+      // Whatever can still be sent is sent first
+      await syncChanges().catch(() => {});
+    }
+    const unsent = (await getOutbox()).length + (await getConflicts()).length;
+
+    if (!offline && unsent === 0) {
       return signOut();
     }
+
     openConfirmModal({
-      title: t('offline_signout_title', 'Sign out while offline?'),
+      title:
+        unsent > 0
+          ? t('offline_signout_unsent_title', 'Changes not sent')
+          : t('offline_signout_title', 'Sign out while offline?'),
       children: (
-        <Text size="sm">
-          {t(
-            'offline_signout_desc',
-            'Saved trips are removed from this device, and you cannot sign in again until the server can be reached.'
+        <>
+          {unsent > 0 && (
+            <Text size="sm" mb="sm" fw={500}>
+              {t(
+                'offline_signout_unsent_desc',
+                '{{count}} changes made on this device have not reached your server. Signing out deletes them.',
+                { count: unsent }
+              )}
+            </Text>
           )}
-        </Text>
+          {offline && (
+            <Text size="sm">
+              {t(
+                'offline_signout_desc',
+                'Saved trips are removed from this device, and you cannot sign in again until the server can be reached.'
+              )}
+            </Text>
+          )}
+        </>
       ),
-      labels: { confirm: t('logout', 'Logout'), cancel: t('cancel', 'Cancel') },
+      labels: {
+        confirm: unsent > 0 ? t('offline_signout_discard', 'Sign out and delete them') : t('logout', 'Logout'),
+        cancel: t('cancel', 'Cancel'),
+      },
       confirmProps: { color: 'red' },
       onConfirm: signOut,
     });

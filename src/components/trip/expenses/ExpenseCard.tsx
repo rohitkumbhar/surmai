@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { getAttachmentUrl } from '@src/lib/api';
 
@@ -40,6 +41,10 @@ export const ExpenseCard = ({
     });
   };
 
+  // In its own currency when there is no converted cost, such as for an
+  // expense changed on this device and not yet synced
+  const shownCost = expense.convertedCost || (expense.cost?.currency ? expense.cost : undefined);
+
   return (
     <Card withBorder padding="sm" radius="md">
       <Stack gap="xs">
@@ -48,6 +53,9 @@ export const ExpenseCard = ({
             <Text fw={500} size="lg" lineClamp={1}>
               {expense.name}
             </Text>
+            <Group>
+              <NotSyncedBadge tripId={expense.trip} recordId={expense.id} />
+            </Group>
           </Stack>
           <ActionIcon
             variant="default"
@@ -80,13 +88,13 @@ export const ExpenseCard = ({
             </Badge>
           </Group>
 
-          {expense.convertedCost && (
+          {shownCost && (
             <Group gap="xs">
               <Text size="sm" fw={500}>
                 {t('amount', 'Amount')}:
               </Text>
               <Text size="sm" fw={600} c="blue">
-                {formatCost(expense.convertedCost)}
+                {formatCost(shownCost)}
               </Text>
             </Group>
           )}

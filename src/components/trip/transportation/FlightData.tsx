@@ -48,6 +48,7 @@ export const FlightData = ({
   return (
     <DataLine
       trip={trip}
+      recordId={transportation.id}
       link={transportation.link}
       onEdit={() => {
         openFlightForm();
@@ -63,7 +64,7 @@ export const FlightData = ({
           },
           onCancel: () => {},
           onConfirm: () => {
-            deleteTransportation(transportation.id).then(() => {
+            deleteTransportation(transportation.id, trip.id).then(() => {
               showDeleteNotification({
                 title: t('transportation_section_name', 'Transportation'),
                 message: t('flight_deleted', 'Flight from {{origin}} to {{destination}} has been deleted', {
