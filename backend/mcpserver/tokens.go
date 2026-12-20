@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -27,7 +28,19 @@ const (
 
 	// lastUsedAt is updated at most this often, to keep writes off the read path
 	lastUsedResolution = time.Minute
+
+	// ScopeRead tokens are offered the read tools only. It is the default.
+	ScopeRead = "read"
+	// ScopeReadWrite tokens are also offered the write tools, when the admin
+	// allows them.
+	ScopeReadWrite = "read_write"
+
+	// MaxTokensPerUser is how many tokens one user may hold.
+	MaxTokensPerUser = 20
 )
+
+// ErrInvalidScope is returned for a scope other than read or read_write.
+var ErrInvalidScope = errors.New("scope must be read or read_write")
 
 // ErrInvalidToken is returned for a token that is unknown, revoked, expired or
 // whose user may not sign in.
@@ -41,8 +54,16 @@ func HashToken(token string) string {
 }
 
 // NewToken generates a token and stores its hash for the user. The returned
-// secret is shown to the user once and cannot be read back.
-func NewToken(app core.App, user *core.Record, name string, expiresAt time.Time) (string, *core.Record, error) {
+// secret is shown to the user once and cannot be read back. An empty scope
+// means ScopeRead.
+func NewToken(app core.App, user *core.Record, name string, expiresAt time.Time, scope string) (string, *core.Record, error) {
+	if scope == "" {
+		scope = ScopeRead
+	}
+	if scope != ScopeRead && scope != ScopeReadWrite {
+		return "", nil, ErrInvalidScope
+	}
+
 	collection, err := app.FindCollectionByNameOrId(TokensCollection)
 	if err != nil {
 		return "", nil, err
@@ -60,6 +81,7 @@ func NewToken(app core.App, user *core.Record, name string, expiresAt time.Time)
 	record.Set("tokenHash", HashToken(token))
 	record.Set("tokenPrefix", token[:displayedLength])
 	record.Set("userTokenKey", HashToken(user.TokenKey()))
+	record.Set("scope", scope)
 	if !expiresAt.IsZero() {
 		record.Set("expiresAt", expiresAt)
 	}
@@ -127,4 +149,19 @@ func touch(app core.App, tokenRecord *core.Record) {
 	if err != nil {
 		app.Logger().Warn("Could not record MCP token use", "token", tokenRecord.Id, "error", err)
 	}
+}
+
+// scopeOf returns the scope of the token a request carries, without checking
+// the token: the endpoint's verifier does that. Anything it cannot read is
+// ScopeRead, so a request never gets write tools by mistake.
+func scopeOf(app core.App, r *http.Request) string {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || !strings.HasPrefix(token, TokenPrefix) {
+		return ScopeRead
+	}
+	record, err := app.FindFirstRecordByData(TokensCollection, "tokenHash", HashToken(strings.TrimSpace(token)))
+	if err != nil || record.GetString("scope") != ScopeReadWrite {
+		return ScopeRead
+	}
+	return ScopeReadWrite
 }

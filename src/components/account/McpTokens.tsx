@@ -34,7 +34,7 @@ import { createMcpToken, getMcpStatus, listMcpTokens, revokeMcpToken } from '@sr
 import { pocketBaseUrl } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
-import type { CreatedMcpToken, McpStatus, McpToken } from '@src/types/mcp.ts';
+import type { CreatedMcpToken, McpStatus, McpToken, McpTokenScope } from '@src/types/mcp.ts';
 
 const DEFAULT_MCP_PATH = '/api/surmai/mcp';
 
@@ -69,9 +69,11 @@ const exampleConfig = (endpoint: string, token: string) =>
 // only built once the status is known.
 const CreateTokenForm = ({
   maxTokenDays,
+  writeToolsEnabled,
   onCreated,
 }: {
   maxTokenDays: number;
+  writeToolsEnabled: boolean;
   onCreated: (token: CreatedMcpToken) => void;
 }) => {
   const { t } = useTranslation();
@@ -81,15 +83,15 @@ const CreateTokenForm = ({
 
   const form = useForm({
     mode: 'uncontrolled',
-    initialValues: { name: '', expiresInDays: String(defaultLifetime) },
+    initialValues: { name: '', expiresInDays: String(defaultLifetime), scope: 'read' as McpTokenScope },
     validate: {
       name: (value) => (value.trim() ? null : t('mcp_token_name_required', 'Give the token a name')),
     },
   });
 
-  const create = (values: { name: string; expiresInDays: string }) => {
+  const create = (values: { name: string; expiresInDays: string; scope: McpTokenScope }) => {
     setSaving(true);
-    createMcpToken(values.name.trim(), Number(values.expiresInDays))
+    createMcpToken(values.name.trim(), Number(values.expiresInDays), writeToolsEnabled ? values.scope : 'read')
       .then((token) => {
         form.reset();
         onCreated(token);
@@ -123,10 +125,31 @@ const CreateTokenForm = ({
             key={form.key('expiresInDays')}
             {...form.getInputProps('expiresInDays')}
           />
+          {writeToolsEnabled && (
+            <Select
+              label={t('mcp_token_scope', 'Access')}
+              data={[
+                { value: 'read', label: t('mcp_token_scope_read', 'Read only') },
+                { value: 'read_write', label: t('mcp_token_scope_read_write', 'Read and make changes') },
+              ]}
+              allowDeselect={false}
+              w={200}
+              key={form.key('scope')}
+              {...form.getInputProps('scope')}
+            />
+          )}
           <Button type="submit" leftSection={<IconKey size={16} />} loading={saving}>
             {t('mcp_token_create', 'Create token')}
           </Button>
         </Group>
+        {writeToolsEnabled && (
+          <Text size="xs" c="dimmed">
+            {t(
+              'mcp_token_scope_desc',
+              'A token that can make changes lets the assistant add expenses and notes to the trips you can edit. Text that others write in a shared trip could try to steer the assistant, so give it only to assistants you trust.'
+            )}
+          </Text>
+        )}
         {maxTokenDays > 0 && (
           <Text size="xs" c="dimmed">
             {t(
@@ -252,7 +275,7 @@ export const McpTokens = () => {
             {status.writeToolsEnabled
               ? t(
                   'mcp_write_tools_on',
-                  'Assistants can read your trips, and add expenses and notes to the trips you can edit.'
+                  'Assistants can read your trips. Tokens you allow to make changes can also add expenses and notes to the trips you can edit.'
                 )
               : t('mcp_write_tools_off', 'Assistants can read your trips but not change them.')}
           </Text>
@@ -260,6 +283,7 @@ export const McpTokens = () => {
 
           <CreateTokenForm
             maxTokenDays={maxTokenDays}
+            writeToolsEnabled={status.writeToolsEnabled}
             onCreated={(token) => {
               setCreated(token);
               refetch();
@@ -306,6 +330,7 @@ export const McpTokens = () => {
               <Table.Tr>
                 <Table.Th>{t('name', 'Name')}</Table.Th>
                 <Table.Th>{t('mcp_token', 'Token')}</Table.Th>
+                <Table.Th>{t('mcp_token_scope', 'Access')}</Table.Th>
                 <Table.Th>{t('mcp_token_created_on', 'Created')}</Table.Th>
                 <Table.Th>{t('mcp_token_last_used', 'Last used')}</Table.Th>
                 <Table.Th>{t('mcp_token_expires', 'Expires')}</Table.Th>
@@ -318,6 +343,15 @@ export const McpTokens = () => {
                   <Table.Td>{token.name}</Table.Td>
                   <Table.Td>
                     <Code>{token.tokenPrefix}…</Code>
+                  </Table.Td>
+                  <Table.Td>
+                    {token.scope === 'read_write' ? (
+                      <Badge color="orange" variant="light">
+                        {t('mcp_token_scope_read_write', 'Read and make changes')}
+                      </Badge>
+                    ) : (
+                      t('mcp_token_scope_read', 'Read only')
+                    )}
                   </Table.Td>
                   <Table.Td>{dayjs(token.created).format('LL')}</Table.Td>
                   <Table.Td>

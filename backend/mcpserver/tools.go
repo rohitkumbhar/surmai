@@ -74,7 +74,18 @@ func withCaller[In, Out any](app core.App, h handler[In, Out]) mcp.ToolHandlerFo
 			return nil, zero, errors.New("not authenticated")
 		}
 
+		// who called which tool with which token, for auditing; never the token itself
+		tokenId, _ := req.Extra.TokenInfo.Extra["tokenId"].(string)
+		tool := ""
+		if req.Params != nil {
+			tool = req.Params.Name
+		}
+		app.Logger().Info("MCP tool call", "tool", tool, "user", user.Id, "token", tokenId)
+
 		out, err := h(ctx, &caller{app: app, user: user}, in)
+		if err != nil {
+			app.Logger().Info("MCP tool call failed", "tool", tool, "user", user.Id, "token", tokenId, "error", err.Error())
+		}
 		return nil, out, err
 	}
 }

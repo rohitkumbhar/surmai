@@ -124,14 +124,21 @@ func seed(t testing.TB, app core.App) {
 	for name, user := range map[string]string{
 		"owner": ownerId, "collaborator": collaboratorId, "traveller": travellerId, "stranger": strangerId,
 	} {
-		token, _, err := mcpserver.NewToken(app, users[user], name+"'s token", time.Time{})
+		// allowed to write, so the write tools are offered when the admin allows them
+		token, _, err := mcpserver.NewToken(app, users[user], name+"'s token", time.Time{}, mcpserver.ScopeReadWrite)
 		if err != nil {
 			t.Fatal(err)
 		}
 		tokens[name] = token
 	}
 
-	expired, _, err := mcpserver.NewToken(app, users[ownerId], "expired", time.Now().Add(-time.Hour))
+	readOnly, _, err := mcpserver.NewToken(app, users[ownerId], "read only", time.Time{}, mcpserver.ScopeRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens["owner-read"] = readOnly
+
+	expired, _, err := mcpserver.NewToken(app, users[ownerId], "expired", time.Now().Add(-time.Hour), "")
 	if err != nil {
 		t.Fatal(err)
 	}

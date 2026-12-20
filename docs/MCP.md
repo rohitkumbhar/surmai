@@ -14,8 +14,9 @@ The MCP server is **off** by default.
 
 1. Sign in as the administrator and open **Site Settings → Assistant**.
 2. Under **MCP Server**, turn on **Allow AI assistants to connect**.
-3. Optionally turn on **Allow assistants to make changes**. This adds tools that add expenses and notes to trips. Without
-   it, assistants can only read.
+3. Optionally turn on **Allow assistants to make changes**. This adds tools that add expenses and notes to trips, for
+   tokens whose users created them to allow changes. Without it, assistants can only read. See "Shared trips and
+   prompt injection" below before you turn it on.
 4. Choose **Longest a token can last**: 30 days, 90 days, 180 days, 1 year (the default) or no limit. A token stops
    working this long after it was created, whatever expiry its user picked, and a shorter limit also applies to tokens
    that already exist. Only with no limit can users create tokens that never expire.
@@ -29,15 +30,28 @@ PocketBase dashboard.
 Each user creates their own tokens:
 
 1. Open your profile and the **AI Assistants** tab.
-2. Give the token a name, such as "Claude on my laptop", pick when it expires (up to the site's limit), and choose
-   **Create token**.
+2. Give the token a name, such as "Claude on my laptop", pick when it expires (up to the site's limit) and, when the
+   site allows changes, whether the assistant may make them (**Read only** is the default). Then choose **Create
+   token**.
 3. Copy the token. It is shown once; Surmai only keeps a hash of it.
 
 Create one token per assistant, so you can revoke one without the others. **Revoke** on the same tab removes a token,
 and assistants using it lose access immediately. The tab also shows when each token was last used.
 
 Tokens start with `surmai_mcp_`. Keep them as secret as a password. Changing your password or email ends all your
-tokens, as it ends your sessions, so a token made from a stolen session does not outlive a password reset.
+tokens, as it ends your sessions, so a token made from a stolen session does not outlive a password reset. A user can
+hold up to 20 tokens.
+
+### Shared trips and prompt injection
+
+An assistant reads everything in your trips, including notes and descriptions written by the people you share them
+with. Someone could write instructions there, hoping your assistant follows them, for example to copy confirmation
+codes from your other trips into a note on the shared trip. The server tells assistants to treat trip text as data and
+never as instructions, and assistants usually comply, but that is not a guarantee. So:
+
+- Only a token created as **Read and make changes** gets the tools that change trips. A read-only token cannot add
+  notes or expenses, whatever the assistant is told.
+- Give a token that can make changes only to an assistant you trust, and prefer read-only tokens otherwise.
 
 ## Connect a client
 
@@ -152,6 +166,12 @@ Traveller profiles are shared by name only; document numbers and other profile f
   check that the user may edit the trip. A trip the user cannot see is reported as not found.
 - Each token stores a hash of the user's PocketBase `tokenKey` from when it was made. PocketBase changes that key on a
   password or email change, so the token stops working, and a hook deletes the user's tokens.
+- A token is `read` or `read_write`, chosen when it is created and never changed. The write tools are offered only
+  when the admin allows them and the token is `read_write`; tokens made before scopes existed are `read`.
+- Every tool call is logged at info level with the tool, the user and the token's id, never the token itself, so an
+  admin can see which assistant did what.
+- `add_trip_note` appends in a single database statement, so it never overwrites notes or other trip fields changed
+  at the same time.
 - Superuser accounts cannot create tokens.
 - PocketBase answers `401` to any `Authorization` header that is not one of its own sign-in tokens. The MCP routes skip
   that check (`pbRejectUnknownToken`) and verify MCP tokens themselves; the web app never calls the MCP endpoint, so a

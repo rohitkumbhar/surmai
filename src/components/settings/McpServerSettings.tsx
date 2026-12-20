@@ -93,7 +93,7 @@ export const McpServerSettings = () => {
             <Text size="sm" c="dimmed">
               {t(
                 'mcp_write_tools_enable_desc',
-                'Also offer tools that add expenses and notes to trips the user can edit. Without this, assistants can only read.'
+                'Also offer tools that add expenses and notes to trips the user can edit, to tokens their users create to allow changes. Text written by others in a shared trip could try to steer an assistant into changing a trip, so turn this on only if your users understand that. Without this, assistants can only read.'
               )}
             </Text>
           </div>

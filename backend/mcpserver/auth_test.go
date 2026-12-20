@@ -201,7 +201,7 @@ func TestTokensAreStoredHashedAndPrivate(t *testing.T) {
 
 	// a user lists only their own tokens, without the hash
 	list := testutil.Body(t, s.client.Request(http.MethodGet, "/api/collections/mcp_tokens/records", "", owner))
-	if !strings.Contains(list, `"totalItems":2`) || strings.Contains(list, "tokenHash") || strings.Contains(list, "userTokenKey") {
+	if !strings.Contains(list, `"totalItems":3`) || strings.Contains(list, "tokenHash") || strings.Contains(list, "userTokenKey") {
 		t.Fatalf("the owner should see their two tokens without hashes, got %s", list)
 	}
 	mustNotContain(t, "token list", list, strangerId, mcpserver.HashToken(tokens["owner"]))
@@ -321,6 +321,46 @@ func TestStatusRoute(t *testing.T) {
 	}
 }
 
+func TestCreateTokenScope(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	for body, want := range map[string]string{
+		`{"name":"default"}`:                     mcpserver.ScopeRead,
+		`{"name":"reader","scope":"read"}`:       mcpserver.ScopeRead,
+		`{"name":"writer","scope":"read_write"}`: mcpserver.ScopeReadWrite,
+	} {
+		recorder := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", body, stranger)
+		if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"scope":"`+want+`"`) {
+			t.Errorf("%s: expected scope %s, got %d %s", body, want, recorder.Code, recorder.Body.String())
+		}
+	}
+	if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"x","scope":"admin"}`, stranger).Code; code != http.StatusBadRequest {
+		t.Errorf("an unknown scope should be refused, got %d", code)
+	}
+	// the scope cannot be changed through the collection API either
+	writer, _ := s.app.FindFirstRecordByData(mcpserver.TokensCollection, "name", "reader")
+	if code := s.client.Request(http.MethodPatch, "/api/collections/mcp_tokens/records/"+writer.Id, `{"scope":"read_write"}`, stranger).Code; code != http.StatusForbidden {
+		t.Errorf("changing the scope should be refused, got %d", code)
+	}
+}
+
+func TestTokensPerUserAreCapped(t *testing.T) {
+	s := newServer(t)
+	stranger, _ := s.app.FindRecordById("users", strangerId)
+
+	// the stranger already holds one token from the seed
+	for i := 1; i < mcpserver.MaxTokensPerUser; i++ {
+		if code := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"t"}`, stranger).Code; code != http.StatusOK {
+			t.Fatalf("token %d: expected 200, got %d", i+1, code)
+		}
+	}
+	recorder := s.client.Request(http.MethodPost, "/api/surmai/mcp-tokens", `{"name":"one too many"}`, stranger)
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "Revoke one") {
+		t.Fatalf("expected the cap to refuse, got %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
 func TestTokenLifetimeLimitAppliesToNewTokens(t *testing.T) {
 	s := newServer(t)
 	stranger, _ := s.app.FindRecordById("users", strangerId)
@@ -412,7 +452,7 @@ func TestTokensEndWhenThePasswordChanges(t *testing.T) {
 	if err := s.app.Save(owner); err != nil {
 		t.Fatal(err)
 	}
-	token, _, err := mcpserver.NewToken(s.app, owner, "before the reset", time.Time{})
+	token, _, err := mcpserver.NewToken(s.app, owner, "before the reset", time.Time{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

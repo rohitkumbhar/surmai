@@ -415,6 +415,38 @@ func TestAddTripNote(t *testing.T) {
 	s.expectToolError(tokens["owner"], "add_trip_note", map[string]any{"tripId": tripId, "text": "  "}, "text is required")
 }
 
+// The note is appended to the notes as they are in the database, and nothing
+// else about the trip is written, so an edit made in the web app meanwhile is
+// kept.
+func TestAddTripNoteKeepsOtherChanges(t *testing.T) {
+	s := newServer(t)
+	setSettings(t, s.app, mcpserver.Settings{Enabled: true, WriteToolsEnabled: true})
+	before, _ := s.app.FindRecordById("trips", tripId)
+
+	// someone renames the trip and edits the notes in the web app
+	edited, _ := s.app.FindRecordById("trips", tripId)
+	edited.Set("name", "Paris in July")
+	edited.Set("notes", "<p>Edited in the app</p>")
+	if err := s.app.Save(edited); err != nil {
+		t.Fatal(err)
+	}
+
+	var out mcpserver.AddTripNoteOutput
+	s.ok(tokens["collaborator"], "add_trip_note", map[string]any{"tripId": tripId, "text": "First"}, &out)
+	s.ok(tokens["owner"], "add_trip_note", map[string]any{"tripId": tripId, "text": "Second"}, &out)
+
+	trip, _ := s.app.FindRecordById("trips", tripId)
+	if got := trip.GetString("notes"); got != "<p>Edited in the app</p><p>First</p><p>Second</p>" {
+		t.Fatalf("unexpected notes %q", got)
+	}
+	if trip.GetString("name") != "Paris in July" {
+		t.Fatalf("the trip's other fields should be left alone, got name %q", trip.GetString("name"))
+	}
+	if !trip.GetDateTime("updated").Time().After(before.GetDateTime("updated").Time()) {
+		t.Fatal("the trip's updated time should move")
+	}
+}
+
 // A real MCP client can connect, list the tools and call one.
 func TestOfficialClient(t *testing.T) {
 	s := newServer(t)

@@ -106,7 +106,7 @@ describe('McpTokens', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create token' }));
 
     await waitFor(() => {
-      expect(tokensApi.createMcpToken).toHaveBeenCalledWith('Desktop', 90);
+      expect(tokensApi.createMcpToken).toHaveBeenCalledWith('Desktop', 90, 'read');
     });
     expect((await screen.findByTestId('mcp-token-secret')).textContent).toBe('surmai_mcp_New1-the-whole-secret');
     expect(screen.getByText(/"Authorization": "Bearer surmai_mcp_New1-the-whole-secret"/)).toBeDefined();
@@ -158,6 +158,51 @@ describe('McpTokens', () => {
     expect(await screen.findByText('MCP server is off')).toBeDefined();
     expect(await screen.findByText('You have no tokens.')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Create token' })).toBeNull();
+  });
+
+  it('offers no access choice while the admin allows no changes', async () => {
+    renderWithProviders(<McpTokens />);
+
+    await screen.findByRole('button', { name: 'Create token' });
+    expect(screen.queryByRole('combobox', { name: 'Access' })).toBeNull();
+    // tokens are listed as read only
+    const row = screen.getByText('Claude on my laptop').closest('tr') as HTMLElement;
+    expect(within(row).getByText('Read only')).toBeDefined();
+  });
+
+  it('creates a token that can make changes when the admin allows it and the user asks', async () => {
+    vi.mocked(tokensApi.getMcpStatus).mockResolvedValue({
+      enabled: true,
+      writeToolsEnabled: true,
+      maxTokenDays: 0,
+      path: '/api/surmai/mcp',
+      timezone: 'Europe/Paris',
+      timezoneFromProfile: true,
+    });
+    vi.mocked(tokensApi.listMcpTokens).mockResolvedValue([{ ...laptopToken, scope: 'read_write' }]);
+    vi.mocked(tokensApi.createMcpToken).mockResolvedValue({
+      id: 'token3',
+      name: 'Trusted',
+      tokenPrefix: 'surmai_mcp_New1',
+      scope: 'read_write',
+      created: '2026-12-18 10:00:00.000Z',
+      token: 'surmai_mcp_New1-the-whole-secret',
+    });
+
+    renderWithProviders(<McpTokens />);
+
+    const row = (await screen.findByText('Claude on my laptop')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Read and make changes')).toBeDefined();
+    expect(screen.getByText(/Text that others write in a shared trip could try to steer the assistant/)).toBeDefined();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Access' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Read and make changes', hidden: true }));
+    await userEvent.type(screen.getByLabelText('Token name'), 'Trusted');
+    await userEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    await waitFor(() => {
+      expect(tokensApi.createMcpToken).toHaveBeenCalledWith('Trusted', 90, 'read_write');
+    });
   });
 
   it('says which time zone assistants get times in', async () => {
@@ -219,7 +264,7 @@ describe('McpTokens', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create token' }));
 
     await waitFor(() => {
-      expect(tokensApi.createMcpToken).toHaveBeenCalledWith('Short', 30);
+      expect(tokensApi.createMcpToken).toHaveBeenCalledWith('Short', 30, 'read');
     });
   });
 });
