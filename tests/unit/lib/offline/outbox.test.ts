@@ -13,12 +13,12 @@ vi.mock('@src/lib/api/pocketbase/pocketbase.ts', () => ({
 const outbox = await import('@src/lib/offline/outbox.ts');
 const { setReachable } = await import('@src/lib/offline/connectivity.ts');
 const { clearSavedData, getServerCopy, getSavedTrip, putSavedTrip } = await import('@src/lib/offline/savedData.ts');
-const { getSyncState, keepMine, keepTheirs, syncChanges } = await import('@src/lib/offline/upload.ts');
+const { getSyncState, keepMine, keepTheirs, syncChanges, tryAgain } = await import('@src/lib/offline/upload.ts');
 const { createExpense, deleteExpense, listExpenses, updateExpense } =
   await import('@src/lib/api/pocketbase/expenses.ts');
 const { saveTransportation } = await import('@src/lib/api/pocketbase/save_entity.ts');
 const { saveTripNotes } = await import('@src/lib/api/pocketbase/trips.ts');
-const { storeGet } = await import('@src/lib/offline/store.ts');
+const { storeGet, storeSet } = await import('@src/lib/offline/store.ts');
 
 import type { Change } from '@src/lib/offline/outbox.ts';
 import type { SavedTrip } from '@src/lib/offline/savedData.ts';
@@ -108,8 +108,15 @@ describe('comparing values', () => {
     expect(sameValue(undefined, '')).toBe(true);
     expect(sameValue(null, [])).toBe(true);
     expect(sameValue('2026-06-02 00:00:00.000Z', '2026-06-02T00:00:00Z')).toBe(true);
+    expect(sameValue('2026-06-02 02:00:00+02:00', '2026-06-02T00:00:00Z')).toBe(true);
     expect(sameValue({ value: 1, currency: 'EUR' }, { currency: 'EUR', value: 1 })).toBe(true);
     expect(sameValue('a', 'b')).toBe(false);
+  });
+
+  it('chooses record ids in the form PocketBase uses', () => {
+    const ids = Array.from({ length: 200 }, () => outbox.newRecordId());
+    expect(ids.every((id) => /^[a-z0-9]{15}$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('lists only the fields that changed, with the value before', () => {
@@ -165,9 +172,67 @@ describe('queueChange', () => {
   });
 
   it('leaves a change being sent alone', () => {
-    const sending = change({ fields: { name: { old: 'Taxi', new: 'Bus' } } });
+    const sending = change({ fields: { name: { old: 'Taxi', new: 'Bus' } }, sendingSince: 1 });
     const next = change({ fields: { name: { old: 'Bus', new: 'Tram' } } });
-    expect(queueChange([sending], next, new Set([sending.id]))).toEqual([sending, next]);
+    expect(queueChange([sending], next)).toEqual([sending, next]);
+  });
+});
+
+describe('several tabs', () => {
+  const create = {
+    tripId: 't1',
+    collection: 'trip_expenses' as const,
+    recordId: 'e9',
+    action: 'create' as const,
+    data: { name: 'Taxi', cost: { value: 25, currency: 'EUR' } },
+  };
+
+  it('keeps an edit made while another tab sends the record it changes', async () => {
+    const sent = await outbox.addChange(create);
+    // One tab takes the create to send it; the mark is stored, so every tab sees it
+    expect((await outbox.takeChanges('t1', 100)).map((taken) => taken.id)).toEqual([sent.id]);
+    expect((await getOutbox())[0].sendingSince).toEqual(expect.any(Number));
+
+    // Another tab, or this one, corrects the cost meanwhile
+    const edit = await outbox.addChange({
+      tripId: 't1',
+      collection: 'trip_expenses',
+      recordId: 'e9',
+      action: 'update',
+      fields: { cost: { old: { value: 25, currency: 'EUR' }, new: { value: 40, currency: 'EUR' } } },
+    });
+
+    // The server applies the create as it was sent, and the edit is still there to send
+    await outbox.settleChanges([sent.id]);
+    const left = await getOutbox();
+    expect(left.map((entry) => entry.id)).toEqual([edit.id]);
+    expect(left[0].fields?.cost.new).toEqual({ value: 40, currency: 'EUR' });
+  });
+
+  it('reads and writes the outbox under a lock shared by the tabs', async () => {
+    const request = vi.fn((_name: string, task: () => Promise<unknown>) => task());
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+    try {
+      await outbox.addChange(create);
+      await outbox.takeChanges('t1', 100);
+      await outbox.releaseChanges([]);
+      await outbox.settleChanges([]);
+      await outbox.removeConflict('none');
+      expect(request.mock.calls.map(([name]) => name)).toEqual(Array(5).fill('surmai-outbox'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('sends changes again that a closed tab was sending', async () => {
+    await outbox.addChange(create);
+    await outbox.takeChanges('t1', 100);
+    expect(await outbox.takeChanges('t1', 100)).toEqual([]);
+
+    await outbox.releaseAbandoned(60_000);
+    expect(await outbox.takeChanges('t1', 100)).toEqual([]);
+    await outbox.releaseAbandoned(0);
+    expect(await outbox.takeChanges('t1', 100)).toHaveLength(1);
   });
 });
 
@@ -429,8 +494,87 @@ describe('syncChanges', () => {
 
       await syncChanges();
       expect(await getOutbox()).toEqual([]);
-      expect(await getConflicts()).toMatchObject([{ status: 'rejected' }]);
+      expect(await getConflicts()).toMatchObject([{ status: 'rejected', reason: 'trip-gone' }]);
       expect(getSyncState().needsSignIn).toBe(false);
     }
   );
+
+  it('sends a change again when the user tries again, for example once they can edit the trip again', async () => {
+    setReachable(false);
+    const created = await createExpense({ name: 'Coffee', trip: 't1' });
+    setReachable(true);
+    client.pb.send.mockRejectedValueOnce(new ClientResponseError({ status: 403, response: { message: 'No access' } }));
+    await syncChanges();
+    const [rejected] = await getConflicts();
+
+    serverApplies();
+    await tryAgain(rejected);
+    await syncChanges();
+
+    expect(await getConflicts()).toEqual([]);
+    expect(await getOutbox()).toEqual([]);
+    const resent = sentChanges(0);
+    expect(resent).toMatchObject([{ action: 'create', recordId: created.id, data: { name: 'Coffee' } }]);
+    expect(resent[0]).not.toHaveProperty('sendingSince');
+  });
+
+  it('gives a change the server keeps failing on to the user, instead of holding back the trip for good', async () => {
+    setReachable(false);
+    await createExpense({ name: 'Coffee', trip: 't1' });
+    setReachable(true);
+    client.pb.send.mockRejectedValue(
+      new ClientResponseError({ status: 500, response: { message: 'Could not apply the changes' } })
+    );
+
+    for (let attempt = 1; attempt < outbox.MAX_ATTEMPTS; attempt++) {
+      await syncChanges();
+      expect(await getOutbox()).toMatchObject([{ attempts: attempt }]);
+    }
+    expect(await getConflicts()).toEqual([]);
+
+    await syncChanges();
+    expect(await getOutbox()).toEqual([]);
+    const [failed] = await getConflicts();
+    expect(failed).toMatchObject({ status: 'rejected', reason: 'failed', message: expect.stringContaining('500') });
+    expect(failed.change).not.toHaveProperty('attempts');
+    // The trip is no longer read from the device copy only
+    expect(await outbox.hasPendingChanges('t1')).toBe(false);
+  });
+
+  it('does not count a send that got no answer at all as a failure', async () => {
+    setReachable(false);
+    await createExpense({ name: 'Coffee', trip: 't1' });
+    setReachable(true);
+    client.pb.send.mockImplementation(noResponse);
+    for (let attempt = 0; attempt < outbox.MAX_ATTEMPTS + 1; attempt++) {
+      setReachable(true);
+      await syncChanges();
+    }
+    expect(await getOutbox()).toHaveLength(1);
+    expect((await getOutbox())[0].attempts).toBeUndefined();
+  });
+});
+
+describe('another person signing in on the device', () => {
+  it("keeps the previous person's unsent changes and conflicts, and removes their saved trips", async () => {
+    const unsent = [change({ id: 'x', action: 'create', data: { name: 'Taxi' } })];
+    await storeSet('alice/outbox', unsent);
+    await storeSet('alice/conflicts', [{ id: 'y' }]);
+    await storeSet('alice/trip/t9', savedTrip());
+    await storeSet('alice/trips', []);
+
+    // The signed-in user is "u"; saving trips for them clears what belongs to others
+    await clearSavedData({ keepCurrentUser: true });
+    expect(await storeGet('alice/outbox')).toEqual(unsent);
+    expect(await storeGet('alice/conflicts')).toEqual([{ id: 'y' }]);
+    expect(await storeGet('alice/trip/t9')).toBeUndefined();
+    expect(await storeGet('alice/trips')).toBeUndefined();
+
+    // Signing out removes the signed-out user's changes, but still not anyone else's
+    await storeSet('u/outbox', unsent);
+    await clearSavedData();
+    expect(await storeGet('alice/outbox')).toEqual(unsent);
+    expect(await storeGet('u/outbox')).toBeUndefined();
+    expect(await storeGet('u/trip/t1')).toBeUndefined();
+  });
 });

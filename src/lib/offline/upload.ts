@@ -10,8 +10,10 @@ import {
   addChange,
   editableValues,
   getOutbox,
+  releaseAbandoned,
   releaseChanges,
   removeConflict,
+  requeueConflict,
   settleChanges,
   sortRecords,
   takeChanges,
@@ -46,6 +48,9 @@ export type SyncState = {
 
 const BATCH_SIZE = 100;
 
+/** Without locks, how long until a change marked as being sent counts as abandoned. */
+const ABANDONED_MS = 10 * 60_000;
+
 let state: SyncState = { syncing: false, needsSignIn: false };
 const listeners = new Set<() => void>();
 const setState = (patch: Partial<SyncState>) => {
@@ -55,16 +60,14 @@ const setState = (patch: Partial<SyncState>) => {
 
 export const getSyncState = () => state;
 
-export const useSyncState = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => state
-  );
+export const subscribeSyncState = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+export const useSyncState = () => useSyncExternalStore(subscribeSyncState, () => state);
 
 /** The server can no longer be asked about this trip, so its changes cannot be sent. */
 class TripGoneError extends Error {}
@@ -120,6 +123,7 @@ const toConflict = (change: Change, result: SyncResult, before: SavedTrip | unde
     id: change.id,
     change,
     status: result.status === 'rejected' ? 'rejected' : 'conflict',
+    reason: result.status === 'rejected' ? 'refused' : undefined,
     fields: result.conflicts || [],
     deleted: result.deleted,
     mine: change.action === 'update' ? { ...local, ...newValues(change) } : change.data,
@@ -166,16 +170,34 @@ const syncTrip = async (tripId: string) => {
     const sent = await withTripLock(tripId, async () => {
       const batch = await takeChanges(tripId, BATCH_SIZE);
       if (batch.length === 0) return false;
+      const ids = batch.map((change) => change.id);
       try {
         await sendBatch(tripId, batch);
       } catch (error) {
-        await releaseChanges(batch.map((change) => change.id));
-        if (!(error instanceof TripGoneError)) throw error;
-        const message = error.message || 'This trip is no longer available to you.';
-        await settleChanges(
-          batch.map((change) => change.id),
-          batch.map((change) => ({ id: change.id, change, status: 'rejected', fields: [], message }))
-        );
+        if (error instanceof TripGoneError) {
+          // Kept for the user to send again, for example once they can edit the trip again
+          await settleChanges(
+            ids,
+            batch.map((change) => ({
+              id: change.id,
+              change,
+              status: 'rejected',
+              reason: 'trip-gone',
+              fields: [],
+              message: error.message,
+            }))
+          );
+          return true;
+        }
+        const status = (error as ClientResponseError).status;
+        if (isUnreachableError(error) || status === 401) {
+          await releaseChanges(ids);
+        } else {
+          // Counted, so that a batch the server keeps failing on goes to the user to review
+          const message = [status, (error as Error).message].filter(Boolean).join(': ');
+          await releaseChanges(ids, message || 'Unknown error');
+        }
+        throw error;
       }
       return true;
     });
@@ -196,6 +218,9 @@ const syncOnce = async () => {
 
   setState({ syncing: true });
   try {
+    // With locks, no other tab is sending now, so a change still marked as
+    // being sent was left by a tab that closed while sending it
+    await releaseAbandoned(globalThis.navigator?.locks ? 0 : ABANDONED_MS);
     for (const tripId of new Set(outbox.map((change) => change.tripId))) {
       await syncTrip(tripId);
       // Also brings in what others changed meanwhile
@@ -246,6 +271,12 @@ export const syncChanges = (): Promise<void> => {
 
 /** Drops a change the server could not apply. */
 export const keepTheirs = (conflict: Conflict) => removeConflict(conflict.id);
+
+/** Sends a change the server did not accept again, as it was. */
+export const tryAgain = async (conflict: Conflict) => {
+  await requeueConflict(conflict);
+  if (isReachable()) void syncChanges();
+};
 
 /** Sends a change again over what the server has now. */
 export const keepMine = async (conflict: Conflict) => {

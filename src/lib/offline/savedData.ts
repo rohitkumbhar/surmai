@@ -92,9 +92,17 @@ export const removeSavedTrip = async (tripId: string) => {
   changed();
 };
 
-/** Removes everything, or only what belongs to someone else. */
+const UNSENT = /\/(outbox|conflicts)$/;
+
+/**
+ * Removes everything, or only what belongs to someone else. The changes other
+ * people made on this device and have not sent yet are kept, even after they
+ * were signed out by the server, so that they go out when that person signs in
+ * here again.
+ */
 export const clearSavedData = async ({ keepCurrentUser = false } = {}) => {
-  const keys = (await storeKeys()).filter((key) => !(keepCurrentUser && key.startsWith(`${userId()}/`)));
+  const mine = `${userId()}/`;
+  const keys = (await storeKeys()).filter((key) => (key.startsWith(mine) ? !keepCurrentUser : !UNSENT.test(key)));
   await Promise.all(keys.map((key) => storeDelete(key)));
   if (!keepCurrentUser || keys.length > 0) {
     await globalThis.caches?.delete(FILES_CACHE);

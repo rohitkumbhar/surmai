@@ -40,6 +40,13 @@ export type Change = {
   /** The record as it was last seen, for a delete */
   seen?: Values;
   createdAt: number;
+  /**
+   * When a tab took the change to send it. Kept with the change, not in the
+   * tab, so that no tab folds a new edit into a change another tab is sending.
+   */
+  sendingSince?: number;
+  /** Sends that failed without the server answering for the change */
+  attempts?: number;
 };
 
 export type ConflictField = { field: string; old?: unknown; mine?: unknown; theirs?: unknown };
@@ -58,7 +65,16 @@ export type Conflict = {
   /** The record as the server has it now */
   theirs?: Values;
   message?: string;
+  /**
+   * For a rejected change. refused: the server refused this change.
+   * trip-gone: the trip was deleted, or this user can no longer edit it.
+   * failed: sending kept failing without an answer for the change.
+   */
+  reason?: 'refused' | 'trip-gone' | 'failed';
 };
+
+/** Sends that fail without an answer for the change before it is given to the user to review. */
+export const MAX_ATTEMPTS = 5;
 
 /** Fields the server sets, which a device never sends. */
 const SERVER_FIELDS = new Set([
@@ -77,16 +93,26 @@ const ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /** A record id in the form PocketBase uses, chosen here so that a retry cannot create a duplicate. */
 export const newRecordId = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(15));
-  return Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join('');
+  // Bytes from 252 up are skipped, so that every character is as likely
+  const usable = 256 - (256 % ID_ALPHABET.length);
+  let id = '';
+  while (id.length < 15) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(15))) {
+      if (byte < usable && id.length < 15) id += ID_ALPHABET[byte % ID_ALPHABET.length];
+    }
+  }
+  return id;
 };
 
-const DATE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
+const DATE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 const canonical = (value: unknown): unknown => {
   if (value === undefined || value === null || value === '') return null;
   if (Array.isArray(value)) return value.length === 0 ? null : value.map(canonical);
-  if (typeof value === 'string' && DATE.test(value)) return new Date(value.replace(' ', 'T')).toISOString();
+  if (typeof value === 'string' && DATE.test(value)) {
+    const time = new Date(value.replace(' ', 'T'));
+    return Number.isNaN(time.getTime()) ? value : time.toISOString();
+  }
   if (typeof value === 'object') {
     const entries = Object.entries(value as Values).filter(([, inner]) => inner !== undefined);
     return Object.fromEntries(
@@ -123,12 +149,12 @@ const sameRecord = (a: Change, b: Change) =>
 /**
  * Adds a change, folded into the one already waiting for the same record so
  * that the server sees one change per record and a conflict is reported once.
- * Changes being sent (locked) are left alone.
+ * A change being sent is left alone: the new one goes after it.
  */
-export const queueChange = (outbox: Change[], change: Change, locked: Set<string> = new Set()): Change[] => {
+export const queueChange = (outbox: Change[], change: Change): Change[] => {
   const index = outbox.findLastIndex((entry) => sameRecord(entry, change));
   const previous = index >= 0 ? outbox[index] : undefined;
-  if (!previous || locked.has(previous.id) || previous.action === 'delete') {
+  if (!previous || previous.sendingSince || previous.action === 'delete') {
     if (change.action === 'update' && Object.keys(change.fields || {}).length === 0) return outbox;
     return [...outbox, change];
   }
@@ -239,10 +265,16 @@ export const getOutbox = async () => (pb.authStore.record?.id ? (await storeGet<
 export const getConflicts = async () =>
   pb.authStore.record?.id ? (await storeGet<Conflict[]>(conflictsKey())) || [] : [];
 
-const publish = async () => {
+// Other tabs of the app share the outbox, and are told when it changes
+const channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('surmai-outbox');
+
+const publish = async ({ tell = false } = {}) => {
   snapshot = { outbox: await getOutbox(), conflicts: await getConflicts() };
   listeners.forEach((listener) => listener());
+  if (tell) channel?.postMessage('changed');
 };
+
+if (channel) channel.onmessage = () => void publish();
 
 /** Re-reads the outbox, for example after signing in as someone else. */
 export const reloadOutbox = () => publish();
@@ -262,53 +294,126 @@ const serially = <T>(task: () => Promise<T>) => {
   return next;
 };
 
-/** Changes being sent to the server, which a new change must not be folded into. */
-export const inFlight = new Set<string>();
+/**
+ * Runs a read, change and write of the outbox while no other tab of the app
+ * runs one, so that neither overwrites what the other wrote.
+ */
+const withOutbox = <T>(task: () => Promise<T>): Promise<T> => {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request('surmai-outbox', task) : serially(task);
+};
+
+const writeOutbox = (changes: Change[]) => storeSet(outboxKey(), changes);
 
 export const addChange = (change: Omit<Change, 'id' | 'createdAt'>) =>
-  serially(async () => {
+  withOutbox(async () => {
     const entry: Change = { ...change, id: newRecordId(), createdAt: Date.now() };
-    await storeSet(outboxKey(), queueChange(await getOutbox(), entry, inFlight));
-    await publish();
+    await writeOutbox(queueChange(await getOutbox(), entry));
+    await publish({ tell: true });
     return entry;
   });
 
-/** The oldest changes of a trip, which stay as they are until settled or released. */
+/** The oldest changes of a trip, marked as being sent until settled or released. */
 export const takeChanges = (tripId: string, limit: number) =>
-  serially(async () => {
-    const changes = (await getOutbox()).filter((change) => change.tripId === tripId && !inFlight.has(change.id));
-    const taken = changes.slice(0, limit);
-    taken.forEach((change) => inFlight.add(change.id));
+  withOutbox(async () => {
+    const outbox = await getOutbox();
+    const taken = outbox.filter((change) => change.tripId === tripId && !change.sendingSince).slice(0, limit);
+    const ids = new Set(taken.map((change) => change.id));
+    const now = Date.now();
+    await writeOutbox(outbox.map((change) => (ids.has(change.id) ? { ...change, sendingSince: now } : change)));
     return taken;
   });
 
-export const releaseChanges = (ids: string[]) =>
-  serially(async () => {
-    ids.forEach((id) => inFlight.delete(id));
+const withoutMarks = ({ sendingSince: _sending, attempts: _attempts, ...change }: Change): Change => change;
+
+/**
+ * Makes changes taken to send available again. With a failure, which is a
+ * send that failed without the server answering for these changes, a change
+ * that failed MAX_ATTEMPTS times goes to the user to review instead, so that
+ * one change the server keeps refusing does not hold back the trip for good.
+ */
+export const releaseChanges = (ids: string[], failure?: string) =>
+  withOutbox(async () => {
+    const released = new Set(ids);
+    const kept: Change[] = [];
+    const givenUp: Conflict[] = [];
+    for (const change of await getOutbox()) {
+      if (!released.has(change.id)) {
+        kept.push(change);
+        continue;
+      }
+      const { sendingSince: _sending, ...rest } = change;
+      const attempts = (change.attempts || 0) + (failure ? 1 : 0);
+      if (failure && attempts >= MAX_ATTEMPTS) {
+        givenUp.push({
+          id: change.id,
+          change: withoutMarks(change),
+          status: 'rejected',
+          reason: 'failed',
+          fields: [],
+          message: failure,
+        });
+      } else {
+        kept.push(failure ? { ...rest, attempts } : rest);
+      }
+    }
+    await writeOutbox(kept);
+    if (givenUp.length > 0) await storeSet(conflictsKey(), [...(await getConflicts()), ...givenUp]);
+    await publish({ tell: givenUp.length > 0 });
+    return givenUp.length;
+  });
+
+/**
+ * Makes changes another tab took to send available again, when that tab can no
+ * longer be sending them, for example because it was closed while sending.
+ */
+export const releaseAbandoned = (olderThanMs: number) =>
+  withOutbox(async () => {
+    const before = Date.now() - olderThanMs;
+    const outbox = await getOutbox();
+    if (!outbox.some((change) => change.sendingSince && change.sendingSince <= before)) return;
+    await writeOutbox(
+      outbox.map((change) => {
+        if (!change.sendingSince || change.sendingSince > before) return change;
+        const { sendingSince: _sending, ...rest } = change;
+        return rest;
+      })
+    );
   });
 
 /** Takes sent changes out of the outbox, and keeps the ones the server could not apply. */
 export const settleChanges = (sent: string[], conflicts: Conflict[] = []) =>
-  serially(async () => {
+  withOutbox(async () => {
     const done = new Set(sent);
-    sent.forEach((id) => inFlight.delete(id));
-    await storeSet(
-      outboxKey(),
-      (await getOutbox()).filter((change) => !done.has(change.id))
-    );
+    await writeOutbox((await getOutbox()).filter((change) => !done.has(change.id)));
     if (conflicts.length > 0) {
-      await storeSet(conflictsKey(), [...(await getConflicts()), ...conflicts]);
+      await storeSet(conflictsKey(), [
+        ...(await getConflicts()),
+        ...conflicts.map((conflict) => ({ ...conflict, change: withoutMarks(conflict.change) })),
+      ]);
     }
-    await publish();
+    await publish({ tell: true });
   });
 
 export const removeConflict = (conflictId: string) =>
-  serially(async () => {
+  withOutbox(async () => {
     await storeSet(
       conflictsKey(),
       (await getConflicts()).filter((conflict) => conflict.id !== conflictId)
     );
-    await publish();
+    await publish({ tell: true });
+  });
+
+/** Puts a change the server did not apply back in the outbox, to send it again. */
+export const requeueConflict = (conflict: Conflict) =>
+  withOutbox(async () => {
+    const entry: Change = { ...withoutMarks(conflict.change), id: newRecordId(), createdAt: Date.now() };
+    await writeOutbox(queueChange(await getOutbox(), entry));
+    await storeSet(
+      conflictsKey(),
+      (await getConflicts()).filter((found) => found.id !== conflict.id)
+    );
+    await publish({ tell: true });
   });
 
 export const hasPendingChanges = async (tripId?: string) => {
