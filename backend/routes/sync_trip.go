@@ -1,20 +1,25 @@
 package routes
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
 	"sort"
+	"strings"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/list"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 )
 
-// The most changes accepted in one request. A device that has more sends them
-// in several requests.
-const maxSyncChanges = 500
+// The most changes accepted in one request, as many as the web app sends. A
+// device that has more sends them in several requests, so that one request
+// does not hold the database's write lock for long.
+const maxSyncChanges = 100
 
 // Collections whose records a device can create, edit and delete while offline.
 var syncedCollections = map[string]bool{
@@ -175,11 +180,16 @@ func applySyncChange(txApp core.App, tripId string, change syncChange) (syncResu
 	}
 }
 
-// findInTrip returns nil without an error when there is no such record.
+// findInTrip returns nil without an error when there is no such record. Any
+// other error fails the request, so that a database that is busy for a moment
+// does not make a record look deleted.
 func findInTrip(txApp core.App, collection *core.Collection, tripId, recordId string) (*core.Record, error) {
 	record, err := txApp.FindRecordById(collection, recordId)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	owner := record.GetString("trip")
@@ -290,11 +300,38 @@ func sortedKeys[V any](values map[string]V) []string {
 	return keys
 }
 
+// saveOrReject saves a record, and rejects the change when the record is not
+// valid. Any other error, such as the database being busy, fails the request,
+// so that the device sends the change again.
 func saveOrReject(txApp core.App, record *core.Record) error {
-	if err := txApp.Save(record); err != nil {
-		return reject("could not save %s %s: %v", record.Collection().Name, record.Id, err)
+	err := txApp.Save(record)
+	if err == nil {
+		return nil
 	}
-	return nil
+
+	var invalid validation.Errors
+	if errors.As(err, &invalid) {
+		return rejection{message: describeInvalid(invalid)}
+	}
+	var refused *router.ApiError
+	if errors.As(err, &refused) {
+		return rejection{message: refused.Message}
+	}
+	return err
+}
+
+// describeInvalid says which fields are not valid and why, as in "name: cannot
+// be blank", for the person whose change it was.
+func describeInvalid(invalid validation.Errors) string {
+	parts := make([]string, 0, len(invalid))
+	for _, name := range sortedKeys(invalid) {
+		message := strings.TrimSuffix(invalid[name].Error(), ".")
+		if message != "" {
+			message = strings.ToLower(message[:1]) + message[1:]
+		}
+		parts = append(parts, name+": "+message)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func syncCreate(txApp core.App, collection *core.Collection, tripId string, change syncChange) (syncResult, error) {

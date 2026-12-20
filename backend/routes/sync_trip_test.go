@@ -1,6 +1,7 @@
 package routes_test
 
 import (
+	"backend/routes"
 	"backend/testutil"
 	"encoding/json"
 	"net/http"
@@ -388,6 +389,40 @@ func TestSyncRejectsChangesItMustNotMake(t *testing.T) {
 	}
 }
 
+func TestSyncSaysWhyARecordIsNotValid(t *testing.T) {
+	app, owner, trip := syncFixture(t)
+
+	results := mustSync(t, app, trip.Id, owner, map[string]any{
+		"id": "x", "collection": "trip_expenses", "recordId": "exp000000000002", "action": "create",
+		"data": map[string]any{"category": "food"},
+	})
+	expectStatus(t, results[0], "rejected")
+	// Readable, without collection names or record ids
+	if got := results[0].Message; got != "name: cannot be blank" {
+		t.Errorf("message = %q", got)
+	}
+}
+
+func TestFindInTripReportsDatabaseErrors(t *testing.T) {
+	app, _, trip := syncFixture(t)
+
+	expenses, err := app.FindCollectionByNameOrId("trip_expenses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record, err := routes.FindInTrip(app, expenses, trip.Id, "exp000000000404"); record != nil || err != nil {
+		t.Errorf("a missing record: got %v, %v, want nil, nil", record, err)
+	}
+
+	// A collection without a table, so the query fails the way a database
+	// error does. That must not count as "not found": a delete would then
+	// answer applied without deleting anything.
+	ghost := core.NewBaseCollection("ghost_records")
+	if record, err := routes.FindInTrip(app, ghost, trip.Id, "exp000000000404"); record != nil || err == nil {
+		t.Errorf("a database error: got %v, %v, want an error", record, err)
+	}
+}
+
 func TestSyncARejectedChangeDoesNotStopTheOthers(t *testing.T) {
 	app, owner, trip := syncFixture(t)
 
@@ -449,7 +484,7 @@ func TestSyncRequiresEditAccess(t *testing.T) {
 func TestSyncRejectsTooManyChanges(t *testing.T) {
 	app, owner, trip := syncFixture(t)
 
-	changes := make([]map[string]any, 501)
+	changes := make([]map[string]any, 101)
 	for i := range changes {
 		changes[i] = createExpenseChange(expenseId)
 	}
