@@ -1,5 +1,6 @@
 import { isoDay } from '@tests/e2e/fixtures/api';
 import { expect, test } from '@tests/e2e/fixtures/test';
+import { ViewTripPage } from '@tests/e2e/pages/ViewTrip/ViewTripPage';
 
 import type { Page } from '@playwright/test';
 
@@ -118,5 +119,35 @@ test.describe('Offline changes', () => {
     await expect
       .poll(async () => (await api.listRecords('trip_expenses', { filter: `trip="${trip.id}"` })).items[0].name)
       .toBe('Taxi to the hotel');
+  });
+
+  test('shows traveller profiles offline but does not offer to edit them', async ({
+    page,
+    context,
+    user,
+    createTrip,
+    signIn,
+    api,
+  }) => {
+    const ada = await api.createTravellerProfile(user, { legalName: 'Ada Lovelace' });
+    const trip = await createTrip({ travellers: [ada.id as string] });
+
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await expect(page.getByText(/Available offline/)).toBeVisible();
+
+    await context.setOffline(true);
+    await expect(header(page).getByText('Offline')).toBeVisible();
+
+    await new ViewTripPage(page).openAccordionSection('Basic Information');
+    await page.getByText('Ada Lovelace').click();
+    const profile = page.getByRole('dialog', { name: 'Traveler Profile' });
+    await expect(profile.getByText('Ada Lovelace')).toBeVisible();
+    await expect(profile.getByRole('button', { name: 'Edit' })).toBeDisabled();
+    await expect(profile.getByText('Needs a connection to your server')).toBeVisible();
+
+    await context.setOffline(false);
+    await expect(header(page).getByText('Offline')).toBeHidden();
+    await expect(profile.getByRole('button', { name: 'Edit' })).toBeEnabled();
   });
 });

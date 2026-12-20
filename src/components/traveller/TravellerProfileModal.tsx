@@ -3,6 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconEdit, IconFile } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import { getAttachmentUrl } from '@src/lib/api/index.ts';
 
 import type { TravellerProfile } from '@src/types/trips.ts';
@@ -26,6 +27,8 @@ const getInitials = (name: string) => {
 export const TravellerProfileModal = ({ profile, opened, onClose, onEdit }: Props) => {
   const { t } = useTranslation();
   const isMobile = useMediaQuery('(max-width: 768px)');
+  // Profiles are saved with the trip, but changes to them aren't queued
+  const { offline, reason } = useNeedsServer();
 
   if (!profile) return null;
 
@@ -128,8 +131,14 @@ export const TravellerProfileModal = ({ profile, opened, onClose, onEdit }: Prop
 
         {onEdit && (
           <Group justify="flex-end" mt="sm">
+            {offline && (
+              <Text size="xs" c="dimmed">
+                {reason}
+              </Text>
+            )}
             <Button
               leftSection={<IconEdit style={{ width: rem(16), height: rem(16) }} />}
+              disabled={offline}
               onClick={() => onEdit(profile)}
             >
               {t('edit', 'Edit')}
