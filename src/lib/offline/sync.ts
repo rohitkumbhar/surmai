@@ -82,13 +82,17 @@ const download = async (tripId: string): Promise<SavedTrip> => {
 
 const running = new Map<string, Promise<SavedTrip>>();
 
-/** Saves a trip. A call made while one is running saves again afterwards. */
-export const saveTrip = (tripId: string): Promise<SavedTrip> => {
+/**
+ * Saves a trip. A call made while one is running saves again afterwards,
+ * unless it is happy with the one running.
+ */
+export const saveTrip = (tripId: string, { orRunning = false } = {}): Promise<SavedTrip> => {
   if (!pb.authStore.isValid) {
     return Promise.reject(new Error('Not signed in'));
   }
 
   const previous = running.get(tripId);
+  if (orRunning && previous) return previous;
   const next = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() =>
     withTripLock(tripId, () => download(tripId))
   );
@@ -119,7 +123,8 @@ export const saveAllTrips = async () => {
   const today = dayjs().format('YYYY-MM-DD');
   for (const trip of trips) {
     if (trip.endDate >= today || saved.has(trip.id)) {
-      await saveTrip(trip.id).catch((error) => console.log('Could not save trip', trip.id, error));
+      // A trip just synced is being saved already
+      await saveTrip(trip.id, { orRunning: true }).catch((error) => console.log('Could not save trip', trip.id, error));
     }
   }
 };
