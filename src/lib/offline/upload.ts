@@ -106,6 +106,10 @@ const applyResults = (saved: SavedTrip, sent: Change[], results: Map<string, Syn
     const list = (lists[part] || []).filter((record) => record.id !== change.recordId);
     if (result.record) list.push(result.record);
     lists[part] = sortRecords(change.collection, list);
+
+    // The server's totals no longer match. The trip is saved again right
+    // after; if that fails, totals show as unavailable rather than out of date.
+    if (change.collection === 'trip_expenses' && result.status === 'applied') delete next.expenseSummary;
   }
   return next;
 };

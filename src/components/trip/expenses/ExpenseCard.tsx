@@ -41,6 +41,10 @@ export const ExpenseCard = ({
     });
   };
 
+  // In its own currency when there is no converted cost, such as for an
+  // expense changed on this device and not yet synced
+  const shownCost = expense.convertedCost || (expense.cost?.currency ? expense.cost : undefined);
+
   return (
     <Card withBorder padding="sm" radius="md">
       <Stack gap="xs">
@@ -84,13 +88,13 @@ export const ExpenseCard = ({
             </Badge>
           </Group>
 
-          {expense.convertedCost && (
+          {shownCost && (
             <Group gap="xs">
               <Text size="sm" fw={500}>
                 {t('amount', 'Amount')}:
               </Text>
               <Text size="sm" fw={600} c="blue">
-                {formatCost(expense.convertedCost)}
+                {formatCost(shownCost)}
               </Text>
             </Group>
           )}

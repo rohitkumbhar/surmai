@@ -25,6 +25,11 @@ vi.mock('@src/auth/useCurrentUser', () => ({
   useCurrentUser: () => currentUser,
 }));
 
+let outbox: { tripId: string; collection: string; recordId: string }[] = [];
+vi.mock('@src/lib/offline/outbox', () => ({
+  useOutbox: () => ({ outbox }),
+}));
+
 const { useTravelBoardStatistics } = await import('@src/pages/TravelBoard/useTravelBoardStatistics');
 
 const paris = { id: 'paris', name: 'Paris', latitude: '48.85', longitude: '2.35' };
@@ -60,6 +65,7 @@ const renderStats = async (year = '2026') => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  outbox = [];
   currentUser.user = { currencyCode: 'USD' };
   listTripsByYear.mockResolvedValue([]);
   listTransportationsByYear.mockResolvedValue([]);
@@ -264,6 +270,20 @@ describe('expense totals', () => {
 
     expect(result.current.stats?.userCurrency).toBe('USD');
     expect(result.current.stats?.isDefaultCurrency).toBe(true);
+  });
+
+  it("counts the year's expense changes that the server's total leaves out until they are synced", async () => {
+    listTripsByYear.mockResolvedValue([aTrip({ id: 't1' }), aTrip({ id: 't2' })]);
+    outbox = [
+      { tripId: 't1', collection: 'trip_expenses', recordId: 'e1' },
+      { tripId: 't2', collection: 'trip_expenses', recordId: 'e2' },
+      { tripId: 't1', collection: 'activities', recordId: 'a1' },
+      { tripId: 'another-year', collection: 'trip_expenses', recordId: 'e3' },
+    ];
+
+    const { result } = await renderStats();
+
+    expect(result.current.stats?.pendingExpenseChanges).toBe(2);
   });
 });
 

@@ -311,6 +311,8 @@
   "expenses_by_category": "Expenses by Category",
   "expenses_by_curency": "Expenses by Currency",
   "expenses_missing_rates": "There is no exchange rate for {{currencies}}, so expenses in it are left out of the totals in {{currency}}.",
+  "expenses_totals_pending_one": "These totals are from your server and don't include 1 expense change saved on this device. They update once it is synced.",
+  "expenses_totals_pending_other": "These totals are from your server and don't include {{count}} expense changes saved on this device. They update once the changes are synced.",
   "expenses_totals_unavailable": "Expense totals are not available right now. They will show again once Surmai can reach the server.",
   "expires_at": "Expires at",
   "expiry": "Expiry",

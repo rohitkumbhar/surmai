@@ -10,6 +10,7 @@ import {
   listActivitiesByYear,
   getExpenseSummaryForYear,
 } from '@src/lib/api';
+import { useOutbox } from '@src/lib/offline/outbox.ts';
 import { countNights, travelMinutes } from '@src/lib/time';
 
 import type { ExpenseSummary } from '@src/types/expenses';
@@ -49,6 +50,9 @@ export const useTravelBoardStatistics = (year: string | null) => {
     enabled: !!year,
   });
 
+  // The server's totals leave out expense changes not yet synced from here
+  const { outbox } = useOutbox();
+
   const stats = useMemo(() => {
     if (!trips) return null;
 
@@ -73,6 +77,7 @@ export const useTravelBoardStatistics = (year: string | null) => {
         numCurrencies: 0,
         totalsByCurrency: {},
         missingRates: [],
+        pendingExpenseChanges: 0,
         markers: [],
       };
     }
@@ -118,6 +123,10 @@ export const useTravelBoardStatistics = (year: string | null) => {
       (expenseSummary?.byCurrency || []).map((entry) => [entry.currency, entry.total])
     );
     const missingRates = expenseSummary?.missingRates || [];
+    const yearTripIds = new Set(trips.map((trip) => trip.id));
+    const pendingExpenseChanges = outbox.filter(
+      (change) => change.collection === 'trip_expenses' && yearTripIds.has(change.tripId)
+    ).length;
 
     let totalDays = 0;
     const uniqueDestinations = new Set<string>();
@@ -158,9 +167,10 @@ export const useTravelBoardStatistics = (year: string | null) => {
       numCurrencies: Object.keys(totalsByCurrency).length,
       totalsByCurrency,
       missingRates,
+      pendingExpenseChanges,
       markers,
     };
-  }, [trips, transportations, lodgings, expenseSummary, activities, user]);
+  }, [trips, transportations, lodgings, expenseSummary, activities, user, outbox]);
 
   return {
     stats,

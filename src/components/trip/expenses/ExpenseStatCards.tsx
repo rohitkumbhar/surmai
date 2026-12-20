@@ -3,40 +3,35 @@ import { useTranslation } from 'react-i18next';
 
 import { formatCost, getRandomColor } from '@src/components/trip/expenses/helper.ts';
 
-import type { ConvertedExpense, Trip } from '@src/types/trips.ts';
+import type { Trip } from '@src/types/trips.ts';
 
 type CurrencyTotal = {
   total: number;
   convertedTotal: number;
 };
 
+// The totals are the server's (see useTripExpenses), so that the cards agree
+// with each other and with the trip overview, also while changes made on this
+// device wait to be synced.
 export const ExpenseStatCards = ({
   trip,
-  expenses,
+  totalExpenses,
+  categoryTotals,
   totalsByCurrency,
   categoryData,
   currency,
 }: {
   trip: Trip;
-  expenses: ConvertedExpense[];
+  totalExpenses: number;
+  categoryTotals: Record<string, number>;
   totalsByCurrency: Record<string, CurrencyTotal>;
   categoryData: Record<string, { label: string; color: string }>;
   currency: string;
 }) => {
   const { t } = useTranslation();
 
-  const totalExpenses = expenses.reduce((sum, exp) => sum + (exp.convertedCost?.value || 0), 0);
   const budgetAmount = trip.budget?.value || 0;
   const budgetPercentage = budgetAmount > 0 ? Math.min((totalExpenses / budgetAmount) * 100, 100) : 0;
-
-  const categoryTotals = expenses.reduce(
-    (acc, exp) => {
-      const cat = exp.category || 'other';
-      acc[cat] = (acc[cat] || 0) + (exp.convertedCost?.value || 0);
-      return acc;
-    },
-    {} as Record<string, number>
-  );
 
   const sortedCategories = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a);
 

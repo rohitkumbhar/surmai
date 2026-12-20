@@ -297,6 +297,25 @@ describe('syncChanges', () => {
     expect(server?.trip.canUpdate).toBe(true);
   });
 
+  it("stops showing the server's expense totals once an expense change is applied, until the trip is saved again", async () => {
+    const expenseSummary = { currency: 'EUR', count: 1, total: 25 } as SavedTrip['expenseSummary'];
+    await putSavedTrip({ ...savedTrip(), expenseSummary });
+
+    setReachable(false);
+    await saveTripNotes('t1', 'New notes');
+    setReachable(true);
+    serverApplies();
+    await syncChanges();
+    expect((await getServerCopy('t1'))?.expenseSummary).toEqual(expenseSummary);
+
+    setReachable(false);
+    await createExpense({ name: 'Coffee', trip: 't1' });
+    setReachable(true);
+    // the refresh after sending fails here, as it can when the connection drops again
+    await syncChanges();
+    expect((await getServerCopy('t1'))?.expenseSummary).toBeUndefined();
+  });
+
   it('keeps the changes when the server cannot be reached, and sends the same ones again later', async () => {
     setReachable(false);
     const created = await createExpense({ name: 'Coffee', trip: 't1' });

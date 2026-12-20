@@ -28,7 +28,12 @@ export const BasicInfoView = ({ trip, refetch }: { trip: Trip; refetch: () => vo
   });
 
   const tripTravellerProfiles = (allTravellerProfiles || []).filter((p) => trip.travellers?.includes(p.id));
-  const { totalConverted: totalExpenses, missingRates, summaryUnavailable } = useTripExpenses({
+  const {
+    totalConverted: totalExpenses,
+    missingRates,
+    summaryUnavailable,
+    pendingExpenseChanges,
+  } = useTripExpenses({
     trip: trip,
   });
 
@@ -118,6 +123,15 @@ export const BasicInfoView = ({ trip, refetch }: { trip: Trip; refetch: () => vo
                   {t(
                     'expenses_totals_unavailable',
                     'Expense totals are not available right now. They will show again once Surmai can reach the server.'
+                  )}
+                </Text>
+              )}
+              {!summaryUnavailable && pendingExpenseChanges > 0 && (
+                <Text size="xs" c="dimmed" mt="xs">
+                  {t(
+                    'expenses_totals_pending',
+                    "These totals are from your server and don't include {{count}} expense changes saved on this device. They update once the changes are synced.",
+                    { count: pendingExpenseChanges }
                   )}
                 </Text>
               )}

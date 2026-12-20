@@ -19,6 +19,11 @@ vi.mock('@src/auth/useCurrentUser', () => ({
   useCurrentUser: () => currentUser,
 }));
 
+let outbox: { tripId: string; collection: string; recordId: string; action: string }[] = [];
+vi.mock('@src/lib/offline/outbox', () => ({
+  useOutbox: () => ({ outbox }),
+}));
+
 const { useTripExpenses } = await import('@src/components/trip/expenses/useTripExpenses');
 
 const trip = (budgetCurrency = 'EUR') =>
@@ -51,6 +56,7 @@ const renderExpenses = async (tripRecord = trip()) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  outbox = [];
   currentUser.user = { currencyCode: 'USD' };
   listExpenses.mockResolvedValue([]);
   getTripExpenseSummary.mockResolvedValue(summary());
@@ -144,4 +150,55 @@ it('returns no expenses rather than failing when there are none', async () => {
   expect(result.current.totalsByCurrency).toEqual({});
   expect(result.current.missingRates).toEqual([]);
   expect(result.current.summaryUnavailable).toBe(false);
+});
+
+it("takes the category totals from the server's summary", async () => {
+  getTripExpenseSummary.mockResolvedValue(
+    summary({
+      total: 130,
+      byCategory: [
+        { category: 'lodging', total: 100, count: 1 },
+        { category: 'food', total: 30, count: 2 },
+      ],
+    })
+  );
+
+  const { result } = await renderExpenses();
+
+  expect(result.current.totalConverted).toBe(130);
+  expect(result.current.categoryTotals).toEqual({ lodging: 100, food: 30 });
+});
+
+it('keeps the totals as the server has them while expense changes wait to be synced, and counts those changes', async () => {
+  listExpenses.mockResolvedValue([
+    { id: 'e1', name: 'Hotel', trip: 't1', cost: { value: 120, currency: 'EUR' } },
+    { id: 'e2', name: 'Lunch', trip: 't1', cost: { value: 20, currency: 'EUR' } },
+    { id: 'e4', name: 'Taxi', trip: 't1', cost: { value: 15, currency: 'GBP' } },
+  ] as Expense[]);
+  getTripExpenseSummary.mockResolvedValue(
+    summary({
+      count: 3,
+      total: 140,
+      converted: {
+        e1: { value: 100, currency: 'EUR' },
+        e2: { value: 20, currency: 'EUR' },
+        e3: { value: 20, currency: 'EUR' },
+      },
+    })
+  );
+  outbox = [
+    { tripId: 't1', collection: 'trip_expenses', recordId: 'e1', action: 'update' },
+    { tripId: 't1', collection: 'trip_expenses', recordId: 'e3', action: 'delete' },
+    { tripId: 't1', collection: 'trip_expenses', recordId: 'e4', action: 'create' },
+    { tripId: 't1', collection: 'lodgings', recordId: 'l1', action: 'update' },
+    { tripId: 't2', collection: 'trip_expenses', recordId: 'x1', action: 'create' },
+  ];
+
+  const { result } = await renderExpenses();
+
+  expect(result.current.totalConverted).toBe(140);
+  expect(result.current.pendingExpenseChanges).toBe(3);
+  const converted = Object.fromEntries(result.current.convertedExpenses.map((e) => [e.id, e.convertedCost]));
+  // the server converted the hotel's cost before it was changed here
+  expect(converted).toEqual({ e1: undefined, e2: { value: 20, currency: 'EUR' }, e4: undefined });
 });

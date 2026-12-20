@@ -38,6 +38,9 @@ test.describe('Offline changes', () => {
     await expect(card).toBeVisible();
     await expect(card.getByText('Not synced')).toBeVisible();
     await expect(header(page).getByText('Offline · 1 change waiting')).toBeVisible();
+    // the totals are the server's, so they say what they leave out
+    const totalsNotice = page.getByText("don't include 1 expense change saved on this device");
+    await expect(totalsNotice).toBeVisible();
 
     const before = await api.listRecords('trip_expenses', { filter: `trip="${trip.id}"` });
     expect(before.totalItems).toBe(0);
@@ -50,6 +53,7 @@ test.describe('Offline changes', () => {
 
     await expect(card.getByText('Not synced')).toBeHidden();
     await expect(header(page).getByText(/change waiting|Offline/)).toBeHidden();
+    await expect(totalsNotice).toBeHidden();
     await expect(card).toBeVisible();
 
     const after = await api.listRecords('trip_expenses', { filter: `trip="${trip.id}"` });
