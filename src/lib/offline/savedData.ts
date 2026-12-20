@@ -9,7 +9,7 @@ import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { storeDelete, storeGet, storeKeys, storeSet } from '@src/lib/offline/store.ts';
 
 import type { User } from '@src/types/auth.ts';
-import type { ConversionRate } from '@src/types/expenses.ts';
+import type { ExpenseSummary } from '@src/types/expenses.ts';
 import type { Activity, Attachment, Expense, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
 
 export const FILES_CACHE = 'surmai-files';
@@ -24,7 +24,8 @@ export type SavedTrip = {
   attachments: Attachment[];
   travellers: TravellerProfile[];
   collaborators: User[];
-  rates: ConversionRate[];
+  // converted and totalled by the server; missing from trips saved before it was
+  expenseSummary?: ExpenseSummary;
   files: string[];
   missingFiles: number;
 };

@@ -293,6 +293,7 @@
   "expenses": "Expenses",
   "expenses_by_category": "Expenses by Category",
   "expenses_by_curency": "Expenses by Currency",
+  "expenses_missing_rates": "There is no exchange rate for {{currencies}}, so expenses in it are left out of the totals in {{currency}}.",
   "expires_at": "Expires at",
   "expiry": "Expiry",
   "expiry_date": "Expiry Date",

@@ -138,9 +138,20 @@ const TravelBoard = () => {
                 title={t('cost', 'Cost')}
                 value={`${formatCost({ value: filteredData.totalExpenseAmount, currency: filteredData.userCurrency })}`}
                 note={
-                  filteredData.isDefaultCurrency
-                    ? t('default_currency_note', 'Showing in USD (default) because no currency is set in your profile.')
-                    : undefined
+                  [
+                    filteredData.isDefaultCurrency
+                      ? t('default_currency_note', 'Showing in USD (default) because no currency is set in your profile.')
+                      : '',
+                    filteredData.missingRates.length > 0
+                      ? t(
+                          'expenses_missing_rates',
+                          'There is no exchange rate for {{currencies}}, so expenses in it are left out of the totals in {{currency}}.',
+                          { currencies: filteredData.missingRates.join(', '), currency: filteredData.userCurrency }
+                        )
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined
                 }
               />
             </SimpleGrid>

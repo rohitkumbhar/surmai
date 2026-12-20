@@ -14,15 +14,14 @@ const { isReachable, setReachable } = await import('@src/lib/offline/connectivit
 const { clearSavedData, getSavedTrip, putSavedTrip, putSavedTripList } = await import('@src/lib/offline/savedData.ts');
 const { NotSavedError, readWithFallback } = await import('@src/lib/offline/readWithFallback.ts');
 const { getTrip, listPastTrips, listUpcomingTrips } = await import('@src/lib/api/pocketbase/trips.ts');
-const { getCurrencyConversionRates } = await import('@src/lib/api/pocketbase/lists.ts');
+const { getTripExpenseSummary } = await import('@src/lib/api/pocketbase/expenses.ts');
 
 import type { SavedTrip } from '@src/lib/offline/savedData.ts';
 import type { Trip } from '@src/types/trips.ts';
 
 const noResponse = () => Promise.reject(new ClientResponseError({ status: 0 }));
 const trip = (id: string, endDate: string) => ({ id, endDate, canUpdate: true }) as unknown as Trip;
-const saved = (record: Trip) =>
-  ({ savedAt: 1, trip: record, files: [], travellers: [], rates: [] }) as unknown as SavedTrip;
+const saved = (record: Trip) => ({ savedAt: 1, trip: record, files: [], travellers: [] }) as unknown as SavedTrip;
 
 beforeEach(async () => {
   client.pb.authStore.isValid = true;
@@ -96,11 +95,21 @@ describe('saved trips', () => {
     expect((await listPastTrips()).map((t) => t.id)).toEqual(['old']);
   });
 
-  it('answers with no exchange rates rather than failing when none were saved', async () => {
-    await putSavedTrip(saved(trip('a', '2030-01-01')));
-    client.collection('currency_conversions').getList.mockImplementationOnce(noResponse);
+  it("shows the saved copy of the server's expense totals when it cannot be reached", async () => {
+    const expenseSummary = {
+      currency: 'EUR',
+      count: 1,
+      converted: { e1: { value: 10, currency: 'EUR' } },
+      total: 10,
+      complete: true,
+      missingRates: [],
+      byCurrency: [],
+      byCategory: [],
+    };
+    await putSavedTrip({ ...saved(trip('a', '2030-01-01')), expenseSummary });
+    client.pb.send.mockImplementationOnce(noResponse);
 
-    await expect(getCurrencyConversionRates(['EUR'])).resolves.toEqual([]);
+    await expect(getTripExpenseSummary('a')).resolves.toEqual(expenseSummary);
   });
 
   it('does not show one user the trips of another', async () => {

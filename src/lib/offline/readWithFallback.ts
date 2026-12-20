@@ -56,7 +56,14 @@ export const readWithFallback = async <T>(live: () => Promise<T>, saved: () => P
   }
 };
 
-type TripPart = 'transportations' | 'lodgings' | 'activities' | 'expenses' | 'attachments' | 'collaborators';
+type TripPart =
+  | 'transportations'
+  | 'lodgings'
+  | 'activities'
+  | 'expenses'
+  | 'expenseSummary'
+  | 'attachments'
+  | 'collaborators';
 
 export const readTripPart = <K extends TripPart>(tripId: string, part: K, live: () => Promise<SavedTrip[K]>) => {
   return readWithFallback<SavedTrip[K]>(live, async () => (await getSavedTrip(tripId))?.[part]);

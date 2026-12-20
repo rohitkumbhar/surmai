@@ -3,19 +3,17 @@ import dayjs from 'dayjs';
 import { useMemo } from 'react';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser';
-import { convertExpenses } from '@src/components/trip/expenses/helper';
 import {
   listTripsByYear,
   listTransportationsByYear,
   listLodgingsByYear,
-  listExpensesByYear,
   listActivitiesByYear,
-  getCurrencyConversionRates,
+  getExpenseSummaryForYear,
 } from '@src/lib/api';
 import { countNights, travelMinutes } from '@src/lib/time';
 
-import type { ConversionRate } from '@src/types/expenses';
-import type { Trip, Transportation, Lodging, Expense, Activity, Place } from '@src/types/trips';
+import type { ExpenseSummary } from '@src/types/expenses';
+import type { Trip, Transportation, Lodging, Activity, Place } from '@src/types/trips';
 
 export const useTravelBoardStatistics = (year: string | null) => {
   const { user } = useCurrentUser();
@@ -38,9 +36,10 @@ export const useTravelBoardStatistics = (year: string | null) => {
     enabled: !!year,
   });
 
-  const { data: expenses, isPending: expensesPending } = useQuery<Expense[]>({
-    queryKey: ['expenses', year],
-    queryFn: () => listExpensesByYear(year!),
+  // The server converts the year's expenses to the user's currency (backend/expenses)
+  const { data: expenseSummary, isPending: expensesPending } = useQuery<ExpenseSummary>({
+    queryKey: ['expenses', year, 'summary', user?.currencyCode],
+    queryFn: () => getExpenseSummaryForYear(year!),
     enabled: !!year,
   });
 
@@ -48,32 +47,6 @@ export const useTravelBoardStatistics = (year: string | null) => {
     queryKey: ['activities', year],
     queryFn: () => listActivitiesByYear(year!),
     enabled: !!year,
-  });
-
-  const currencyCodes = useMemo(() => {
-    const codes = new Set<string>();
-    const userCurrency = user?.currencyCode || 'USD';
-    codes.add(userCurrency);
-
-    expenses?.forEach((e) => {
-      if (e.cost?.currency) codes.add(e.cost.currency);
-    });
-    activities?.forEach((a) => {
-      if (a.cost?.currency) codes.add(a.cost.currency);
-    });
-    transportations?.forEach((tr) => {
-      if (tr.cost?.currency) codes.add(tr.cost.currency);
-    });
-    lodgings?.forEach((l) => {
-      if (l.cost?.currency) codes.add(l.cost.currency);
-    });
-    return Array.from(codes);
-  }, [user, expenses, activities, transportations, lodgings]);
-
-  const { data: rates, isPending: ratesPending } = useQuery<ConversionRate[]>({
-    queryKey: ['conversion_rates', currencyCodes],
-    queryFn: () => getCurrencyConversionRates(currencyCodes),
-    enabled: currencyCodes.length > 0,
   });
 
   const stats = useMemo(() => {
@@ -99,6 +72,7 @@ export const useTravelBoardStatistics = (year: string | null) => {
         avgActivitiesPerTrip: 0,
         numCurrencies: 0,
         totalsByCurrency: {},
+        missingRates: [],
         markers: [],
       };
     }
@@ -136,23 +110,14 @@ export const useTravelBoardStatistics = (year: string | null) => {
       }
     });
 
-    const userCurrency = user?.currencyCode || 'USD';
+    const userCurrency = expenseSummary?.currency || user?.currencyCode || 'USD';
     const isDefaultCurrency = !user?.currencyCode;
 
-    // Use helper for expense conversion
-    const virtualTrip = { budget: { currency: userCurrency, value: 0 } } as Trip;
-    const convertedExpenses = convertExpenses(user, virtualTrip, expenses || [], rates || []);
-
-    let totalExpenseAmount = 0;
-    const totalsByCurrency: Record<string, number> = {};
-    const usedCurrencies = new Set<string>();
-
-    convertedExpenses.forEach((e) => {
-      totalExpenseAmount += e.convertedCost?.value || 0;
-      const origCurrency = e.cost?.currency || 'USD';
-      usedCurrencies.add(origCurrency);
-      totalsByCurrency[origCurrency] = (totalsByCurrency[origCurrency] || 0) + (e.cost?.value || 0);
-    });
+    const totalExpenseAmount = expenseSummary?.total || 0;
+    const totalsByCurrency: Record<string, number> = Object.fromEntries(
+      (expenseSummary?.byCurrency || []).map((entry) => [entry.currency, entry.total])
+    );
+    const missingRates = expenseSummary?.missingRates || [];
 
     let totalDays = 0;
     const uniqueDestinations = new Set<string>();
@@ -190,14 +155,15 @@ export const useTravelBoardStatistics = (year: string | null) => {
       lodgingNightsByType,
       totalActivities: activities?.length || 0,
       avgActivitiesPerTrip: totalTrips > 0 ? (activities?.length || 0) / totalTrips : 0,
-      numCurrencies: usedCurrencies.size,
+      numCurrencies: Object.keys(totalsByCurrency).length,
       totalsByCurrency,
+      missingRates,
       markers,
     };
-  }, [trips, transportations, lodgings, expenses, activities, user, rates]);
+  }, [trips, transportations, lodgings, expenseSummary, activities, user]);
 
   return {
     stats,
-    isLoading: tripsPending || transPending || lodgingsPending || expensesPending || activitiesPending || ratesPending,
+    isLoading: tripsPending || transPending || lodgingsPending || expensesPending || activitiesPending,
   };
 };

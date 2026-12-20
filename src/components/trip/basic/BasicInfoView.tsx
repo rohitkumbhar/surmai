@@ -28,13 +28,9 @@ export const BasicInfoView = ({ trip, refetch }: { trip: Trip; refetch: () => vo
   });
 
   const tripTravellerProfiles = (allTravellerProfiles || []).filter((p) => trip.travellers?.includes(p.id));
-  const { convertedExpenses } = useTripExpenses({
+  const { totalConverted: totalExpenses, missingRates } = useTripExpenses({
     trip: trip,
   });
-
-  const totalExpenses = convertedExpenses?.reduce((sum, exp) => {
-    return sum + (exp.convertedCost?.value || 0);
-  }, 0);
 
   const budgetPercentage =
     trip.budget?.value && trip.budget?.value > 0 ? (totalExpenses / trip.budget?.value) * 100 : 0;
@@ -117,6 +113,15 @@ export const BasicInfoView = ({ trip, refetch }: { trip: Trip; refetch: () => vo
                   </Group>
                 </Box>
               </Group>
+              {missingRates.length > 0 && (
+                <Text size="xs" c="dimmed" mt="xs">
+                  {t(
+                    'expenses_missing_rates',
+                    'There is no exchange rate for {{currencies}}, so expenses in it are left out of the totals in {{currency}}.',
+                    { currencies: missingRates.join(', '), currency: trip.budget.currency }
+                  )}
+                </Text>
+              )}
             </Card>
           )}
           {!trip.budget?.value && (
