@@ -30,6 +30,19 @@ describe('getTrip', () => {
 
     expect(trips().getOne).toHaveBeenCalledWith('t1');
   });
+
+  it('reads its dates as the local days they stand for', async () => {
+    trips().getOne.mockResolvedValueOnce({
+      id: 't1',
+      startDate: '2027-04-10 00:00:00.000Z',
+      endDate: '2027-04-14 23:59:59.000Z',
+    });
+
+    const trip = await api.getTrip('t1');
+
+    expect(trip.startDate).toBe('2027-04-10T00:00:00');
+    expect(trip.endDate).toBe('2027-04-14T23:59:59');
+  });
 });
 
 describe('listUpcomingTrips', () => {

@@ -125,9 +125,9 @@ and shows it the same wherever you open it. The tools do the same: a flight that
 Paris at 21:00 shows those two times, with no UTC offset. A transportation also names the time zones of its two ends
 when Surmai knows them (`originTimezone`, `destinationTimezone`).
 
-A trip's start and end dates are the one exception: they are given in the time zone set under **Preferences** in your
-profile, named in the `timezone` field, or in UTC when you have not set one. The **AI Assistants** tab explains this and
-warns when it is UTC.
+A trip's start and end dates are calendar days, the same for everyone who opens the trip. The time zone set under
+**Preferences** in your profile, named in the `timezone` field (UTC when you have not set one), only decides what
+counts as today, for whether a trip is upcoming, ongoing or past. The **AI Assistants** tab explains this.
 
 ### Expenses and exchange rates
 

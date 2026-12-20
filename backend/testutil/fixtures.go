@@ -49,8 +49,8 @@ func CreateTrip(t testing.TB, app core.App, owner *core.Record, fields map[strin
 	data := map[string]any{
 		"name":         "Test Trip",
 		"description":  "A trip created by a test",
-		"startDate":    "2026-06-01 00:00:00.000Z",
-		"endDate":      "2026-06-10 00:00:00.000Z",
+		"startDate":    "2026-06-01 00:00:00.000Z", // trip dates are local days: see backend/tripdates
+		"endDate":      "2026-06-10 23:59:59.000Z",
 		"ownerId":      owner.Id,
 		"participants": []map[string]any{{"name": owner.GetString("name")}},
 		"destinations": []map[string]any{},

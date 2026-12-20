@@ -3,7 +3,7 @@ import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { countNights, startDateInYearFilter, travelMinutes } from '@src/lib/time';
+import { countNights, startDateInYearFilter, travelMinutes, tripEndString, tripStartString } from '@src/lib/time';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -41,10 +41,24 @@ describe('startDateInYearFilter', () => {
     vi.unstubAllEnvs();
   });
 
-  it('starts and ends the year at midnight in the browser timezone', () => {
+  // trip dates are local days written as UTC, so the year does not move with the browser
+  it('starts and ends the year at midnight UTC, wherever the browser is', () => {
     vi.stubEnv('TZ', 'Asia/Dhaka');
     expect(startDateInYearFilter('startDate', '2027')).toBe(
-      'startDate >= "2026-12-31 18:00:00.000Z" && startDate < "2027-12-31 18:00:00.000Z"'
+      'startDate >= "2027-01-01 00:00:00.000Z" && startDate < "2028-01-01 00:00:00.000Z"'
     );
+  });
+});
+
+describe('trip dates', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('stores the picked days as midnight and the last second, written as UTC', () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    expect(tripStartString(new Date(2027, 3, 10))).toBe('2027-04-10T00:00:00Z');
+    expect(tripEndString(new Date(2027, 3, 14))).toBe('2027-04-14T23:59:59Z');
+    expect(tripStartString('2027-04-10')).toBe('2027-04-10T00:00:00Z');
   });
 });

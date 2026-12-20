@@ -67,11 +67,10 @@ func getItinerary(_ context.Context, c *caller, in ItineraryInput) (ItineraryOut
 		return ItineraryOutput{}, err
 	}
 
-	// Stored local times are read as UTC, so the calendar works in UTC. The
-	// trip's own dates are real instants, so its days are those in the user's
-	// time zone.
+	// Stored local times, the trip's days included, are read as UTC, so the
+	// calendar works in UTC.
 	days := newCalendar(time.UTC)
-	days.spanTrip(trip.GetDateTime("startDate"), trip.GetDateTime("endDate"), zone(c.user))
+	days.span(trip.GetDateTime("startDate"), trip.GetDateTime("endDate"))
 
 	for _, r := range contents.transportations {
 		addTransportation(days, r)
@@ -117,22 +116,9 @@ func (c *calendar) day(t time.Time) *Day {
 	return day
 }
 
-// spanTrip adds every day of the trip, so that free days are listed too. The
-// trip's start and end are instants, taken as dates in loc.
-func (c *calendar) spanTrip(start, end types.DateTime, loc *time.Location) {
-	if start.IsZero() {
-		return
-	}
-	asLocalDate := func(dt types.DateTime) types.DateTime {
-		t := dt.Time().In(loc)
-		day, _ := types.ParseDateTime(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC))
-		return day
-	}
-	last := types.DateTime{}
-	if !end.IsZero() {
-		last = asLocalDate(end)
-	}
-	c.eachDay(asLocalDate(start), last, func(time.Time) {})
+// span adds every day of the trip, so that free days are listed too.
+func (c *calendar) span(start, end types.DateTime) {
+	c.eachDay(start, end, func(time.Time) {})
 }
 
 // eachDay calls fn with noon of every local day from start to end, inclusive.

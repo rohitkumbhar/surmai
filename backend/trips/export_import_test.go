@@ -604,3 +604,28 @@ func TestImportReusesAnExpenseSharedByTwoEntries(t *testing.T) {
 		}
 	}
 }
+
+// Exports made before trip dates were stored as local days hold the browser's
+// local midnight and end of day. Importing one keeps the days that were picked.
+func TestImportConvertsLegacyTripDates(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "user@example.com")
+
+	// 1 to 5 June picked in Paris (UTC+2 in summer)
+	tripJson := `{"trip": {"name": "From Paris", "startDate": "2026-05-31 22:00:00.000Z", "endDate": "2026-06-05 21:59:59.999Z"}}`
+
+	newTripId, err := tripzip.ImportZip(app, buildArchive(t, map[string]string{"trip.json": tripJson}), user.Id)
+	if err != nil {
+		t.Fatalf("import failed: %v", err)
+	}
+	trip, err := app.FindRecordById("trips", newTripId)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := trip.GetDateTime("startDate").String(); got != "2026-06-01 00:00:00.000Z" {
+		t.Errorf("startDate = %s", got)
+	}
+	if got := trip.GetDateTime("endDate").String(); got != "2026-06-05 23:59:59.000Z" {
+		t.Errorf("endDate = %s", got)
+	}
+}

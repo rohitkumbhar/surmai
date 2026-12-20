@@ -19,8 +19,8 @@ import (
 // wherever it is opened. The tools do the same: these times are ISO 8601
 // without seconds or a UTC offset, and dates are YYYY-MM-DD.
 //
-// A trip's start and end are real instants, the browser's midnight when the
-// trip was saved, and are given as dates in the user's time zone.
+// A trip's start and end are calendar days, stored the same way (see
+// backend/tripdates) and given as YYYY-MM-DD.
 
 const (
 	localLayout = "2006-01-02T15:04"
@@ -183,12 +183,9 @@ func placeTimezone(record *core.Record, key string) string {
 	return place.Timezone
 }
 
-// tripDate gives a trip's start or end as a date in the user's time zone.
-func tripDate(dt types.DateTime, loc *time.Location) string {
-	if dt.IsZero() {
-		return ""
-	}
-	return dt.Time().In(loc).Format(dateLayout)
+// tripDate gives a trip's start or end day.
+func tripDate(dt types.DateTime) string {
+	return localDate(dt)
 }
 
 // plainText turns the rich text of notes into plain text.

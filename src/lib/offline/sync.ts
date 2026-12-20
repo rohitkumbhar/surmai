@@ -8,7 +8,7 @@ import { fetchLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { fetchTransportations } from '@src/lib/api/pocketbase/transportations.ts';
 import { fetchTripTravellerProfiles } from '@src/lib/api/pocketbase/traveller_profiles.ts';
-import { fetchCollaborators, fetchTrip, getAttachmentUrl, listAllTrips } from '@src/lib/api/pocketbase/trips.ts';
+import { fetchAllTrips, fetchCollaborators, fetchTrip, getAttachmentUrl } from '@src/lib/api/pocketbase/trips.ts';
 import {
   clearSavedData,
   FILES_CACHE,
@@ -103,7 +103,7 @@ export const saveAllTrips = async () => {
   await globalThis.navigator?.storage?.persist?.();
   await clearSavedData({ keepCurrentUser: true });
 
-  const trips = await listAllTrips();
+  const trips = await fetchAllTrips();
   await putSavedTripList(trips);
 
   // Drop trips that were deleted or are no longer shared with this user

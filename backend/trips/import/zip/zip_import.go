@@ -2,6 +2,7 @@ package zip
 
 import (
 	"archive/zip"
+	"backend/tripdates"
 	bt "backend/types"
 	"bytes"
 	"encoding/json"
@@ -331,8 +332,12 @@ func importBasicTripInfo(app core.App, trip *bt.Trip, ownerId string, zipReader 
 
 	record.Set("name", trip.Name)
 	record.Set("description", trip.Description)
-	record.Set("startDate", trip.StartDate)
-	record.Set("endDate", trip.EndDate)
+	// Exports made before trip dates were stored as local days hold the old
+	// form; take their days where the importing user lives.
+	owner, _ := app.FindRecordById("users", ownerId)
+	start, end := tripdates.Normalize(trip.StartDate.Time(), trip.EndDate.Time(), tripdates.OwnerZone(owner))
+	record.Set("startDate", start)
+	record.Set("endDate", end)
 	record.Set("destinations", trip.Destinations)
 	record.Set("participants", trip.Participants)
 	record.Set("ownerId", ownerId)

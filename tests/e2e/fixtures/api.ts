@@ -202,11 +202,9 @@ export function unique(): string {
 }
 
 /**
- * A trip date this many days from today, stored the way the app stores one.
- *
- * The trip form sends the picked day's local midnight, which the backend keeps
- * as the matching UTC instant. Seeding a literal UTC midnight instead would
- * display as the previous day anywhere west of UTC.
+ * A date this many days from today, stored the way the app stores one: the
+ * local calendar day at midnight, written as UTC, so it reads as that day in
+ * any time zone.
  */
 export function isoDay(offset: number): string {
   const date = new Date();
@@ -220,7 +218,9 @@ export function storedDay(day: string): string {
   return localMidnight(new Date(year, month - 1, date));
 }
 
+// The local calendar day at midnight, written as UTC, as the app stores trip dates and
+// the days of expenses (see src/lib/time.ts).
 function localMidnight(date: Date): string {
-  date.setHours(0, 0, 0, 0);
-  return date.toISOString().replace('T', ' ');
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} 00:00:00.000Z`;
 }

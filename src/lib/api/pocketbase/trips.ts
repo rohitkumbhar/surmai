@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { asReadOnly, readTripPart, readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrip, getSavedTripList, removeSavedTrip } from '@src/lib/offline/savedData.ts';
-import { startDateInYearFilter } from '@src/lib/time.ts';
+import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { User } from '@src/types/auth.ts';
 import type {
@@ -20,6 +20,14 @@ import type { ClientResponseError } from 'pocketbase';
 
 const trips = pb.collection('trips');
 
+// Trip dates are stored as local days written as UTC, so they are read back as local
+// dates, as the dates of bookings are. Saved trips keep the server's form too.
+const localTrip = (trip: Trip): Trip => ({
+  ...trip,
+  startDate: convertSavedToBrowserDate(trip.startDate) ?? trip.startDate,
+  endDate: convertSavedToBrowserDate(trip.endDate) ?? trip.endDate,
+});
+
 export const createTrip = async (data: NewTrip) => {
   return (await trips.create(data)) as Trip;
 };
@@ -30,12 +38,14 @@ export const fetchTrip = (tripId: string): Promise<Trip> => {
 
 export const getTrip = async (tripId: string): Promise<Trip> => {
   try {
-    return await readWithFallback(
-      () => fetchTrip(tripId),
-      async () => {
-        const saved = await getSavedTrip(tripId);
-        return saved && asReadOnly(saved.trip);
-      }
+    return localTrip(
+      await readWithFallback(
+        () => fetchTrip(tripId),
+        async () => {
+          const saved = await getSavedTrip(tripId);
+          return saved && asReadOnly(saved.trip);
+        }
+      )
     );
   } catch (error) {
     // Deleted, or no longer shared with this user
@@ -51,9 +61,11 @@ const savedTrips = async (include: (endDate: string) => boolean) => {
   return list?.filter((trip) => include(String(trip.endDate))).map(asReadOnly);
 };
 
+// The stored end of a trip ending today is today at 23:59:59 UTC, so today's date, as a
+// string, is still before it.
 export const listUpcomingTrips = async (): Promise<Trip[]> => {
   const threshold = dayjs().format('YYYY-MM-DD');
-  return readWithFallback(
+  const list = await readWithFallback(
     () =>
       trips.getFullList<Trip>({
         sort: 'startDate',
@@ -61,11 +73,12 @@ export const listUpcomingTrips = async (): Promise<Trip[]> => {
       }),
     () => savedTrips((endDate) => endDate >= threshold)
   );
+  return list.map(localTrip);
 };
 
 export const listPastTrips = async (): Promise<Trip[]> => {
   const threshold = dayjs().format('YYYY-MM-DD');
-  return readWithFallback(
+  const list = await readWithFallback(
     () =>
       trips.getFullList<Trip>({
         sort: '-endDate',
@@ -73,20 +86,27 @@ export const listPastTrips = async (): Promise<Trip[]> => {
       }),
     async () => (await savedTrips((endDate) => endDate < threshold))?.reverse()
   );
+  return list.map(localTrip);
 };
 
-export const listAllTrips = async (): Promise<Trip[]> => {
+// As the server sends them, for saving on this device
+export const fetchAllTrips = async (): Promise<Trip[]> => {
   return trips.getFullList<Trip>({
     sort: '-startDate',
   });
+};
+
+export const listAllTrips = async (): Promise<Trip[]> => {
+  return (await fetchAllTrips()).map(localTrip);
 };
 
 export const listTripsByYear = async (year: string): Promise<Trip[]> => {
   const filter = startDateInYearFilter('startDate', year);
-  return trips.getFullList<Trip>({
+  const list = await trips.getFullList<Trip>({
     sort: '-startDate',
     filter,
   });
+  return list.map(localTrip);
 };
 
 export const fetchCollaborators = (tripId: string): Promise<User[]> => {
