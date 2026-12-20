@@ -280,10 +280,9 @@ describe('McpServerSettings', () => {
 
     renderWithProviders(<McpServerSettings />);
 
-    const writes = await screen.findByRole('switch', { name: 'Allow assistants to make changes' });
-    expect(writes).toBeDisabled();
-
-    await userEvent.click(screen.getByRole('switch', { name: 'Allow AI assistants to connect' }));
+    // the server's options only show once it is on, like the other assistant settings
+    await userEvent.click(await screen.findByRole('switch', { name: 'Allow AI assistants to connect' }));
+    expect(screen.queryByRole('switch', { name: 'Allow assistants to make changes' })).toBeNull();
 
     await waitFor(() => {
       expect(api.setSettingsForKey).toHaveBeenCalledWith('mcp_server', {
