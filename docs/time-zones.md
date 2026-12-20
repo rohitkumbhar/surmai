@@ -1,0 +1,184 @@
+# Fixing time zones in Surmai
+
+A plan for making every date and time in Surmai mean one thing, carry the time zone it happened in, and convert
+correctly, including the bookings saved before Surmai knew any time zones.
+
+## Where things stand
+
+Surmai stores the time of a booking as the **local wall-clock time at the place, written as if it were UTC**: a flight
+that leaves New York at 08:15 is stored as `08:15Z`, and the web app shows `08:15` wherever it is opened (see the
+comment in `src/lib/time.ts`). That is the right meaning for travel plans, since a boarding pass, a check-in time or a
+museum slot is a local time. What is missing is the time zone that goes with each of those local times.
+
+| Field                                          | Stores                                                 | Time zone                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `transportations.departureTime`, `arrivalTime` | local time at the origin and the destination           | `metadata.origin.timezone` and `metadata.destination.timezone`, when they exist |
+| `lodgings.startDate`, `endDate`                | local check-in and check-out                           | `metadata.place.timezone`, when it exists                                       |
+| `activities.startDate`, `endDate`              | local start and end                                    | `metadata.place.timezone`, when it exists                                       |
+| `trip_expenses.occurredOn`                     | a day, at midnight                                     | not needed                                                                      |
+| `trips.startDate`, `endDate`                   | the first day at midnight and the last day at 23:59:59 | not needed                                                                      |
+
+Trip dates joined this convention in migration `1797552000_store_trip_dates_as_local_days`. They used to be the
+browser's local midnight saved as an instant, so a trip created in Paris started a day early for a collaborator in New
+York. The migration and `backend/tripdates` recover the picked days, and the zip import converts old exports the same
+way.
+
+Times are read, written or converted in these places today:
+
+- `src/lib/time.ts`: `fakeAsUtcString` (seven booking forms and the expense form), `convertSavedToBrowserDate` (every
+  API reader), `travelMinutes` (Travel Board), `tripStartString` and `tripEndString` (trip forms)
+- `backend/routes/generate_ics_data.go`: `applyActualTimezone` turns local times into instants for the calendar export
+- `backend/mcpserver`: gives local times as stored, with the place's zone when known
+- `backend/assistant/plan.go`: the email importer drops the UTC offset a model gives and keeps the local time
+- `backend/tripdates`: trip days, and the conversion of legacy trip dates
+
+## What is still wrong
+
+1. **Most bookings have no time zone.** Only flights picked from the airport list (since February 2025) and stays,
+   activities and car rentals picked from the place list (since July 2025) carry one, and only in a free-form
+   `metadata` JSON. Without it Surmai cannot work out a flight's duration, put an event at the right time in a calendar
+   app, say "your train leaves in 2 hours", or send reminders.
+2. **The calendar export is an hour off near daylight-saving changes.** `applyActualTimezone` reads the offset at the
+   instant the stored value would be in UTC, not at the local time it stands for. For a few hours around each change
+   it picks the wrong offset.
+3. **The convention is re-implemented in five places**, in two languages, with different names. A new feature has to
+   rediscover it, as the MCP server did on this branch.
+4. **The stored `Z` is misleading.** Anyone reading the database, the PocketBase dashboard, the REST API or an export
+   takes `08:15Z` for 08:15 UTC.
+5. **`fakeAsUtcString` works by accident:** `dayjs(date, 'UTC')` passes `'UTC'` as a parse format.
+6. **Old bookings may not follow the convention at all.** See "Bookings saved before time zones" below.
+
+## Target model
+
+**Keep local wall-clock times as the source of truth, and store the IANA time zone next to each of them**, as an
+iCalendar event does with `DTSTART;TZID=Europe/Paris:20270410T081500`.
+
+- A time with a zone is a real instant: durations, calendar export, reminders and "now" all work.
+- A time without a zone stays a **floating** local time. It is shown as entered, exported to calendars without a
+  `TZID` (which RFC 5545 allows), and left out of durations instead of guessed.
+- No stored time value changes, so display, sorting by day, offline copies and exports keep working through every
+  phase.
+
+The alternative, storing UTC instants plus a zone, was rejected. Every booking without a known zone would have to be
+given one at migration time or be stored wrong, and every reader would change at once.
+
+### Schema
+
+Add plain text fields holding an IANA zone name, empty when unknown:
+
+| Collection        | New fields                                                  |
+| ----------------- | ----------------------------------------------------------- |
+| `transportations` | `departureTimezone`, `arrivalTimezone`                      |
+| `lodgings`        | `timezone`                                                  |
+| `activities`      | `timezone`                                                  |
+| all three         | `timezoneSource` (JSON): how each zone was found, see below |
+
+`timezoneSource` holds one entry per zone: `picked` (the user chose it), `place`, `airport`, `coordinates`,
+`destination`, `assumed`. It lets the UI ask the user to confirm guesses, and lets a migration be undone without
+touching what users chose.
+
+The time fields keep their type and their `Z`, documented as "local time, encoded as UTC". Dropping the `Z` (storing
+text such as `2027-04-10T08:15`) is left as an optional last phase, because PocketBase date fields bring sorting, range
+filters and validation that text fields would have to replace.
+
+### One implementation per side
+
+- **Go: `backend/localtime`** (absorbing `tripdates` and the helpers in `mcpserver`):
+  - `Local`, a wall-clock date and time, read from and written to the stored form
+  - `Instant(local, zone)`, which converts with explicit daylight-saving rules: a time in the spring-forward gap moves
+    forward by the gap, and a time in the autumn overlap takes the first occurrence, as calendar apps do
+  - `Duration(departure, departureZone, arrival, arrivalZone)`, and helpers for days
+- **TypeScript: `src/lib/localTime.ts`**, replacing `fakeAsUtcString` and `convertSavedToBrowserDate` with
+  `toStored(local)`, `fromStored(value)` and `instant(value, zone)`. Forms and readers stop calling `dayjs` on stored
+  values directly.
+
+Every consumer then goes through these: the calendar export (fixing the daylight-saving bug), the Travel Board, the MCP
+tools (adding `departureAt` and similar instants when the zone is known), and the email importer.
+
+## Capturing zones for new bookings
+
+- **Flights:** from the airport list, as today, written to the new fields.
+- **Other journeys, stays, activities:** from the place picker when a known place is chosen. Otherwise default to the
+  trip destination's zone when the trip has one zone, else the owner's profile zone, and show it under the time fields
+  ("Times are in Europe/Paris"). A zone picker lets the user change it, which records `picked`.
+- **Email importer:** keep the local time as now. When the model gives an offset, pick the zone from the airport code
+  or address, and confirm that the offset matches it on that date; if neither gives a zone, leave it empty.
+- **Display:** show the zone's abbreviation next to a time when it differs from the trip's main zone, for example
+  "08:15 EDT" on a trip to Paris.
+
+## Bookings saved before time zones
+
+What old records hold depends on when they were saved:
+
+| Saved                    | Time values                    | Time zone information                                                                                                                                            |
+| ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| before 2024-12-20        | real instants from the browser | none                                                                                                                                                             |
+| 2024-12-20 to 2025-02-02 | local times written as UTC     | flights store the airport's IATA code in `origin` and `destination`; the airport list had no zones yet, and stays and activities have only a name and an address |
+| 2025-02-02 to 2025-07-14 | local times written as UTC     | flights picked from the airport list carry `metadata.origin.timezone`; other bookings have none                                                                  |
+| since 2025-07-14         | local times written as UTC     | stays, activities and car rentals picked from the place list carry `metadata.place.timezone`                                                                     |
+| imported from email      | local times written as UTC     | whatever the importer filled in                                                                                                                                  |
+
+Trips also gained zones on their destinations in February 2025, but only when a trip is saved
+(`hooks/add_timezone_to_destinations.go`), so older trips may still lack them.
+
+### The backfill migration
+
+It runs once, can be run again safely, never overwrites a zone that is already set and **never changes a time value**.
+For each zone to fill it tries, in order, and records where the answer came from:
+
+1. **A zone already in `metadata`** (`origin`, `destination` or `place`): `place`.
+2. **Coordinates in `metadata` without a zone:** the zone from `tzf`, already a dependency: `coordinates`.
+3. **Flights:** the IATA code in `origin` or `destination`, looked up in the airports collection. Its zones were
+   backfilled in 2025-02. This covers flights from before any zone was saved, as long as the instance has the airport
+   dataset loaded: `airport`.
+4. **A place name that matches one of the trip's destinations** (ignoring case and accents), using that destination's
+   zone. The migration first fills in destination zones from their coordinates with `tzf`, which the save hook never
+   did for trips nobody has edited since: `destination`.
+5. **Stays, activities and car rentals on a trip whose destinations are all in one zone:** that zone: `destination`.
+6. **The first departure and the last arrival of a trip, when nothing else is known:** the owner's profile zone,
+   assuming the trip starts and ends at home: `assumed`.
+7. **Anything else stays unknown**, a floating time, as described in "Target model".
+
+Records saved before 2024-12-20 hold real instants, not local times. They are left as they are: they cannot be told
+apart from later records with certainty, because their collections had no dependable creation time then (to be checked
+per collection), and the project was a few weeks old. An instance owner who has such data can fix it by hand.
+
+Around the migration:
+
+- **Back up first.** Litestream already replicates the database; the release notes should still say to take a copy.
+- **Dry run:** a `surmai migrate-timezones --dry-run` command, or a log at the end of the migration, that counts each
+  source and lists the bookings left unknown or `assumed`.
+- **Ask users to confirm guesses:** a banner on a trip with `assumed` or unknown zones, opening a list with a zone
+  picker for each. Confirming records `picked`.
+- **Down migration:** clears only the fields whose source is not `picked`.
+
+## Phases
+
+1. **Done on this branch.** Trip dates are local days; MCP and the expense totals follow the convention.
+2. **One implementation.** Add `backend/localtime` and `src/lib/localTime.ts`, move every consumer onto them, and fix
+   the calendar export's daylight-saving bug. No schema change. Tests cover the gaps and overlaps of New York, London
+   and Lord Howe (a 30-minute change), and Kathmandu (+5:45) and Kiritimati (+14).
+3. **Schema and backfill.** Add the zone fields, run the backfill migration with its report and dry run, and add the
+   banner for confirming guesses.
+4. **Capture zones going forward:** the forms, the zone picker, the importer, and showing zones next to times.
+5. **Use the instants:** flight durations on the Travel Board, `TZID` in the calendar export, `departureAt` in the MCP
+   tools, then reminders and a "today" view.
+6. **Optional:** stop writing a misleading `Z`, once phases 2 to 5 have moved every reader onto the shared helpers.
+
+Each phase ships on its own and leaves the data readable by the one before it.
+
+## Testing
+
+- **Go:** table tests for `localtime` over zones and daylight-saving changes; migration tests seeded with records from
+  each period in the table above, checking each source in the backfill order.
+- **Vitest:** stub `TZ`, as `tests/unit/lib/time.test.ts` does, for the shared helpers and forms.
+- **Playwright:** open the same trip from browser contexts with different `timezoneId` values and check it shows the
+  same days and times.
+
+## Open questions
+
+- Should the owner's profile zone be assumed for the first departure and last arrival (backfill step 6), or should
+  those stay unknown until a user confirms them?
+- Should a booking whose two ends are in different zones, such as a car rental returned elsewhere, have two zones like
+  journeys do?
+- Is it worth dropping the `Z` (phase 6), given the migration cost for API clients and exports?
