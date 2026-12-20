@@ -1,5 +1,4 @@
 import {
-  Accordion,
   Alert,
   Anchor,
   Badge,
@@ -10,6 +9,7 @@ import {
   CopyButton,
   Group,
   List,
+  Spoiler,
   Stack,
   Table,
   Text,
@@ -45,6 +45,95 @@ const prettyRaw = (raw: string) => {
   } catch {
     return raw;
   }
+};
+
+// Whether what Surmai read holds everything the model wrote. Reading the
+// answer drops fields Surmai does not know and fills in the ones the model
+// left out, so only the first counts as a difference.
+const holds = (read: unknown, written: unknown): boolean => {
+  if (written === null || written === undefined) {
+    return true;
+  }
+  if (Array.isArray(written)) {
+    return Array.isArray(read) && read.length === written.length && written.every((value, i) => holds(read[i], value));
+  }
+  if (typeof written === 'object') {
+    if (typeof read !== 'object' || read === null) {
+      return false;
+    }
+    const readFields = read as Record<string, unknown>;
+    return Object.entries(written).every(([key, value]) => holds(readFields[key], value));
+  }
+  return read === written;
+};
+
+const readAsWritten = (result: AssistantDryRun) => {
+  if (!result.extracted) {
+    return false;
+  }
+  try {
+    return holds(result.extracted, JSON.parse(result.rawResponse));
+  } catch {
+    return false;
+  }
+};
+
+// Long blocks start folded, so the cards stay a similar height.
+const Folded = ({ children, testId }: { children: string; testId?: string }) => {
+  const { t } = useTranslation();
+  return (
+    <Spoiler
+      maxHeight={240}
+      showLabel={t('assistant_test_show_more', 'Show more')}
+      hideLabel={t('assistant_test_show_less', 'Show less')}
+    >
+      <Code block data-testid={testId}>
+        {children}
+      </Code>
+    </Spoiler>
+  );
+};
+
+const ModelResponseCard = ({ result }: { result: AssistantDryRun }) => {
+  const { t } = useTranslation();
+  const asWritten = readAsWritten(result);
+
+  return (
+    <Card withBorder data-testid="model-response">
+      <Title order={4}>{t('assistant_test_model_response', 'Model response')}</Title>
+      <Text size="sm" c="dimmed" mb="sm">
+        {t(
+          'assistant_test_model_response_desc',
+          'What the model returned, as Surmai read it into its booking format. Fields the model left out are empty.'
+        )}
+      </Text>
+      <Stack gap="sm">
+        {result.parseError && (
+          <Alert
+            color="red"
+            icon={<IconAlertTriangle />}
+            title={t('assistant_test_parse_error', 'The answer is not valid JSON')}
+          >
+            {result.parseError}
+          </Alert>
+        )}
+        {result.extracted && <Folded testId="extracted-response">{prettyJson(result.extracted)}</Folded>}
+        {!asWritten && (
+          <>
+            {result.extracted && (
+              <Text size="sm" c="orange">
+                {t(
+                  'assistant_test_raw_differs',
+                  'Surmai did not keep everything the model wrote, for example fields it does not know. The answer as the model wrote it:'
+                )}
+              </Text>
+            )}
+            <Folded testId="raw-response">{prettyRaw(result.rawResponse)}</Folded>
+          </>
+        )}
+      </Stack>
+    </Card>
+  );
 };
 
 const kindLabel = (t: TFunction, kind: BookingPlan['kind']) => {
@@ -304,44 +393,22 @@ const DryRunResult = ({ result }: { result: AssistantDryRun }) => {
         </Alert>
       )}
 
-      {result.parseError && (
-        <Alert
-          color="red"
-          icon={<IconAlertTriangle />}
-          title={t('assistant_test_parse_error', 'The answer is not valid JSON')}
-        >
-          {result.parseError}
-        </Alert>
-      )}
-
       {result.bookings.map((booking, index) => (
         <BookingCard key={index} booking={booking} index={index} />
       ))}
 
-      <Accordion variant="contained" multiple defaultValue={['raw']}>
-        <Accordion.Item value="raw">
-          <Accordion.Control>{t('assistant_test_raw_response', 'Raw model response')}</Accordion.Control>
-          <Accordion.Panel>
-            <Code block data-testid="raw-response">
-              {prettyRaw(result.rawResponse)}
-            </Code>
-          </Accordion.Panel>
-        </Accordion.Item>
-        {result.extracted && (
-          <Accordion.Item value="extracted">
-            <Accordion.Control>{t('assistant_test_extracted', 'Everything the model extracted')}</Accordion.Control>
-            <Accordion.Panel>
-              <Code block>{prettyJson(result.extracted)}</Code>
-            </Accordion.Panel>
-          </Accordion.Item>
-        )}
-        <Accordion.Item value="input">
-          <Accordion.Control>{t('assistant_test_model_input', 'Text sent to the model')}</Accordion.Control>
-          <Accordion.Panel>
-            <Code block>{result.modelInput}</Code>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
+      <ModelResponseCard result={result} />
+
+      <Card withBorder>
+        <Title order={4}>{t('assistant_test_model_input', 'Text sent to the model')}</Title>
+        <Text size="sm" c="dimmed" mb="sm">
+          {t(
+            'assistant_test_model_input_desc',
+            'The subject and body of the email, as the import passes them to the model.'
+          )}
+        </Text>
+        <Folded testId="model-input">{result.modelInput}</Folded>
+      </Card>
     </Stack>
   );
 };

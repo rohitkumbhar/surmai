@@ -52,7 +52,19 @@ const dryRun: AssistantDryRun = {
   classification: { category: 'flight_reservation', isBooking: true, imported: true },
   modelInput: 'Subject: Your flight to Paris \n Body: Flight AF007',
   rawResponse,
-  extracted: JSON.parse(rawResponse),
+  // Reading the answer fills in what the model left out.
+  extracted: {
+    category: 'flight_reservation',
+    flights: [
+      {
+        flight_number: 'AF007',
+        departure_date: '2026-06-01T18:00:00-04:00',
+        arrival_date: '2026-06-02T07:00:00Z',
+        seats: '',
+      },
+    ],
+    hotels: null,
+  },
   bookings: [
     {
       kind: 'flight',
@@ -158,10 +170,50 @@ describe('Assistant test page', () => {
     const arrival = within(screen.getByTestId('timestamp-table')).getByText('arrival_date').closest('tr')!;
     expect(within(arrival).getByText('UTC')).toBeInTheDocument();
 
-    expect(screen.getByTestId('raw-response').textContent).toContain('"flight_number": "AF007"');
+    // Surmai kept everything the model wrote, so the answer is shown once.
+    expect(screen.getByTestId('extracted-response').textContent).toContain('"flight_number": "AF007"');
+    expect(screen.queryByTestId('raw-response')).toBeNull();
+    expect(screen.getByTestId('model-input').textContent).toContain('Flight AF007');
     expect(screen.queryByText('Records, as they would be stored')).toBeNull();
     expect(screen.queryByText('Instructions sent to the model')).toBeNull();
     expect(screen.getByText(/Date header is/)).toBeInTheDocument();
+  });
+
+  it('also shows the answer as written when Surmai dropped part of it', async () => {
+    const written =
+      '{"category":"flight_reservation","flights":[{"flight_number":"AF007","gate":"12"}],"confidence":0.9}';
+    vi.mocked(api.dryRunAssistantEmail).mockResolvedValue({ ...dryRun, rawResponse: written });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText(/^Email/), 'Flight AF007');
+    await user.click(screen.getByRole('button', { name: 'Run test' }));
+
+    expect(await screen.findByText(/Surmai did not keep everything the model wrote/)).toBeInTheDocument();
+    expect(screen.getByTestId('extracted-response').textContent).not.toContain('gate');
+    expect(screen.getByTestId('raw-response').textContent).toContain('"gate": "12"');
+  });
+
+  it('shows the answer as it came when it is not valid JSON', async () => {
+    vi.mocked(api.dryRunAssistantEmail).mockResolvedValue({
+      ...dryRun,
+      rawResponse: 'Sorry, I cannot help with that.',
+      parseError: 'invalid character S looking for beginning of value',
+      extracted: null,
+      bookings: [],
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText(/^Email/), 'Hello');
+    await user.click(screen.getByRole('button', { name: 'Run test' }));
+
+    const response = within(await screen.findByTestId('model-response'));
+    expect(response.getByText('The answer is not valid JSON')).toBeInTheDocument();
+    expect(response.getByText(/invalid character S/)).toBeInTheDocument();
+    expect(response.getByTestId('raw-response').textContent).toBe('Sorry, I cannot help with that.');
+    expect(response.queryByTestId('extracted-response')).toBeNull();
+    expect(response.queryByText(/Surmai did not keep everything/)).toBeNull();
   });
 
   it('copies the whole result as JSON', async () => {
