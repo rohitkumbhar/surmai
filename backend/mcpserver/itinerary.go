@@ -14,15 +14,17 @@ import (
 // ---- get_itinerary
 
 type ItineraryInput struct {
-	TripId   string `json:"tripId" jsonschema:"the trip id, from list_trips"`
-	Date     string `json:"date,omitempty" jsonschema:"a single day to return, as YYYY-MM-DD. Leave out for the whole trip"`
-	Timezone string `json:"timezone,omitempty" jsonschema:"an IANA time zone such as Europe/Paris to group days and show times in. Defaults to the user's time zone"`
+	TripId string `json:"tripId" jsonschema:"the trip id, from list_trips"`
+	Date   string `json:"date,omitempty" jsonschema:"a single day to return, as YYYY-MM-DD. Leave out for the whole trip"`
 }
 
+// ItineraryOutput lays a trip out by day. Like the web app's itinerary, every
+// time is the local time at its place, so a flight that leaves at 08:00 and
+// lands at 15:30 local time is listed with those times, whichever time zones
+// it crosses.
 type ItineraryOutput struct {
 	TripId   string `json:"tripId"`
 	TripName string `json:"tripName"`
-	Timezone string `json:"timezone" jsonschema:"the time zone days and times are in"`
 	Days     []Day  `json:"days"`
 }
 
@@ -47,18 +49,9 @@ type Entry struct {
 }
 
 func getItinerary(_ context.Context, c *caller, in ItineraryInput) (ItineraryOutput, error) {
-	loc := zone(c.user)
-	if name := strings.TrimSpace(in.Timezone); name != "" {
-		l, err := time.LoadLocation(name)
-		if err != nil {
-			return ItineraryOutput{}, fmt.Errorf("unknown time zone %q", name)
-		}
-		loc = l
-	}
-
 	var only string
 	if in.Date != "" {
-		day, err := time.ParseInLocation(dateLayout, strings.TrimSpace(in.Date), loc)
+		day, err := time.Parse(dateLayout, strings.TrimSpace(in.Date))
 		if err != nil {
 			return ItineraryOutput{}, fmt.Errorf("date must be YYYY-MM-DD, not %q", in.Date)
 		}
@@ -74,8 +67,11 @@ func getItinerary(_ context.Context, c *caller, in ItineraryInput) (ItineraryOut
 		return ItineraryOutput{}, err
 	}
 
-	days := newCalendar(loc)
-	days.span(trip.GetDateTime("startDate"), trip.GetDateTime("endDate"))
+	// Stored local times are read as UTC, so the calendar works in UTC. The
+	// trip's own dates are real instants, so its days are those in the user's
+	// time zone.
+	days := newCalendar(time.UTC)
+	days.spanTrip(trip.GetDateTime("startDate"), trip.GetDateTime("endDate"), zone(c.user))
 
 	for _, r := range contents.transportations {
 		addTransportation(days, r)
@@ -87,14 +83,14 @@ func getItinerary(_ context.Context, c *caller, in ItineraryInput) (ItineraryOut
 		addActivity(days, r)
 	}
 
-	out := ItineraryOutput{TripId: trip.Id, TripName: trip.GetString("name"), Timezone: loc.String(), Days: []Day{}}
+	out := ItineraryOutput{TripId: trip.Id, TripName: trip.GetString("name"), Days: []Day{}}
 	for _, day := range days.sorted() {
 		if only == "" || day.Date == only {
 			out.Days = append(out.Days, day)
 		}
 	}
 	if only != "" && len(out.Days) == 0 {
-		date, _ := time.ParseInLocation(dateLayout, only, loc)
+		date, _ := time.Parse(dateLayout, only)
 		out.Days = append(out.Days, Day{Date: only, Weekday: date.Weekday().String(), Entries: []Entry{}})
 	}
 	return out, nil
@@ -121,9 +117,22 @@ func (c *calendar) day(t time.Time) *Day {
 	return day
 }
 
-// span adds every day from start to end, so that free days are listed too.
-func (c *calendar) span(start, end types.DateTime) {
-	c.eachDay(start, end, func(time.Time) {})
+// spanTrip adds every day of the trip, so that free days are listed too. The
+// trip's start and end are instants, taken as dates in loc.
+func (c *calendar) spanTrip(start, end types.DateTime, loc *time.Location) {
+	if start.IsZero() {
+		return
+	}
+	asLocalDate := func(dt types.DateTime) types.DateTime {
+		t := dt.Time().In(loc)
+		day, _ := types.ParseDateTime(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC))
+		return day
+	}
+	last := types.DateTime{}
+	if !end.IsZero() {
+		last = asLocalDate(end)
+	}
+	c.eachDay(asLocalDate(start), last, func(time.Time) {})
 }
 
 // eachDay calls fn with noon of every local day from start to end, inclusive.
@@ -252,7 +261,7 @@ func addActivity(days *calendar, r *core.Record) {
 		if sameDay(start.Time(), end.Time(), days.loc) {
 			title += ", until " + end.Time().In(days.loc).Format("15:04")
 		} else {
-			title += ", until " + end.Time().In(days.loc).Format(timeLayout)
+			title += ", until " + end.Time().In(days.loc).Format(localLayout)
 		}
 	}
 	days.add(start.Time(), true, Entry{Kind: "activity", Event: "activity", Title: title, Detail: r.GetString("address"), Id: r.Id})

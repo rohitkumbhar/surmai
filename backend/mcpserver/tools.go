@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"backend/expenses"
 	"context"
 	"errors"
 	"fmt"
@@ -89,7 +90,7 @@ type ListTripsInput struct {
 type ListTripsOutput struct {
 	Trips    []TripSummary `json:"trips"`
 	Total    int           `json:"total" jsonschema:"how many trips matched before the limit was applied"`
-	Timezone string        `json:"timezone" jsonschema:"the time zone the dates are in"`
+	Timezone string        `json:"timezone" jsonschema:"the time zone of the trips' start and end dates"`
 }
 
 func listTrips(_ context.Context, c *caller, in ListTripsInput) (ListTripsOutput, error) {
@@ -172,8 +173,8 @@ func (c *caller) summarize(trip *core.Record, loc *time.Location, now time.Time)
 	return TripSummary{
 		Id:           trip.Id,
 		Name:         trip.GetString("name"),
-		StartDate:    formatDate(start, loc),
-		EndDate:      formatDate(end, loc),
+		StartDate:    tripDate(start, loc),
+		EndDate:      tripDate(end, loc),
 		Status:       status,
 		Destinations: destinationNames(trip),
 		Role:         role,
@@ -222,7 +223,7 @@ type GetTripOutput struct {
 	Lodgings        []Lodging        `json:"lodgings"`
 	Activities      []Activity       `json:"activities"`
 	Expenses        ExpenseTotals    `json:"expenses"`
-	Timezone        string           `json:"timezone" jsonschema:"the time zone the times are in"`
+	Timezone        string           `json:"timezone" jsonschema:"the time zone of startDate and endDate; booking times are local times at each place"`
 }
 
 func getTrip(_ context.Context, c *caller, in TripInput) (GetTripOutput, error) {
@@ -241,7 +242,7 @@ func getTrip(_ context.Context, c *caller, in TripInput) (GetTripOutput, error) 
 		TripSummary:     c.summarize(trip, loc, time.Now()),
 		Description:     trip.GetString("description"),
 		Notes:           plainText(trip.GetString("notes")),
-		Budget:          moneyField(trip, "budget"),
+		Budget:          money(expenses.CostOf(trip, "budget")),
 		Travellers:      c.travellerNames(trip),
 		Transportations: []Transportation{},
 		Lodgings:        []Lodging{},
@@ -249,15 +250,15 @@ func getTrip(_ context.Context, c *caller, in TripInput) (GetTripOutput, error) 
 		Timezone:        loc.String(),
 	}
 	for _, r := range contents.transportations {
-		out.Transportations = append(out.Transportations, toTransportation(r, loc, contents.expenseIndex))
+		out.Transportations = append(out.Transportations, toTransportation(r, contents.expenseIndex))
 	}
 	for _, r := range contents.lodgings {
-		out.Lodgings = append(out.Lodgings, toLodging(r, loc, contents.expenseIndex))
+		out.Lodgings = append(out.Lodgings, toLodging(r, contents.expenseIndex))
 	}
 	for _, r := range contents.activities {
-		out.Activities = append(out.Activities, toActivity(r, loc, contents.expenseIndex))
+		out.Activities = append(out.Activities, toActivity(r, contents.expenseIndex))
 	}
-	out.Expenses = c.expenseTotals(trip, contents.expenses, loc)
+	out.Expenses = totalsFrom(c.expenseSummary(trip, contents.expenses))
 
 	return out, nil
 }
@@ -343,7 +344,6 @@ type ListExpensesOutput struct {
 	TripName string        `json:"tripName"`
 	Expenses []Expense     `json:"expenses"`
 	Totals   ExpenseTotals `json:"totals" jsonschema:"totals of the listed expenses"`
-	Timezone string        `json:"timezone" jsonschema:"the time zone the dates are in"`
 }
 
 func listExpenses(_ context.Context, c *caller, in ListExpensesInput) (ListExpensesOutput, error) {
@@ -351,7 +351,6 @@ func listExpenses(_ context.Context, c *caller, in ListExpensesInput) (ListExpen
 	if err != nil {
 		return ListExpensesOutput{}, err
 	}
-	loc := zone(c.user)
 
 	records, err := c.tripContents("trip_expenses", trip, "occurredOn")
 	if err != nil {
@@ -370,45 +369,17 @@ func listExpenses(_ context.Context, c *caller, in ListExpensesInput) (ListExpen
 		}
 	}
 
-	out := ListExpensesOutput{TripId: trip.Id, TripName: trip.GetString("name"), Expenses: []Expense{}, Timezone: loc.String()}
+	summary := c.expenseSummary(trip, filtered)
+	out := ListExpensesOutput{TripId: trip.Id, TripName: trip.GetString("name"), Expenses: []Expense{}, Totals: totalsFrom(summary)}
 	for _, r := range filtered {
-		out.Expenses = append(out.Expenses, toExpense(r, loc))
+		out.Expenses = append(out.Expenses, toExpense(r, &summary))
 	}
-	out.Totals = c.expenseTotals(trip, filtered, loc)
 	return out, nil
 }
 
-// expenseTotals converts to the budget currency, then the user's own currency,
-// then USD, as the expenses page does.
-func (c *caller) expenseTotals(trip *core.Record, records []*core.Record, loc *time.Location) ExpenseTotals {
-	budget := moneyField(trip, "budget")
-
-	target := c.user.GetString("currencyCode")
-	if budget != nil && budget.Currency != "" {
-		target = budget.Currency
-	}
-	if target == "" {
-		target = "USD"
-	}
-
-	expenses := make([]Expense, 0, len(records))
-	for _, r := range records {
-		expenses = append(expenses, toExpense(r, loc))
-	}
-	return totals(expenses, target, budget, c.conversionRates())
-}
-
-func (c *caller) conversionRates() map[string]float64 {
-	rates := map[string]float64{"USD": 1}
-
-	records, err := c.find("currency_conversions", nil, "")
-	if err != nil {
-		return rates
-	}
-	for _, r := range records {
-		if rate := r.GetFloat("conversionRate"); rate > 0 {
-			rates[r.GetString("currencyCode")] = rate
-		}
-	}
-	return rates
+// expenseSummary totals expenses the way the web app's expenses page does.
+func (c *caller) expenseSummary(trip *core.Record, records []*core.Record) expenses.Summary {
+	budget := expenses.CostOf(trip, "budget")
+	target := expenses.TargetCurrency(budget, c.user.GetString("currencyCode"))
+	return expenses.Summarize(records, target, budget, expenses.LoadRates(c.app))
 }

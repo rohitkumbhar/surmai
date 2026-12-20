@@ -83,14 +83,16 @@ func addExpense(_ context.Context, c *caller, in AddExpenseInput) (AddExpenseOut
 		return AddExpenseOutput{}, fmt.Errorf("category must be one of %s", strings.Join(ExpenseCategories, ", "))
 	}
 
-	loc := zone(c.user)
-	occurredOn := time.Now().In(loc)
+	// The day is stored as midnight written as UTC, as the web app's expense
+	// form does; today is the user's today.
+	today := time.Now().In(zone(c.user))
+	occurredOn := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
 	if in.OccurredOn != "" {
-		day, err := time.ParseInLocation(dateLayout, strings.TrimSpace(in.OccurredOn), loc)
+		day, err := time.Parse(dateLayout, strings.TrimSpace(in.OccurredOn))
 		if err != nil {
 			return AddExpenseOutput{}, fmt.Errorf("occurredOn must be YYYY-MM-DD, not %q", in.OccurredOn)
 		}
-		occurredOn = day.Add(12 * time.Hour)
+		occurredOn = day
 	}
 
 	collection, err := c.app.FindCollectionByNameOrId("trip_expenses")
@@ -101,7 +103,7 @@ func addExpense(_ context.Context, c *caller, in AddExpenseInput) (AddExpenseOut
 	record.Set("trip", trip.Id)
 	record.Set("name", name)
 	record.Set("cost", map[string]any{"value": in.Amount, "currency": currency})
-	record.Set("occurredOn", occurredOn.UTC())
+	record.Set("occurredOn", occurredOn)
 	record.Set("category", category)
 	if notes := strings.TrimSpace(in.Notes); notes != "" {
 		record.Set("notes", notes)
@@ -110,7 +112,7 @@ func addExpense(_ context.Context, c *caller, in AddExpenseInput) (AddExpenseOut
 		return AddExpenseOutput{}, fmt.Errorf("could not save the expense: %w", err)
 	}
 
-	return AddExpenseOutput{Expense: toExpense(record, loc), TripId: trip.Id}, nil
+	return AddExpenseOutput{Expense: toExpense(record, nil), TripId: trip.Id}, nil
 }
 
 // ---- add_trip_note

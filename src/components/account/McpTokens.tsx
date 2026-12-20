@@ -155,12 +155,12 @@ const TimezoneNotice = ({ status }: { status: McpStatus }) => {
         {status.timezoneFromProfile
           ? t(
               'mcp_timezone_profile',
-              'Assistants get dates and times in the time zone set in your preferences, {{timezone}}, not the one your device is in. Each time also carries its UTC offset.',
+              'Assistants see the times of journeys, stays and activities as local times at each place, as Surmai shows them. Trip start and end dates use the time zone in your preferences, {{timezone}}.',
               { timezone }
             )
           : t(
               'mcp_timezone_unset',
-              'You have not set a time zone in your preferences, so assistants get dates and times in UTC. Set your time zone so that they match your plans.'
+              'Assistants see the times of journeys, stays and activities as local times at each place, as Surmai shows them. You have not set a time zone in your preferences, so trip start and end dates use UTC and can be a day off.'
             )}{' '}
         <Anchor component={Link} to={{ hash: 'basic_info' }} size="sm">
           {t('mcp_timezone_change', 'Change your time zone')}

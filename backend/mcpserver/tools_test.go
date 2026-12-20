@@ -106,7 +106,8 @@ func TestGetTrip(t *testing.T) {
 
 	wantFlight := mcpserver.Transportation{
 		Id: transportId, Type: "flight", Origin: "JFK", Destination: "CDG",
-		Departure: "2096-06-01T10:00+02:00", Arrival: "2096-06-01T17:30+02:00",
+		// stored local times are given as they are, whatever the user's time zone
+		Departure: "2096-06-01T08:00", Arrival: "2096-06-01T15:30",
 		Cost:    &mcpserver.Money{Amount: 300, Currency: "EUR"},
 		Details: map[string]any{"provider": "Air Test", "flightNumber": "AT 123"},
 	}
@@ -116,19 +117,20 @@ func TestGetTrip(t *testing.T) {
 
 	wantHotel := mcpserver.Lodging{
 		Id: lodgingId, Type: "hotel", Name: "Hotel Paris", Address: "1 Rue de Rivoli",
-		CheckIn: "2096-06-01T17:00+02:00", CheckOut: "2096-06-04T11:00+02:00", ConfirmationCode: "HP-42",
+		CheckIn: "2096-06-01T15:00", CheckOut: "2096-06-04T09:00", ConfirmationCode: "HP-42",
 	}
 	if len(out.Lodgings) != 1 || !reflect.DeepEqual(out.Lodgings[0], wantHotel) {
 		t.Fatalf("unexpected lodgings %s", pretty(out.Lodgings))
 	}
 
-	if len(out.Activities) != 1 || out.Activities[0].Name != "Louvre" || out.Activities[0].Start != "2096-06-02T09:00+02:00" ||
-		out.Activities[0].End != "2096-06-02T12:00+02:00" {
+	if len(out.Activities) != 1 || out.Activities[0].Name != "Louvre" || out.Activities[0].Start != "2096-06-02T07:00" ||
+		out.Activities[0].End != "2096-06-02T10:00" {
 		t.Fatalf("unexpected activities %s", pretty(out.Activities))
 	}
 
 	// 300 EUR plus 110 USD at 0.9 EUR to the dollar
-	if out.Expenses.Count != 2 || !reflect.DeepEqual(out.Expenses.Converted, &mcpserver.Money{Amount: 399, Currency: "EUR"}) ||
+	if out.Expenses.Count != 2 || out.Expenses.Currency != "EUR" || !out.Expenses.Complete ||
+		!reflect.DeepEqual(out.Expenses.Converted, &mcpserver.Money{Amount: 399, Currency: "EUR"}) ||
 		!reflect.DeepEqual(out.Expenses.Remaining, &mcpserver.Money{Amount: 601, Currency: "EUR"}) {
 		t.Fatalf("unexpected expense totals %s", pretty(out.Expenses))
 	}
@@ -164,12 +166,12 @@ func TestGetItinerary(t *testing.T) {
 	}
 
 	want := []line{
-		{"2096-06-01", "10:00", "departure", "Flight from JFK to CDG, arriving 17:30"},
-		{"2096-06-01", "17:00", "check-in", "Check in at Hotel Paris"},
+		{"2096-06-01", "08:00", "departure", "Flight from JFK to CDG, arriving 15:30"},
+		{"2096-06-01", "15:00", "check-in", "Check in at Hotel Paris"},
 		{"2096-06-02", "", "stay", "Staying at Hotel Paris"},
-		{"2096-06-02", "09:00", "activity", "Louvre, until 12:00"},
+		{"2096-06-02", "07:00", "activity", "Louvre, until 10:00"},
 		{"2096-06-03", "", "stay", "Staying at Hotel Paris"},
-		{"2096-06-04", "11:00", "check-out", "Check out of Hotel Paris"},
+		{"2096-06-04", "09:00", "check-out", "Check out of Hotel Paris"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("unexpected itinerary\n got %v\nwant %v", got, want)
@@ -181,10 +183,10 @@ func TestGetItinerary(t *testing.T) {
 		t.Fatalf("unexpected lodging detail %q", detail)
 	}
 
-	// one day, in another time zone
+	// one day
 	var day mcpserver.ItineraryOutput
-	s.ok(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId, "date": "2096-06-02", "timezone": "UTC"}, &day)
-	if day.Timezone != "UTC" || len(day.Days) != 1 || day.Days[0].Entries[1].Time != "07:00" {
+	s.ok(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId, "date": "2096-06-02"}, &day)
+	if len(day.Days) != 1 || len(day.Days[0].Entries) != 2 || day.Days[0].Entries[1].Time != "07:00" {
 		t.Fatalf("unexpected day %s", pretty(day))
 	}
 
@@ -195,7 +197,92 @@ func TestGetItinerary(t *testing.T) {
 	}
 
 	s.expectToolError(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId, "date": "June 2"}, "YYYY-MM-DD")
-	s.expectToolError(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId, "timezone": "Mars/Olympus"}, "unknown time zone")
+}
+
+// Trip dates are instants from the browser's midnight, so they become days in
+// the user's time zone; booking times stay local wherever the user is.
+func TestItineraryDaysFollowTheUsersTimeZone(t *testing.T) {
+	s := newServer(t)
+	trip, _ := s.app.FindRecordById("trips", tripId)
+	// midnight of 1 June to midnight of 5 June in Paris, as a browser there saves them
+	trip.Set("startDate", "2096-05-31 22:00:00.000Z")
+	trip.Set("endDate", "2096-06-04 22:00:00.000Z")
+	if err := s.app.Save(trip); err != nil {
+		t.Fatal(err)
+	}
+
+	var out mcpserver.ItineraryOutput
+	s.ok(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId}, &out)
+	if first, last := out.Days[0].Date, out.Days[len(out.Days)-1].Date; first != "2096-06-01" || last != "2096-06-05" {
+		t.Fatalf("expected 1 to 5 June, got %s to %s", first, last)
+	}
+	if out.Days[0].Entries[0].Time != "08:00" {
+		t.Fatalf("the flight should leave at its local time, got %s", pretty(out.Days[0]))
+	}
+
+	var trips struct {
+		Trips    []mcpserver.TripSummary `json:"trips"`
+		Timezone string                  `json:"timezone"`
+	}
+	s.ok(tokens["owner"], "list_trips", map[string]any{"query": "Paris"}, &trips)
+	if len(trips.Trips) != 1 || trips.Trips[0].StartDate != "2096-06-01" || trips.Trips[0].EndDate != "2096-06-05" || trips.Timezone != "Europe/Paris" {
+		t.Fatalf("unexpected trip dates %s", pretty(trips))
+	}
+}
+
+func TestTransportationNamesItsTimeZones(t *testing.T) {
+	s := newServer(t)
+	testutil.CreateRecord(t, s.app, "transportations", map[string]any{
+		"trip": tripId, "type": "flight", "origin": "CDG", "destination": "JFK",
+		"departureTime": "2096-06-05 11:00:00.000Z", "arrivalTime": "2096-06-05 13:30:00.000Z",
+		"metadata": map[string]any{
+			"origin":      map[string]any{"name": "Charles de Gaulle", "timezone": "Europe/Paris"},
+			"destination": map[string]any{"name": "John F. Kennedy", "timezone": "America/New_York"},
+		},
+	})
+
+	var out struct {
+		Transportations []mcpserver.Transportation `json:"transportations"`
+	}
+	s.ok(tokens["owner"], "get_trip", map[string]any{"tripId": tripId}, &out)
+	for _, tr := range out.Transportations {
+		if tr.Origin == "CDG" {
+			if tr.Departure != "2096-06-05T11:00" || tr.Arrival != "2096-06-05T13:30" ||
+				tr.OriginTimezone != "Europe/Paris" || tr.DestinationTimezone != "America/New_York" {
+				t.Fatalf("unexpected flight %s", pretty(tr))
+			}
+			return
+		}
+	}
+	t.Fatalf("the flight home is missing: %s", pretty(out))
+}
+
+func TestStaysAndActivitiesNameTheirTimeZones(t *testing.T) {
+	s := newServer(t)
+	place := map[string]any{"place": map[string]any{"name": "Paris", "timezone": "Europe/Paris"}}
+	testutil.CreateRecord(t, s.app, "lodgings", map[string]any{
+		"trip": tripId, "type": "hotel", "name": "Flat", "address": "2 Rue Cler",
+		"startDate": "2096-06-04 16:00:00.000Z", "endDate": "2096-06-05 10:00:00.000Z", "metadata": place,
+	})
+	testutil.CreateRecord(t, s.app, "activities", map[string]any{
+		"trip": tripId, "name": "Orsay", "startDate": "2096-06-03 10:00:00.000Z", "metadata": place,
+	})
+
+	var out struct {
+		Lodgings   []mcpserver.Lodging  `json:"lodgings"`
+		Activities []mcpserver.Activity `json:"activities"`
+	}
+	s.ok(tokens["owner"], "get_trip", map[string]any{"tripId": tripId}, &out)
+	zones := map[string]string{}
+	for _, l := range out.Lodgings {
+		zones[l.Name] = l.Timezone
+	}
+	for _, a := range out.Activities {
+		zones[a.Name] = a.Timezone
+	}
+	if zones["Flat"] != "Europe/Paris" || zones["Orsay"] != "Europe/Paris" || zones["Hotel Paris"] != "" || zones["Louvre"] != "" {
+		t.Fatalf("unexpected time zones %v", zones)
+	}
 }
 
 func TestItineraryOfMultiDayJourney(t *testing.T) {
@@ -217,7 +304,7 @@ func TestItineraryOfMultiDayJourney(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"2096-06-02 departure 10:00", "2096-06-03 in transit ", "2096-06-04 arrival 18:00"}
+	want := []string{"2096-06-02 departure 08:00", "2096-06-03 in transit ", "2096-06-04 arrival 16:00"}
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("expected %v, got %v", want, events)
 	}
@@ -234,22 +321,28 @@ func TestListExpenses(t *testing.T) {
 	}
 	if !reflect.DeepEqual(out.Expenses[0], mcpserver.Expense{
 		Id: expenseId, Name: "Flight tickets", Cost: &mcpserver.Money{Amount: 300, Currency: "EUR"},
+		Converted:  &mcpserver.Money{Amount: 300, Currency: "EUR"},
 		OccurredOn: "2096-05-01", Category: "transportation",
 	}) {
 		t.Fatalf("unexpected expense %s", pretty(out.Expenses[0]))
 	}
 
-	wantByCurrency := []mcpserver.CurrencyTotal{{Currency: "EUR", Amount: 300, Count: 1}, {Currency: "USD", Amount: 110, Count: 1}}
+	// without an exchange rate for EUR, the budget currency, only the euros are counted, and the totals say so
+	eur := 300.0
+	wantByCurrency := []mcpserver.CurrencyTotal{{Currency: "EUR", Amount: 300, Count: 1, Converted: &eur}, {Currency: "USD", Amount: 110, Count: 1}}
 	if !reflect.DeepEqual(out.Totals.ByCurrency, wantByCurrency) {
 		t.Fatalf("unexpected totals %s", pretty(out.Totals))
 	}
-	wantByCategory := []mcpserver.CategoryTotal{{Category: "activities", Currency: "USD", Amount: 110}, {Category: "transportation", Currency: "EUR", Amount: 300}}
+	wantByCategory := []mcpserver.CategoryTotal{{Category: "transportation", Amount: 300, Count: 1}, {Category: "activities", Amount: 0, Count: 1}}
 	if !reflect.DeepEqual(out.Totals.ByCategory, wantByCategory) {
 		t.Fatalf("unexpected category totals %s", pretty(out.Totals))
 	}
-	// without an exchange rate for EUR, nothing is converted
-	if out.Totals.Converted != nil || out.Totals.Remaining != nil {
-		t.Fatalf("totals should not be converted without rates, got %s", pretty(out.Totals))
+	if out.Totals.Complete || !reflect.DeepEqual(out.Totals.MissingRates, []string{"EUR"}) ||
+		!reflect.DeepEqual(out.Totals.Converted, &mcpserver.Money{Amount: 300, Currency: "EUR"}) || out.Totals.Remaining != nil {
+		t.Fatalf("totals should be marked incomplete without a rate, got %s", pretty(out.Totals))
+	}
+	if out.Expenses[1].Converted != nil {
+		t.Fatalf("the dollar expense cannot be converted, got %s", pretty(out.Expenses[1]))
 	}
 
 	var filtered mcpserver.ListExpensesOutput
@@ -283,6 +376,10 @@ func TestAddExpense(t *testing.T) {
 	record, err := s.app.FindRecordById("trip_expenses", out.Expense.Id)
 	if err != nil || record.GetString("trip") != tripId {
 		t.Fatalf("the expense should be saved on the trip: %v", err)
+	}
+	// the day is stored as midnight written as UTC, as the web app's expense form saves it
+	if got := record.GetDateTime("occurredOn").String(); got != "2096-06-03 00:00:00.000Z" {
+		t.Fatalf("occurredOn stored as %s", got)
 	}
 
 	for _, c := range []struct {

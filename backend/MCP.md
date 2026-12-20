@@ -104,12 +104,12 @@ curl https://surmai.example.com/api/surmai/mcp \
 
 ## Tools
 
-| Tool            | What it returns                                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.                 |
-| `get_trip`      | One trip: description, notes as plain text, budget, traveller names, transportations, lodgings, activities, expense totals.                |
-| `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities. Pass `date` for one day, `timezone` to change zones. |
-| `list_expenses` | Expenses, totals by currency and category, the total in the budget currency when exchange rates are known, and what is left.               |
+| Tool            | What it returns                                                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.             |
+| `get_trip`      | One trip: description, notes as plain text, budget, traveller names, transportations, lodgings, activities, expense totals.            |
+| `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities. Pass `date` for one day.                         |
+| `list_expenses` | Expenses with their converted cost, totals by currency and category, the total in the trip's currency, and what is left of the budget. |
 
 With **Allow assistants to make changes** on, there are also:
 
@@ -118,13 +118,23 @@ With **Allow assistants to make changes** on, there are also:
 | `add_expense`   | Adds an expense to a trip you own or collaborate on.         |
 | `add_trip_note` | Appends plain text to a trip's notes, keeping what is there. |
 
-### Time zones
+### Times and time zones
 
-Assistants get dates and times in the time zone set under **Preferences** in your profile, or in UTC when you have not
-set one. This can differ from the web app, which shows times in your device's time zone. The **AI Assistants** tab says
-which zone assistants will use, and warns when it is UTC because none is set. Every tool that returns times names the
-zone in a `timezone` field, each time carries its UTC offset, and the server asks assistants to say which zone a time
-is in. `get_itinerary` also takes a `timezone` to lay out a trip in another zone.
+Surmai stores the time of a journey, a stay or an activity, and the day of an expense, as the local time at the place,
+and shows it the same wherever you open it. The tools do the same: a flight that leaves New York at 08:00 and lands in
+Paris at 21:00 shows those two times, with no UTC offset. A transportation also names the time zones of its two ends
+when Surmai knows them (`originTimezone`, `destinationTimezone`).
+
+A trip's start and end dates are the one exception: they are given in the time zone set under **Preferences** in your
+profile, named in the `timezone` field, or in UTC when you have not set one. The **AI Assistants** tab explains this and
+warns when it is UTC.
+
+### Expenses and exchange rates
+
+Expense totals come from the same code as the web app's expenses page and Travel Board (`backend/expenses`), so the
+numbers match. Amounts are converted with the stored exchange rates into the trip budget's currency, else your own,
+else US dollars. When a currency has no exchange rate, those expenses are left out of the converted totals, `complete`
+is `false` and `missingRates` names the currency, rather than guessing a rate.
 
 Traveller profiles are shared by name only; document numbers and other profile fields are never returned.
 

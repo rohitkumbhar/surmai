@@ -17,7 +17,8 @@ const Path = "/api/surmai/mcp"
 
 const instructions = `Surmai is a family travel organizer. These tools read the trips of the signed-in user: trips they own, trips shared with them as a collaborator, and trips they are listed on as a traveller.
 Start with list_trips to find a trip id. get_trip returns everything about one trip, get_itinerary lays it out day by day, and list_expenses gives the spending with totals.
-Dates and times are in the time zone set in the user's Surmai profile, or UTC when they have not set one; every tool that returns times names that zone in its timezone field, and each time carries its UTC offset. When you tell the user a date or time, say which time zone it is in.`
+Times of journeys, stays and activities, and the days of expenses, are local times at each place, exactly as the user entered them and sees them in Surmai, so they carry no UTC offset: a flight that leaves at 08:00 in New York and lands at 21:00 in Paris shows those two times. A transportation's originTimezone and destinationTimezone name the zones when they are known. Trip start and end dates are in the time zone named in the timezone field: the user's Surmai profile time zone, or UTC when they have not set one.
+Expense totals use the same exchange rates and rules as Surmai's expenses page. When complete is false, some currencies have no rate and the converted totals leave those expenses out; say so rather than guessing a rate.`
 
 // Handler serves the MCP endpoint. It is a PocketBase route action.
 type Handler struct {
