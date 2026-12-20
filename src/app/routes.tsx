@@ -15,6 +15,7 @@ import { ViewTrip } from '@src/pages/trips/ViewTrip.tsx';
 import { UserProfile } from '@src/pages/UserProfile/UserProfile.tsx';
 
 const Settings = lazy(() => import('@src/pages/Settings/Settings.tsx'));
+const AssistantTest = lazy(() => import('@src/pages/AssistantTest/AssistantTest.tsx'));
 const ManageTravellerProfiles = lazy(() => import('@src/pages/TravellerProfiles/ManageTravellerProfiles.tsx'));
 const TravelBoard = lazy(() => import('@src/pages/TravelBoard/TravelBoard.tsx'));
 const Invitations = lazy(() => import('@src/pages/Invitations/Invitations.tsx'));
@@ -52,6 +53,10 @@ export const buildRouter = () => {
         {
           path: '/settings',
           element: <Settings />,
+        },
+        {
+          path: '/settings/assistant-test',
+          element: <AssistantTest />,
         },
         {
           path: '/trips',

@@ -30,21 +30,16 @@ func ImportBookingsFromEmails(app core.App) error {
 			continue
 		}
 
-		switch emailInfo.Category {
-		case email.FlightReservation:
-			ProcessFlights(app, &msg, user, emailInfo.Flights)
-		case email.GenericTransportation:
-			ProcessTransportations(app, &msg, user, emailInfo.Transportations)
-		case email.CarRentalReservation:
-			ProcessCarRentals(app, &msg, user, emailInfo.Rentals)
-		case email.AccommodationReservation:
-			ProcessAccommodations(app, &msg, user, emailInfo.Hotels)
-		case email.ExpenseReceipt:
+		if emailInfo.Category == email.ExpenseReceipt {
 			app.Logger().Debug("Processing expense receipt")
-		case email.ActivityReservation:
-			ProcessActivities(app, &msg, user, emailInfo.Activities)
-		case email.ParkingReservation:
-			ProcessParkings(app, &msg, user, emailInfo.Parkings)
+		}
+		for _, plan := range PlanEmailBookings(app, &msg, user, emailInfo) {
+			if plan.trip == nil {
+				continue
+			}
+			if saveErr := SaveBookingPlan(app, plan); saveErr != nil {
+				break
+			}
 		}
 
 		err = email.MarkEmailAsRead(app, &msg)
@@ -55,6 +50,42 @@ func ImportBookingsFromEmails(app core.App) error {
 	}
 
 	return nil
+}
+
+// PlanEmailBookings plans the import of the bookings of the email's category.
+// Bookings the model listed under another category are not imported.
+func PlanEmailBookings(app Reader, msg *bt.Email, user *core.Record, emailInfo *bt.EmailScanResult) []*BookingPlan {
+	plans := []*BookingPlan{}
+	add := func(plan *BookingPlan) { plans = append(plans, plan) }
+
+	switch emailInfo.Category {
+	case email.FlightReservation:
+		for _, flight := range emailInfo.Flights {
+			add(PlanFlight(app, msg, user, flight))
+		}
+	case email.GenericTransportation:
+		for _, transportation := range emailInfo.Transportations {
+			add(PlanTransportation(app, msg, user, transportation))
+		}
+	case email.CarRentalReservation:
+		for _, rental := range emailInfo.Rentals {
+			add(PlanCarRental(app, msg, user, rental))
+		}
+	case email.AccommodationReservation:
+		for _, hotel := range emailInfo.Hotels {
+			add(PlanAccommodation(app, msg, user, hotel))
+		}
+	case email.ActivityReservation:
+		for _, activity := range emailInfo.Activities {
+			add(PlanActivity(app, msg, user, activity))
+		}
+	case email.ParkingReservation:
+		for _, parking := range emailInfo.Parkings {
+			add(PlanParking(app, msg, user, parking))
+		}
+	}
+
+	return plans
 }
 
 func FuzzyMatchDestination(destinations []bt.Destination, address string) *bt.Destination {

@@ -5,7 +5,6 @@ import (
 	bt "backend/types"
 	"errors"
 	"fmt"
-	"io"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/emersion/go-imap"
@@ -187,42 +186,7 @@ func FetchUnreadEmails(app core.App) ([]bt.Email, error) {
 			continue
 		}
 
-		// Walk parts
-		for {
-			part, partErr := messageReader.NextPart()
-			if partErr == io.EOF {
-				break
-			}
-			if partErr != nil {
-				app.Logger().Error(fmt.Sprintf("Could not message part for %s : %v ", msg.Envelope.Subject, partErr))
-				break
-			}
-
-			switch h := part.Header.(type) {
-
-			case *mail.InlineHeader:
-				contentType, _, _ := h.ContentType()
-				b, _ := io.ReadAll(part.Body)
-
-				switch contentType {
-				case "text/plain":
-					email.TextBody = string(b)
-				case "text/html":
-					email.HTMLBody = string(b)
-				}
-
-			case *mail.AttachmentHeader:
-				filename, _ := h.Filename()
-				contentType, _, _ := h.ContentType()
-				b, _ := io.ReadAll(part.Body)
-
-				email.Attachments = append(email.Attachments, bt.EmailAttachment{
-					Name:     filename,
-					FileType: contentType,
-					Content:  b,
-				})
-			}
-		}
+		readMessageParts(app, messageReader, &email)
 
 		results = append(results, email)
 	}

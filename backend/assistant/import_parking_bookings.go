@@ -5,92 +5,36 @@ import (
 	"fmt"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
 func ProcessParkings(app core.App, msg *bt.Email, user *core.Record, parkings []*bt.EmailParkingInfo) {
-	for _, parking := range parkings {
-		startTimestamp, endTimestamp, parseErr := parseParkingTimestamps(app, parking.StartTime, parking.EndTime)
-		if parseErr != nil {
-			continue
-		}
-
-		trip, tripErr := findMatchingTrip(app, user, startTimestamp, endTimestamp)
-		if tripErr != nil {
-			app.Logger().Error(fmt.Sprintf("Could not find matching trip: %v", tripErr))
-			continue
-		}
-
-		txErr := app.RunInTransaction(func(txApp core.App) error {
-			return saveParking(txApp, msg, trip, parking, startTimestamp, endTimestamp)
-		})
-
-		if txErr != nil {
-			return
-		}
-	}
+	importPlans(app, parkings, func(parking *bt.EmailParkingInfo) *BookingPlan {
+		return PlanParking(app, msg, user, parking)
+	})
 }
 
-func parseParkingTimestamps(app core.App, startStr, endStr string) (types.DateTime, types.DateTime, error) {
-	startTimestamp, err := types.ParseDateTime(startStr)
-	if err != nil {
-		app.Logger().Error(fmt.Sprintf("Could not parse parking start date: %v", err))
-		return types.NowDateTime(), types.NowDateTime(), err
-	}
+// PlanParking works out what importing one parking booking would save, without saving it.
+func PlanParking(app Reader, msg *bt.Email, user *core.Record, parking *bt.EmailParkingInfo) *BookingPlan {
+	startTrace, start := traceTimestamp("startTime", "departureTime", parking.StartTime)
+	endTrace, end := traceTimestamp("endTime", "arrivalTime", parking.EndTime)
+	plan := newPlan(app, "parking", user, startTrace, endTrace, start, end)
 
-	endTimestamp, err := types.ParseDateTime(endStr)
-	if err != nil {
-		app.Logger().Error(fmt.Sprintf("Could not parse parking end date: %v", err))
-		return types.NowDateTime(), types.NowDateTime(), err
-	}
-
-	return startTimestamp, endTimestamp, nil
-}
-
-func saveParking(txApp core.App, msg *bt.Email, trip *bt.Trip, parking *bt.EmailParkingInfo, startTime, endTime types.DateTime) error {
-	expenseId := ""
-	attachmentIds := saveAttachments(txApp, trip.Id, msg.Attachments)
-
+	planAttachments(app, plan, msg.Attachments)
 	if parking.Cost.Value != 0 {
-		expenseId = saveParkingExpense(txApp, trip.Id, parking)
+		planExpense(app, plan, "transportation", fmt.Sprintf("Parking: %s", parking.CompanyName), parking.Cost)
 	}
 
-	metadata := buildParkingMetadata(trip, parking)
+	planEntity(app, plan, "transportations", map[string]any{
+		"type":          "parking",
+		"origin":        parking.Address,
+		"destination":   parking.Address,
+		"departureTime": start,
+		"arrivalTime":   end,
+		"metadata":      buildParkingMetadata(plan.destinationsTrip(), parking),
+		"link":          parking.Link,
+	})
 
-	transportationsCollection, _ := txApp.FindCollectionByNameOrId("transportations")
-	entity := core.NewRecord(transportationsCollection)
-	entity.Set("trip", trip.Id)
-	entity.Set("type", "parking")
-	entity.Set("origin", parking.Address)
-	entity.Set("destination", parking.Address)
-	entity.Set("departureTime", startTime)
-	entity.Set("arrivalTime", endTime)
-	entity.Set("expenseId", expenseId)
-	entity.Set("attachmentReferences", attachmentIds)
-	entity.Set("metadata", metadata)
-	entity.Set("link", parking.Link)
-
-	return txApp.Save(entity)
-}
-
-func saveParkingExpense(txApp core.App, tripId string, parking *bt.EmailParkingInfo) string {
-	costValue := map[string]interface{}{
-		"value":    parking.Cost.Value,
-		"currency": parking.Cost.Currency,
-	}
-
-	expensesCollection, _ := txApp.FindCollectionByNameOrId("trip_expenses")
-	expensesRecord := core.NewRecord(expensesCollection)
-	expensesRecord.Set("trip", tripId)
-	expensesRecord.Set("category", "transportation")
-	expensesRecord.Set("cost", costValue)
-	expensesRecord.Set("name", fmt.Sprintf("Parking: %s", parking.CompanyName))
-	expensesRecord.Set("occurredOn", types.NowDateTime())
-
-	if err := txApp.Save(expensesRecord); err != nil {
-		return ""
-	}
-	return expensesRecord.Id
+	return plan
 }
 
 func buildParkingMetadata(trip *bt.Trip, parking *bt.EmailParkingInfo) map[string]interface{} {
@@ -101,18 +45,8 @@ func buildParkingMetadata(trip *bt.Trip, parking *bt.EmailParkingInfo) map[strin
 		"spotNumber":       parking.SpotNumber,
 	}
 
-	place := FuzzyMatchDestination(trip.Destinations, parking.Address)
-
-	if place != nil {
-		metadata["place"] = map[string]string{
-			"name":        place.Name,
-			"id":          place.Id,
-			"stateName":   place.StateName,
-			"countryName": place.CountryName,
-			"timezone":    place.TimeZone,
-			"latitude":    place.Latitude,
-			"longitude":   place.Longitude,
-		}
+	if place := FuzzyMatchDestination(trip.Destinations, parking.Address); place != nil {
+		metadata["place"] = placeMetadata(place)
 	}
 
 	return metadata

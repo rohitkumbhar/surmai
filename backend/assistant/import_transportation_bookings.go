@@ -5,127 +5,52 @@ import (
 	"fmt"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
 func ProcessTransportations(app core.App, msg *bt.Email, user *core.Record, transportations []*bt.EmailTransportationInfo) {
-	for _, transportation := range transportations {
-		startTimestamp, endTimestamp, parseErr := parseTransportationTimestamps(app, transportation.StartTime, transportation.EndTime)
-		if parseErr != nil {
-			continue
-		}
-
-		trip, tripErr := findMatchingTrip(app, user, startTimestamp, endTimestamp)
-		if tripErr != nil {
-			app.Logger().Error(fmt.Sprintf("Could not find matching trip: %v", tripErr))
-			continue
-		}
-
-		txErr := app.RunInTransaction(func(txApp core.App) error {
-			return saveTransportation(txApp, msg, trip, transportation, startTimestamp, endTimestamp)
-		})
-
-		if txErr != nil {
-			return
-		}
-	}
+	importPlans(app, transportations, func(transportation *bt.EmailTransportationInfo) *BookingPlan {
+		return PlanTransportation(app, msg, user, transportation)
+	})
 }
 
-func parseTransportationTimestamps(app core.App, startStr, endStr string) (types.DateTime, types.DateTime, error) {
-	startTimestamp, err := types.ParseDateTime(startStr)
-	if err != nil {
-		app.Logger().Error(fmt.Sprintf("Could not parse transportation start date: %v", err))
-		return types.NowDateTime(), types.NowDateTime(), err
-	}
+// PlanTransportation works out what importing one bus, train, boat or similar
+// booking would save, without saving it.
+func PlanTransportation(app Reader, msg *bt.Email, user *core.Record, transportation *bt.EmailTransportationInfo) *BookingPlan {
+	startTrace, start := traceTimestamp("startTime", "departureTime", transportation.StartTime)
+	endTrace, end := traceTimestamp("endTime", "arrivalTime", transportation.EndTime)
+	plan := newPlan(app, "transportation", user, startTrace, endTrace, start, end)
 
-	endTimestamp, err := types.ParseDateTime(endStr)
-	if err != nil {
-		app.Logger().Error(fmt.Sprintf("Could not parse transportation end date: %v", err))
-		return types.NowDateTime(), types.NowDateTime(), err
-	}
-
-	return startTimestamp, endTimestamp, nil
-}
-
-func saveTransportation(txApp core.App, msg *bt.Email, trip *bt.Trip, transportation *bt.EmailTransportationInfo, startTime, endTime types.DateTime) error {
-	expenseId := ""
-	attachmentIds := saveAttachments(txApp, trip.Id, msg.Attachments)
-
+	planAttachments(app, plan, msg.Attachments)
 	if transportation.Cost.Value != 0 {
-		expenseId = saveTransportationExpense(txApp, trip.Id, transportation)
+		planExpense(app, plan, "transportation", fmt.Sprintf("Transportation: %s", transportation.TransportationType), transportation.Cost)
 	}
 
-	metadata := buildTransportationMetadata(txApp, trip, transportation)
+	planEntity(app, plan, "transportations", map[string]any{
+		"type":          transportation.TransportationType,
+		"origin":        transportation.DepartureLocation,
+		"destination":   transportation.ArrivalLocation,
+		"departureTime": start,
+		"arrivalTime":   end,
+		"metadata":      buildTransportationMetadata(plan.destinationsTrip(), transportation),
+		"link":          transportation.Link,
+	})
 
-	transportationsCollection, _ := txApp.FindCollectionByNameOrId("transportations")
-	entity := core.NewRecord(transportationsCollection)
-	entity.Set("trip", trip.Id)
-	entity.Set("type", transportation.TransportationType)
-	entity.Set("origin", transportation.DepartureLocation)
-	entity.Set("destination", transportation.ArrivalLocation)
-	entity.Set("departureTime", startTime)
-	entity.Set("arrivalTime", endTime)
-	entity.Set("expenseId", expenseId)
-	entity.Set("attachmentReferences", attachmentIds)
-	entity.Set("metadata", metadata)
-	entity.Set("link", transportation.Link)
-
-	return txApp.Save(entity)
+	return plan
 }
 
-func saveTransportationExpense(txApp core.App, tripId string, transportation *bt.EmailTransportationInfo) string {
-	costValue := map[string]interface{}{
-		"value":    transportation.Cost.Value,
-		"currency": transportation.Cost.Currency,
-	}
-
-	expensesCollection, _ := txApp.FindCollectionByNameOrId("trip_expenses")
-	expensesRecord := core.NewRecord(expensesCollection)
-	expensesRecord.Set("trip", tripId)
-	expensesRecord.Set("category", "transportation")
-	expensesRecord.Set("cost", costValue)
-	expensesRecord.Set("name", fmt.Sprintf("Transportation: %s", transportation.TransportationType))
-	expensesRecord.Set("occurredOn", types.NowDateTime())
-
-	if err := txApp.Save(expensesRecord); err != nil {
-		return ""
-	}
-	return expensesRecord.Id
-}
-
-func buildTransportationMetadata(app core.App, trip *bt.Trip, transportation *bt.EmailTransportationInfo) map[string]interface{} {
+func buildTransportationMetadata(trip *bt.Trip, transportation *bt.EmailTransportationInfo) map[string]interface{} {
 
 	metadata := map[string]interface{}{
 		"type":             transportation.TransportationType,
 		"confirmationCode": transportation.ConfirmationCode,
 	}
 
-	place := FuzzyMatchDestination(trip.Destinations, transportation.DepartureLocation)
-
-	if place != nil {
-		metadata["origin"] = map[string]string{
-			"name":        place.Name,
-			"id":          place.Id,
-			"stateName":   place.StateName,
-			"countryName": place.CountryName,
-			"timezone":    place.TimeZone,
-			"latitude":    place.Latitude,
-			"longitude":   place.Longitude,
-		}
+	if place := FuzzyMatchDestination(trip.Destinations, transportation.DepartureLocation); place != nil {
+		metadata["origin"] = placeMetadata(place)
 	}
 
-	destinationPlace := FuzzyMatchDestination(trip.Destinations, transportation.ArrivalLocation)
-
-	if destinationPlace != nil {
-		metadata["destination"] = map[string]string{
-			"name":        destinationPlace.Name,
-			"id":          destinationPlace.Id,
-			"stateName":   destinationPlace.StateName,
-			"countryName": destinationPlace.CountryName,
-			"timezone":    destinationPlace.TimeZone,
-			"latitude":    destinationPlace.Latitude,
-			"longitude":   destinationPlace.Longitude,
-		}
+	if destinationPlace := FuzzyMatchDestination(trip.Destinations, transportation.ArrivalLocation); destinationPlace != nil {
+		metadata["destination"] = placeMetadata(destinationPlace)
 	}
 
 	return metadata

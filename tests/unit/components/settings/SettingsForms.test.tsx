@@ -2,6 +2,7 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestQueryClient } from '@tests/unit/helpers/queryClient.tsx';
@@ -39,7 +40,9 @@ const { ImportBookingsConfiguration } = await import(
 const renderSetting = (ui: ReactElement) =>
   render(
     <MantineProvider>
-      <QueryClientProvider client={createTestQueryClient()}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </QueryClientProvider>
     </MantineProvider>
   );
 
@@ -120,6 +123,12 @@ describe('Settings forms for a setting saved as disabled', () => {
     // Filled in while the setting is still disabled.
     expect(await screen.findByDisplayValue('imap.example.com')).toBeDefined();
     expect(screen.getByDisplayValue('stored-imap-password')).toBeDefined();
+    // The dry run needs no mailbox, so its link shows while the import is off.
+    expect(
+      screen
+        .getByRole('link', { name: 'Test the assistant with an email, without importing anything' })
+        .getAttribute('href')
+    ).toBe('/settings/assistant-test');
 
     await userEvent.click(screen.getByRole('switch'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

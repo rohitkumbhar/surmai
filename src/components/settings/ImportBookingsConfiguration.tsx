@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Button,
   Card,
   Collapse,
@@ -16,6 +17,7 @@ import { IconDeviceFloppy } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import { getSettingsForKey, setSettingsForKey, testImapConnectivity, triggerImportBookingsJob } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
@@ -130,6 +132,9 @@ export const ImportBookingsConfiguration = () => {
               <Text size="sm" c="dimmed">
                 {t('openai_endpoint_required', 'This features requires the OenAI endpoint to be enabled as well.')}
               </Text>
+              <Anchor component={Link} to="/settings/assistant-test" size="sm">
+                {t('assistant_test_link', 'Test the assistant with an email, without importing anything')}
+              </Anchor>
             </div>
             <Switch
               mb={'sm'}

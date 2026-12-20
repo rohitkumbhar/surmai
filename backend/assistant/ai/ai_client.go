@@ -67,38 +67,14 @@ func Call[ResponseSchema any](app core.App, instructions string, input string, r
 	responseSchema := GenerateSchema[ResponseSchema]()
 
 	go func() {
-		config, err := settings.FetchAiConfig(app)
-
-		if err != nil {
-			resultChan <- CallResult[ResponseSchema]{Err: err}
-			return
-		}
-
-		ctx := context.Background()
-		client := openai.NewClient(
-			option.WithAPIKey(config.ApiKey),
-			option.WithBaseURL(config.Endpoint),
-		)
-		resp, err := client.Responses.New(ctx, responses.ResponseNewParams{
-			//Temperature:  openai.Float(0.1),
-			Instructions: openai.String(instructions),
-			Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(input)},
-			Model:        config.Model,
-			Text: responses.ResponseTextConfigParam{
-				Format: responses.ResponseFormatTextConfigParamOfJSONSchema(
-					"response",
-					responseSchema,
-				),
-			},
-		})
-
+		raw, err := Complete(app, instructions, input, responseSchema)
 		if err != nil {
 			resultChan <- CallResult[ResponseSchema]{Err: err}
 			return
 		}
 
 		var result ResponseSchema
-		err = json.Unmarshal([]byte(resp.OutputText()), &result)
+		err = json.Unmarshal([]byte(raw), &result)
 
 		if err != nil {
 			resultChan <- CallResult[ResponseSchema]{Err: err}
@@ -107,4 +83,37 @@ func Call[ResponseSchema any](app core.App, instructions string, input string, r
 
 		resultChan <- CallResult[ResponseSchema]{Result: result}
 	}()
+}
+
+// Complete sends the instructions and input to the configured model, asking
+// for a JSON answer in the given schema, and returns the model's text as it
+// came back. Call parses it; the assistant test page shows it unparsed.
+func Complete(app core.App, instructions string, input string, responseSchema map[string]any) (string, error) {
+	config, err := settings.FetchAiConfig(app)
+	if err != nil {
+		return "", err
+	}
+
+	ctx := context.Background()
+	client := openai.NewClient(
+		option.WithAPIKey(config.ApiKey),
+		option.WithBaseURL(config.Endpoint),
+	)
+	resp, err := client.Responses.New(ctx, responses.ResponseNewParams{
+		//Temperature:  openai.Float(0.1),
+		Instructions: openai.String(instructions),
+		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(input)},
+		Model:        config.Model,
+		Text: responses.ResponseTextConfigParam{
+			Format: responses.ResponseFormatTextConfigParamOfJSONSchema(
+				"response",
+				responseSchema,
+			),
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return resp.OutputText(), nil
 }

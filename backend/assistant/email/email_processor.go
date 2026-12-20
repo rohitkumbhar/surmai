@@ -3,6 +3,7 @@ package email
 import (
 	"backend/assistant/ai"
 	bt "backend/types"
+	"encoding/json"
 	"fmt"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -71,19 +72,56 @@ func getMessageBody(app core.App, msg *bt.Email) (string, error) {
 }
 
 func ExtractEmailInfo(app core.App, msg *bt.Email) (*bt.EmailScanResult, error) {
-	body, err := getMessageBody(app, msg)
+	classification, err := ClassifyEmail(app, msg)
 	if err != nil {
 		return nil, err
 	}
-	input := fmt.Sprintf("Subject: %s \n Body: %s", msg.Subject, body)
-
-	resultChan := make(chan ai.CallResult[bt.EmailScanResult])
-	go ai.Call(app, ClassificationInstruction, input, resultChan)
-	callResult := <-resultChan
-
-	if callResult.Err != nil {
-		return nil, callResult.Err
+	if classification.ParseError != nil {
+		return nil, classification.ParseError
 	}
 
-	return &callResult.Result, nil
+	return classification.Result, nil
+}
+
+// Classification is one email's trip through the model: the text it was sent,
+// the answer as it came back, and that answer parsed.
+type Classification struct {
+	Input      string
+	Raw        string
+	Result     *bt.EmailScanResult
+	ParseError error
+}
+
+// ClassificationInput is the text the model is given for an email.
+func ClassificationInput(app core.App, msg *bt.Email) (string, error) {
+	body, err := getMessageBody(app, msg)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Subject: %s \n Body: %s", msg.Subject, body), nil
+}
+
+// ClassifyEmail asks the model to classify the email and extract its bookings.
+// The error is for a failure to reach the model; an answer that does not parse
+// comes back in ParseError, alongside the raw answer.
+func ClassifyEmail(app core.App, msg *bt.Email) (*Classification, error) {
+	input, err := ClassificationInput(app, msg)
+	if err != nil {
+		return nil, err
+	}
+
+	raw, err := ai.Complete(app, ClassificationInstruction, input, ai.GenerateSchema[bt.EmailScanResult]())
+	if err != nil {
+		return nil, err
+	}
+
+	classification := &Classification{Input: input, Raw: raw}
+	var result bt.EmailScanResult
+	if parseErr := json.Unmarshal([]byte(raw), &result); parseErr != nil {
+		classification.ParseError = parseErr
+	} else {
+		classification.Result = &result
+	}
+
+	return classification, nil
 }

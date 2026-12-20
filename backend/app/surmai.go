@@ -48,6 +48,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		assistantRoutes.POST("/test-prompt", R.TestOpenAiEndpoint)
 		assistantRoutes.POST("/test-imap", R.TestImapConnectivity)
 		assistantRoutes.POST("/import-bookings/trigger", R.ImportBookingsNow)
+		assistantRoutes.POST("/test", R.DryRunAssistantEmail)
 
 		// These routes are handled by React Router to load the appropriate component
 		// It's possible that these routes are bookmarked and are loaded directly
@@ -55,6 +56,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		se.Router.GET("/login", R.ShowIndexPage).Bind()
 		se.Router.GET("/trips/{path...}", R.ShowIndexPage).Bind()
 		se.Router.GET("/settings", R.ShowIndexPage).Bind()
+		se.Router.GET("/settings/{path...}", R.ShowIndexPage).Bind()
 		se.Router.GET("/profile", R.ShowIndexPage).Bind()
 		se.Router.GET("/invitations", R.ShowIndexPage).Bind()
 		se.Router.GET("/register", R.ShowIndexPage).Bind()
