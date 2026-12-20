@@ -36,7 +36,8 @@ Each user creates their own tokens:
 Create one token per assistant, so you can revoke one without the others. **Revoke** on the same tab removes a token,
 and assistants using it lose access immediately. The tab also shows when each token was last used.
 
-Tokens start with `surmai_mcp_`. Keep them as secret as a password.
+Tokens start with `surmai_mcp_`. Keep them as secret as a password. Changing your password or email ends all your
+tokens, as it ends your sessions, so a token made from a stolen session does not outlive a password reset.
 
 ## Connect a client
 
@@ -149,6 +150,8 @@ Traveller profiles are shared by name only; document numbers and other profile f
   not sign in, for example because the site requires a verified email.
 - Every tool reads through the same collection API rules as the app, evaluated as the token's user. Write tools also
   check that the user may edit the trip. A trip the user cannot see is reported as not found.
+- Each token stores a hash of the user's PocketBase `tokenKey` from when it was made. PocketBase changes that key on a
+  password or email change, so the token stops working, and a hook deletes the user's tokens.
 - Superuser accounts cannot create tokens.
 - PocketBase answers `401` to any `Authorization` header that is not one of its own sign-in tokens. The MCP routes skip
   that check (`pbRejectUnknownToken`) and verify MCP tokens themselves; the web app never calls the MCP endpoint, so a

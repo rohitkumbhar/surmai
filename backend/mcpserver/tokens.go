@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -58,6 +59,7 @@ func NewToken(app core.App, user *core.Record, name string, expiresAt time.Time)
 	record.Set("name", strings.TrimSpace(name))
 	record.Set("tokenHash", HashToken(token))
 	record.Set("tokenPrefix", token[:displayedLength])
+	record.Set("userTokenKey", HashToken(user.TokenKey()))
 	if !expiresAt.IsZero() {
 		record.Set("expiresAt", expiresAt)
 	}
@@ -71,7 +73,8 @@ func NewToken(app core.App, user *core.Record, name string, expiresAt time.Time)
 
 // UserForToken returns the user a token belongs to. It fails with
 // ErrInvalidToken unless the token exists, has not expired (by its own expiry
-// or the site's lifetime limit), and its user is
+// or the site's lifetime limit), was made since the user last changed their
+// password or email, and its user is
 // still allowed to sign in, for example with a verified email when the site
 // requires one.
 func UserForToken(app core.App, token string) (*core.Record, *core.Record, error) {
@@ -90,6 +93,12 @@ func UserForToken(app core.App, token string) (*core.Record, *core.Record, error
 
 	user, err := app.FindRecordById("users", tokenRecord.GetString("user"))
 	if err != nil {
+		return nil, nil, ErrInvalidToken
+	}
+
+	// a password or email change, or signing out everywhere, gives the user a
+	// new tokenKey, which ends their MCP tokens as it ends their sessions
+	if subtle.ConstantTimeCompare([]byte(tokenRecord.GetString("userTokenKey")), []byte(HashToken(user.TokenKey()))) != 1 {
 		return nil, nil, ErrInvalidToken
 	}
 

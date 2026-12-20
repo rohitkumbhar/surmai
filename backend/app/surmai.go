@@ -163,6 +163,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordCreate("users").BindFunc(hooks.AssignTravellerProfileOnUserCreate)
 	app.OnRecordCreate("users").BindFunc(hooks.CreateNotificationsForNewUser)
 	app.OnRecordUpdate("users").BindFunc(hooks.AssignTravellerProfileOnUserVerified)
+	mcpserver.BindHooks(app)
 	app.OnCollectionAfterUpdateSuccess("users").BindFunc(hooks.VerifySuperuserAccounts)
 
 	app.OnRecordCreate("announcements").BindFunc(hooks.CreateNotificationsForAnnouncement)

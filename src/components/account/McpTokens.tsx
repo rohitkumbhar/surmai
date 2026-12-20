@@ -223,7 +223,7 @@ export const McpTokens = () => {
       <Text size="sm" c="dimmed">
         {t(
           'mcp_tokens_desc',
-          'Connect an AI assistant that supports the Model Context Protocol (MCP) to your trips. The assistant can see every trip you can see in Surmai, as you. Give each assistant its own token so you can revoke it on its own.'
+          'Connect an AI assistant that supports the Model Context Protocol (MCP) to your trips. The assistant can see every trip you can see in Surmai, as you. Give each assistant its own token so you can revoke it on its own. Changing your password or email ends all your tokens.'
         )}
       </Text>
 

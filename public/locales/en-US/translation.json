@@ -445,7 +445,7 @@
   "mcp_token_revoke_title": "Revoke token?",
   "mcp_token_revoked": "The token was revoked",
   "mcp_tokens": "Assistant access tokens",
-  "mcp_tokens_desc": "Connect an AI assistant that supports the Model Context Protocol (MCP) to your trips. The assistant can see every trip you can see in Surmai, as you. Give each assistant its own token so you can revoke it on its own.",
+  "mcp_tokens_desc": "Connect an AI assistant that supports the Model Context Protocol (MCP) to your trips. The assistant can see every trip you can see in Surmai, as you. Give each assistant its own token so you can revoke it on its own. Changing your password or email ends all your tokens.",
   "mcp_write_tools_enable": "Allow assistants to make changes",
   "mcp_write_tools_enable_desc": "Also offer tools that add expenses and notes to trips the user can edit. Without this, assistants can only read.",
   "mcp_write_tools_off": "Assistants can read your trips but not change them.",

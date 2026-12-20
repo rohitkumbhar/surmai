@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
@@ -200,7 +201,7 @@ func TestTokensAreStoredHashedAndPrivate(t *testing.T) {
 
 	// a user lists only their own tokens, without the hash
 	list := testutil.Body(t, s.client.Request(http.MethodGet, "/api/collections/mcp_tokens/records", "", owner))
-	if !strings.Contains(list, `"totalItems":2`) || strings.Contains(list, "tokenHash") {
+	if !strings.Contains(list, `"totalItems":2`) || strings.Contains(list, "tokenHash") || strings.Contains(list, "userTokenKey") {
 		t.Fatalf("the owner should see their two tokens without hashes, got %s", list)
 	}
 	mustNotContain(t, "token list", list, strangerId, mcpserver.HashToken(tokens["owner"]))
@@ -399,5 +400,64 @@ func TestTokenLifetimeLimitAppliesToExistingTokens(t *testing.T) {
 	setSettings(t, s.app, mcpserver.Settings{Enabled: true, MaxTokenDays: 60})
 	if !works() {
 		t.Fatal("a 40 day old token should work under a 60 day limit")
+	}
+}
+
+// A password change ends the user's sessions; it must end their MCP tokens too,
+// or a token minted from a stolen session would outlive the reset.
+func TestTokensEndWhenThePasswordChanges(t *testing.T) {
+	s := newServer(t)
+	owner, _ := s.app.FindRecordById("users", ownerId)
+	owner.SetPassword("old-password-123")
+	if err := s.app.Save(owner); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := mcpserver.NewToken(s.app, owner, "before the reset", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := s.post("Bearer "+token, listTools, map[string]any{}).Code; code != http.StatusOK {
+		t.Fatalf("the new token should work, got %d", code)
+	}
+
+	// the user changes their password through the API, as the web app does
+	body := `{"oldPassword":"old-password-123","password":"new-password-456","passwordConfirm":"new-password-456"}`
+	if recorder := s.client.Request(http.MethodPatch, "/api/collections/users/records/"+ownerId, body, owner); recorder.Code != http.StatusOK {
+		t.Fatalf("password change failed: %d %s", recorder.Code, recorder.Body.String())
+	}
+
+	if code := s.post("Bearer "+token, listTools, map[string]any{}).Code; code != http.StatusUnauthorized {
+		t.Fatalf("the token should end with the password change, got %d", code)
+	}
+	// and the user's tokens are gone from their list
+	if left, _ := s.app.FindRecordsByFilter(mcpserver.TokensCollection, "user = {:user}", "", 0, 0, dbx.Params{"user": ownerId}); len(left) != 0 {
+		t.Fatalf("expected no tokens left, found %d", len(left))
+	}
+	// other users' tokens are untouched
+	if code := s.post("Bearer "+tokens["collaborator"], listTools, map[string]any{}).Code; code != http.StatusOK {
+		t.Fatalf("another user's token should keep working, got %d", code)
+	}
+}
+
+// The token check does not rely on the hook: a tokenKey changed any other way,
+// such as directly in the database, ends the tokens as well.
+func TestTokensEndWhenTheTokenKeyChanges(t *testing.T) {
+	s := newServer(t)
+	if _, err := s.app.DB().Update("users", dbx.Params{"tokenKey": "rotated-key-for-test"}, dbx.HashExp{"id": ownerId}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if code := s.post("Bearer "+tokens["owner"], listTools, map[string]any{}).Code; code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after the tokenKey changed, got %d", code)
+	}
+}
+
+func TestTokensSurviveOtherProfileChanges(t *testing.T) {
+	s := newServer(t)
+	owner, _ := s.app.FindRecordById("users", ownerId)
+	if recorder := s.client.Request(http.MethodPatch, "/api/collections/users/records/"+ownerId, `{"name":"Olivia Owner-Renamed"}`, owner); recorder.Code != http.StatusOK {
+		t.Fatalf("profile change failed: %d %s", recorder.Code, recorder.Body.String())
+	}
+	if code := s.post("Bearer "+tokens["owner"], listTools, map[string]any{}).Code; code != http.StatusOK {
+		t.Fatalf("a name change should not end tokens, got %d", code)
 	}
 }
