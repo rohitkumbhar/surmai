@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { refreshTrips } from '@src/components/offline/refreshTrips.ts';
 import { useOutbox } from '@src/lib/offline/outbox.ts';
-import { keepMine, keepTheirs } from '@src/lib/offline/upload.ts';
+import { keepMine, keepTheirs, tryAgain } from '@src/lib/offline/upload.ts';
 
 import type { Conflict } from '@src/lib/offline/outbox.ts';
 import type { TFunction } from 'i18next';
@@ -50,6 +51,19 @@ const describe = (conflict: Conflict, t: TFunction) => {
 };
 
 const explanation = (conflict: Conflict, t: TFunction) => {
+  if (conflict.status === 'rejected' && conflict.reason === 'trip-gone') {
+    return t(
+      'conflict_trip_gone',
+      'You can no longer edit this trip, or it was deleted. Try again once you can edit it again, or discard the change.'
+    );
+  }
+  if (conflict.status === 'rejected' && conflict.reason === 'failed') {
+    return t(
+      'conflict_failed',
+      'Your server failed to save this change several times ({{message}}). Try again later, or discard the change.',
+      { message: conflict.message || '' }
+    );
+  }
   if (conflict.status === 'rejected') {
     return t('conflict_rejected', 'Your server did not accept this change: {{message}}', {
       message: conflict.message || '',
@@ -70,6 +84,17 @@ const explanation = (conflict: Conflict, t: TFunction) => {
   return t('conflict_changed', 'Someone else changed the same fields while you were offline.');
 };
 
+// Kept as one value, so two people's edits to them are not combined
+const WHOLE_FIELDS = new Set(['notes', 'metadata']);
+
+/** What a change the server did not apply would have set, to show before it is discarded. */
+const changedValues = (conflict: Conflict): [string, unknown][] => {
+  const { change } = conflict;
+  if (change.action === 'create') return Object.entries(change.data || {});
+  if (change.action === 'update') return Object.entries(change.fields || {}).map(([key, field]) => [key, field.new]);
+  return [];
+};
+
 const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -79,13 +104,15 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
     setBusy(true);
     try {
       await choice(conflict);
-      await queryClient.invalidateQueries();
+      await refreshTrips(queryClient, [conflict.change.tripId]);
     } finally {
       setBusy(false);
     }
   };
 
   const showFields = conflict.status === 'conflict' && !conflict.deleted && conflict.fields.length > 0;
+  const wholeFields = showFields && conflict.fields.some((field) => WHOLE_FIELDS.has(field.field));
+  const values = conflict.status === 'rejected' ? changedValues(conflict) : [];
 
   return (
     <Card withBorder data-testid="conflict">
@@ -94,6 +121,38 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
         <Text size="sm" c="dimmed">
           {explanation(conflict, t)}
         </Text>
+
+        {wholeFields && (
+          <Text size="sm" c="dimmed">
+            {t(
+              'conflict_whole_field',
+              'Notes and details are compared as a whole, so keeping one version replaces the other. Copy anything you want to keep from the other version first.'
+            )}
+          </Text>
+        )}
+
+        {conflict.status === 'rejected' && conflict.change.action === 'delete' && (
+          <Text size="sm">{t('conflict_rejected_delete', 'Your change deleted this.')}</Text>
+        )}
+
+        {values.length > 0 && (
+          <Table withTableBorder layout="fixed">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th w="25%">{t('conflict_field', 'Field')}</Table.Th>
+                <Table.Th>{t('conflict_mine', 'Mine')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {values.map(([field, value]) => (
+                <Table.Tr key={field}>
+                  <Table.Td>{field}</Table.Td>
+                  <Table.Td style={{ whiteSpace: 'pre-wrap' }}>{formatValue(value, t)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        )}
 
         {showFields && (
           <Table withTableBorder layout="fixed">
@@ -122,9 +181,14 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
 
         <Group justify="flex-end">
           {conflict.status === 'rejected' ? (
-            <Button variant="default" loading={busy} onClick={() => resolve(keepTheirs)}>
-              {t('conflict_discard', 'Discard my change')}
-            </Button>
+            <>
+              <Button variant="default" loading={busy} onClick={() => resolve(keepTheirs)}>
+                {t('conflict_discard', 'Discard my change')}
+              </Button>
+              <Button loading={busy} onClick={() => resolve(tryAgain)}>
+                {t('conflict_try_again', 'Try again')}
+              </Button>
+            </>
           ) : (
             <>
               <Button variant="default" loading={busy} onClick={() => resolve(keepTheirs)}>
