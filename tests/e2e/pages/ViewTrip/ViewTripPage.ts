@@ -56,12 +56,15 @@ export class ViewTripPage {
   async selectAirlineEntry(value: string) {
     await this.page.getByLabel('Airline').fill(value);
     const newEntry = this.page.getByRole('option', { name: 'Create New Entry' });
-    const newEntryVisible = await newEntry.isVisible();
+    const existing = this.page.getByRole('option', { name: value });
+    // The options are drawn after the typing, so wait for them before deciding
+    // which one to pick: a check made at once can find neither.
+    await expect(newEntry.or(existing).first()).toBeVisible();
 
-    if (newEntryVisible) {
+    if (await newEntry.isVisible()) {
       await newEntry.click();
     } else {
-      await this.page.getByRole('option', { name: value }).click();
+      await existing.click();
     }
   }
 
@@ -79,6 +82,13 @@ export class ViewTripPage {
     if (!isExpanded) {
       await accordionControl.click();
     }
+
+    // The section slides open, and everything in it moves until it stops. A
+    // menu opened on the way is drawn where its entry was, so a click on one
+    // of its items can miss. Mantine drops the inline height once it is open.
+    const panel = this.page.getByRole('region', { name: new RegExp(sectionName, 'i') });
+    await expect(panel).toBeVisible();
+    await expect.poll(() => panel.evaluate((element) => (element as HTMLElement).style.height)).toBe('');
   }
 
   async addCarRental(carRentalData: {

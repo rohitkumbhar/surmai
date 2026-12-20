@@ -52,7 +52,10 @@ export default defineConfig({
         storageState: 'tests/playwright/.auth/user.json',
       },
       dependencies: ['setup'],
-      testIgnore: [/.*\.setup\.ts/, /SignIn|SignUp/],
+      // Settings.spec.ts rewrites settings shared by the whole instance. Its
+      // tests run one at a time within a project, but a second project would
+      // run them alongside the first, each changing what the other is testing.
+      testIgnore: [/.*\.setup\.ts/, /SignIn|SignUp/, /Settings\/Settings\.spec\.ts/],
     },
     {
       // The sign-in and sign-up screens need to start signed out.

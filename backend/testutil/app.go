@@ -89,6 +89,12 @@ func newApp(dataDir string) (*tests.TestApp, error) {
 
 	// main() initialises the shared cache before serving; a fresh one per test
 	// app also keeps cached values from leaking between tests
+	// Building a client triggers OnServe, where PocketBase starts the cron.
+	// Its ticker goroutine reads the ticker without the lock Stop takes in
+	// Cleanup, so a test that crossed a minute boundary raced (or panicked)
+	// while shutting down. Tests run jobs directly and never need the cron.
+	testApp.OnServe().Unbind("__pbCronStart__")
+
 	cache.InitCache()
 
 	surmai := NewSurmaiApp()

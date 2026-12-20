@@ -106,6 +106,18 @@ await page.getByRole('button', { name: 'Accept' }).click();
 await saved;
 ```
 
+Two more turned up later:
+
+- Never read the page once and then check what you read (`textContent()`,
+  `isVisible()`). Trips load their trains, stays and activities separately and
+  redraw as each arrives, so a single read can land in between. Assert on the
+  locator instead, which retries, for example
+  `toHaveText(/Morning train[\s\S]*Afternoon museum/)`, and wait for an entry
+  to show before opening its menu.
+- Settings shared by the whole instance can't be changed by two tests at once.
+  `Settings.spec.ts` runs its tests one at a time and only in `chromium`,
+  because a second browser project would run it alongside the first.
+
 ## Projects
 
 | Project | Covers |
