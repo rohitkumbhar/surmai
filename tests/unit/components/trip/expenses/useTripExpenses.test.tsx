@@ -125,10 +125,23 @@ it('reports loading until both queries settle', () => {
   expect(result.current.isLoading).toBe(true);
 });
 
+it('says the totals are unavailable when the summary cannot be read, rather than showing zero', async () => {
+  listExpenses.mockResolvedValue([
+    { id: 'e1', name: 'Hotel', trip: 't1', cost: { value: 80, currency: 'GBP' } },
+  ] as Expense[]);
+  getTripExpenseSummary.mockRejectedValue(new Error('not saved for offline use'));
+
+  const { result } = await renderExpenses();
+
+  expect(result.current.summaryUnavailable).toBe(true);
+  expect(result.current.convertedExpenses[0].convertedCost).toBeUndefined();
+});
+
 it('returns no expenses rather than failing when there are none', async () => {
   const { result } = await renderExpenses();
 
   expect(result.current.convertedExpenses).toEqual([]);
   expect(result.current.totalsByCurrency).toEqual({});
   expect(result.current.missingRates).toEqual([]);
+  expect(result.current.summaryUnavailable).toBe(false);
 });

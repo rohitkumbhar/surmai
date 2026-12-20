@@ -41,6 +41,9 @@ export const useTripExpenses = ({ trip }: { trip: Trip }) => {
     targetCurrency: summary?.currency || trip.budget?.currency || user?.currencyCode || 'USD',
     totalConverted: summary?.total ?? 0,
     missingRates: summary?.missingRates || [],
+    // the summary could not be read, for example offline from a trip saved
+    // before summaries were, so totals are unknown rather than zero
+    summaryUnavailable: !summaryLoading && !summary,
     summary,
     isLoading: summaryLoading || expenseRecordsLoading,
   };

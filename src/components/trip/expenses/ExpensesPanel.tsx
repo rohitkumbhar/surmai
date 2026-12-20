@@ -43,7 +43,8 @@ export const ExpensesPanel = ({
     other: { label: t('expense_category_other', 'Other'), color: 'indigo' },
   };
 
-  const { convertedExpenses, totalsByCurrency, targetCurrency, missingRates, isLoading } = useTripExpenses({ trip });
+  const { convertedExpenses, totalsByCurrency, targetCurrency, missingRates, summaryUnavailable, isLoading } =
+    useTripExpenses({ trip });
 
   const openModalForAdd = () => {
     setSelectedExpense(null);
@@ -165,6 +166,15 @@ export const ExpensesPanel = ({
         </Group>
       </Group>
 
+      {!isLoading && summaryUnavailable && sortedExpenses.length > 0 && (
+        <Alert icon={<IconAlertTriangle />} color="yellow" variant="light" mb="md">
+          {t(
+            'expenses_totals_unavailable',
+            'Expense totals are not available right now. They will show again once Surmai can reach the server.'
+          )}
+        </Alert>
+      )}
+
       {!isLoading && missingRates.length > 0 && (
         <Alert icon={<IconAlertTriangle />} color="yellow" variant="light" mb="md">
           {t(
@@ -175,7 +185,7 @@ export const ExpensesPanel = ({
         </Alert>
       )}
 
-      {!isLoading && sortedExpenses.length > 0 && (
+      {!isLoading && !summaryUnavailable && sortedExpenses.length > 0 && (
         <ExpenseStatCards
           trip={trip}
           expenses={sortedExpenses}
