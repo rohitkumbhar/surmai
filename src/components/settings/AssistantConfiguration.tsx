@@ -1,7 +1,6 @@
-import { Alert, Anchor, Card, Stack, Text, Title } from '@mantine/core';
+import { Alert, Card, Stack, Text, Title } from '@mantine/core';
 import { IconAi } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 
 import { ImportBookingsConfiguration } from '@src/components/settings/ImportBookingsConfiguration.tsx';
 import { OpenAIEndpointConfiguration } from '@src/components/settings/OpenAIEndpointConfiguration.tsx';
@@ -30,9 +29,6 @@ export const AssistantConfiguration = () => {
             'This feature uses a large language model to extract information from email. All email content is sent to a LLM configured here.'
           )}
         </Alert>
-        <Anchor component={Link} to="/settings/assistant-test" size="sm" mt="md">
-          {t('assistant_test_link', 'Test the assistant with an email, without importing anything')}
-        </Anchor>
       </Card>
       <OpenAIEndpointConfiguration />
       <ImportBookingsConfiguration />
