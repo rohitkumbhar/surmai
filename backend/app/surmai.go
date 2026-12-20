@@ -73,6 +73,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes := se.Router.Group("/api/surmai/trip/{tripId}")
 		tripRoutes.Bind(apis.RequireAuth(), middleware.RequireTripAccess())
 		tripRoutes.GET("/collaborators", R.GetTripCollaborators)
+		tripRoutes.GET("/expenses/summary", R.GetTripExpenseSummary)
 		tripRoutes.POST("/export", R.ExportTrip)
 		tripRoutes.POST("/calendar", R.GenerateIcsData)
 		tripRoutes.POST("/save-transportation", R.SaveTransportation)
@@ -98,6 +99,8 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		mcpRoutes.Bind(apis.RequireAuth("users"))
 		mcpRoutes.GET("/status", mcpserver.Status)
 		mcpRoutes.POST("", mcpserver.CreateToken)
+
+		se.Router.GET("/api/surmai/expenses/summary", R.GetExpenseSummary).Bind(apis.RequireAuth("users"))
 
 		// General Utility Routes
 		se.Router.GET("/api/surmai/flight-route/{flightNumber}",

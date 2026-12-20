@@ -1,12 +1,12 @@
 package mcpserver
 
 import (
+	"backend/access"
 	"errors"
 	"net/http"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/tools/search"
 )
 
 // errTripNotFound is returned for a trip that does not exist and for one the
@@ -24,53 +24,13 @@ type caller struct {
 }
 
 func (c *caller) requestInfo() *core.RequestInfo {
-	return &core.RequestInfo{
-		Context: core.RequestInfoContextDefault,
-		Method:  http.MethodGet,
-		Auth:    c.user,
-		Query:   map[string]string{},
-		Headers: map[string]string{},
-		Body:    map[string]any{},
-	}
+	return access.RequestInfo(c.user)
 }
 
 // find returns the records of a collection matching where that the collection's
-// list rule lets the user see. A nil rule, which only lets superusers in,
-// returns nothing.
+// list rule lets the user see.
 func (c *caller) find(collectionName string, where dbx.Expression, orderBy string) ([]*core.Record, error) {
-	collection, err := c.app.FindCollectionByNameOrId(collectionName)
-	if err != nil {
-		return nil, err
-	}
-	if collection.ListRule == nil {
-		return []*core.Record{}, nil
-	}
-
-	query := c.app.RecordQuery(collection)
-	if where != nil {
-		query.AndWhere(where)
-	}
-	if orderBy != "" {
-		query.OrderBy(orderBy)
-	}
-
-	if *collection.ListRule != "" {
-		resolver := core.NewRecordFieldResolver(c.app, collection, c.requestInfo(), true)
-		expr, err := search.FilterData(*collection.ListRule).BuildExpr(resolver)
-		if err != nil {
-			return nil, err
-		}
-		if err := resolver.UpdateQuery(query); err != nil {
-			return nil, err
-		}
-		query.AndWhere(expr)
-	}
-
-	records := []*core.Record{}
-	if err := query.All(&records); err != nil {
-		return nil, err
-	}
-	return records, nil
+	return access.Find(c.app, c.user, collectionName, access.Query{Where: where, OrderBy: orderBy})
 }
 
 // trip returns a trip the user may read.
