@@ -46,14 +46,6 @@ func init() {
 				Hidden:   true,
 				Max:      128,
 			},
-			// a hash of the user's tokenKey when the token was made: PocketBase
-			// changes the key on a password or email change, which ends the token
-			&core.TextField{
-				Name:     "userTokenKey",
-				Required: true,
-				Hidden:   true,
-				Max:      128,
-			},
 			// the first characters of the token, so a user can tell their tokens apart
 			&core.TextField{
 				Name: "tokenPrefix",
