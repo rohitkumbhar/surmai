@@ -120,7 +120,7 @@ function App() {
               size="lg"
               hiddenFrom="md"
               onClick={openJumpTo}
-              aria-label={t('jump_to_trip_or_page', 'Jump to a trip or page')}
+              aria-label={t('jump_search', 'Search trips and pages')}
             >
               <IconSearch size={18} />
             </ActionIcon>
