@@ -10,23 +10,53 @@ that leaves New York at 08:15 is stored as `08:15Z`, and the web app shows `08:1
 comment in `src/lib/time.ts`). That is the right meaning for travel plans, since a boarding pass, a check-in time or a
 museum slot is a local time. What is missing is the time zone that goes with each of those local times.
 
-| Field                                          | Stores                                                 | Time zone                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `transportations.departureTime`, `arrivalTime` | local time at the origin and the destination           | `metadata.origin.timezone` and `metadata.destination.timezone`, when they exist |
-| `lodgings.startDate`, `endDate`                | local check-in and check-out                           | `metadata.place.timezone`, when it exists                                       |
-| `activities.startDate`, `endDate`              | local start and end                                    | `metadata.place.timezone`, when it exists                                       |
-| `trip_expenses.occurredOn`                     | a day, at midnight                                     | not needed                                                                      |
-| `trips.startDate`, `endDate`                   | the first day at midnight and the last day at 23:59:59 | not needed                                                                      |
+| Field                                          | Stores                                                | Time zone                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `transportations.departureTime`, `arrivalTime` | local time at the origin and the destination          | `metadata.origin.timezone` and `metadata.destination.timezone`, when they exist |
+| `lodgings.startDate`, `endDate`                | local check-in and check-out                          | `metadata.place.timezone`, when it exists                                       |
+| `activities.startDate`, `endDate`              | local start and end                                   | `metadata.place.timezone`, when it exists                                       |
+| `trip_expenses.occurredOn`                     | a day, at midnight                                    | not needed                                                                      |
+| `trips.startDay`, `endDay`                     | the first and last days, at midnight                  | not needed                                                                      |
+| `trips.startDate`, `endDate` (legacy)          | the browser's local midnight and end of day, instants | the browser's, which is not saved                                               |
 
-Trip dates do not follow this convention yet: they are the browser's local midnight saved as an instant, so a trip
-created in Paris starts a day early for a collaborator in New York. A migration to store them as local days was taken
-back out of the MCP server PR, because it added a day to trips created west of UTC by owners without a profile time
-zone and could not be undone. That work continues on `feature/trip-local-dates`.
+### Trip dates
+
+Trip dates are calendar days. The web app always saved them as the browser's local midnight and end of day, as real
+instants, in `startDate` and `endDate`, so a trip created in Paris started a day early for a collaborator in New York.
+
+A first fix rewrote those fields as days in place. It was taken back out of the MCP server PR because the review found
+three problems: it added a day to trips created west of UTC by owners without a profile zone (the create form saved
+the end to the second, not the millisecond), the old values were lost with no way back, and older apps kept writing
+the old form afterwards.
+
+Trip dates now follow the same approach as booking zones: **nothing is rewritten**. `startDate` and `endDate` keep
+exactly what was saved, for every app and client that reads or writes them. Next to them, `startDay` and `endDay` hold
+the days, stored like every other date, and `daysSource` says how they were found (`backend/tripdates`):
+
+- **`picked`:** sent by a client that knows about days. The web app sends them with the legacy dates; a client that
+  sends only days gets legacy dates filled in, in the saver's or the owner's profile zone, for older apps to read.
+- **`zone`:** read in the profile zone of whoever saved the trip, or of its owner, where the legacy dates are exactly
+  midnight and the end of a day. Exact anywhere.
+- **`offset`:** read from the legacy dates alone. Local midnight falls on a quarter hour in UTC, and adding 13 hours
+  finds the day for every offset from UTC-10 to UTC+13. An end is rounded up to the next whole second first, which
+  covers both the create form's `23:59:59.000` and the edit form's `23:59:59.999`.
+- **`fallback`:** legacy dates that are midnight nowhere, such as from a script, read in the owner's zone or UTC.
+
+A hook works the days out again whenever an older app, an offline device, an import, a script or the dashboard changes
+the legacy dates, and the server fills in the days of existing trips when it starts, writing only the new fields and
+leaving `updated` alone. The web app shows a trip's days as its own local midnight and end of day, so the rest of the
+app is unchanged, and the year filters, the upcoming and past lists, the Travel Board, the calendar export, the MCP
+tools and the email importer's trip matcher all go by the days. Rolling back to an older release only leaves the new
+fields unread; the down migration removes them.
+
+PocketBase stores every date field as UTC text (`2006-01-02 15:04:05.000Z`) and compares dates in filters as strings.
+It reads an input with an offset as that instant and one without a zone as UTC (`types.DateTime`, through
+`spf13/cast`); none of this changed from 0.39 to 0.43.3, the latest release, and the JS SDK 0.29 sends dates as given.
 
 Times are read, written or converted in these places today:
 
 - `src/lib/time.ts`: `fakeAsUtcString` (seven booking forms and the expense form), `convertSavedToBrowserDate` (every
-  API reader), `travelMinutes` (Travel Board), `tripStartString` and `tripEndString` (trip forms)
+  API reader), `travelMinutes` (Travel Board)
 - `backend/routes/generate_ics_data.go`: `applyActualTimezone` turns local times into instants for the calendar export
 - `backend/mcpserver`: gives local times as stored, with the place's zone when known
 - `backend/assistant/plan.go`: the email importer drops the UTC offset a model gives and keeps the local time
@@ -85,7 +115,7 @@ See "Keeping the Z" below.
 
 ### One implementation per side
 
-- **Go: `backend/localtime`** (absorbing the helpers in `mcpserver`, and `tripdates` once trip dates land):
+- **Go: `backend/localtime`** (absorbing the helpers in `mcpserver`; trip days are in `backend/tripdates`):
   - `Local`, a wall-clock date and time, read from and written to the stored form
   - `Instant(local, zone)`, which converts with explicit daylight-saving rules: a time in the spring-forward gap moves
     forward by the gap, and a time in the autumn overlap takes the first occurrence, as calendar apps do
@@ -165,8 +195,8 @@ Around the backfill:
 
 ## Phases
 
-1. **Trip dates as local days**, on `feature/trip-local-dates`, with the review's findings still to fix. Independent of
-   the phases below.
+1. **Trip dates as local days. Done on `feature/time-zones`**, as described in "Trip dates", which replaces
+   `feature/trip-local-dates`.
 2. **One implementation. Done on `feature/time-zones`.** `backend/localtime` and `src/lib/localTime.ts` exist, with
    tests over the gaps and overlaps of New York, London and Lord Howe (a 30-minute change), and Kathmandu (+5:45) and
    Kiritimati (+14). The calendar export, the MCP tools and the Travel Board go through them, which fixed the calendar's
@@ -177,7 +207,8 @@ Around the backfill:
 4. **Capture zones going forward:** the forms, the zone picker, the importer, and showing zones next to times.
 5. **Use the instants:** flight durations on the Travel Board, `TZID` in the calendar export, `departureAt` in the MCP
    tools, then reminders and a "today" view.
-   Each phase ships on its own and leaves the data readable by the one before it.
+
+Each phase ships on its own and leaves the data readable by the one before it.
 
 ### Keeping the Z
 
@@ -198,8 +229,9 @@ cheaper one.
 - **Go:** table tests for `localtime` over zones and daylight-saving changes; migration tests seeded with records from
   each period in the table above, checking each source in the backfill order.
 - **Vitest:** stub `TZ`, as `tests/unit/lib/time.test.ts` does, for the shared helpers and forms.
-- **Playwright:** open the same trip from browser contexts with different `timezoneId` values and check it shows the
-  same days and times.
+- **Playwright:** `tests/e2e/pages/TimeZones` saves trips and bookings in a browser in one zone and opens them in
+  browsers in others (New York, Tokyo, Honolulu, Kiritimati, Los Angeles, Paris), through the forms and as an older
+  app would have saved them, and checks the stored values and that every browser shows the same days and times.
 
 ## Decisions
 
