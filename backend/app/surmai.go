@@ -226,8 +226,15 @@ func (surmai *SurmaiApp) startDemoModeSetupJob() {
 			AdminEmail:   surmai.AdminEmail,
 			DemoEmail:    "demo@surmai.app",
 			DemoPassword: password,
+			DemoTripsDir: jobs.FindDemoTripsDir(),
 		}
 
+		// A new demo server gets its demo user and trips as it starts, not at
+		// the next full hour; the reset then repeats every hour
+		surmai.Pb.OnServe().BindFunc(func(se *core.ServeEvent) error {
+			go job.Execute()
+			return se.Next()
+		})
 		surmai.Pb.Cron().MustAdd("ImportDemoDataJob", "0 * * * *", func() {
 			job.Execute()
 		})

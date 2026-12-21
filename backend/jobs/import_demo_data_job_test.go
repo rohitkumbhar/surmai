@@ -5,6 +5,8 @@ import (
 	"backend/passports"
 	"backend/testutil"
 	"encoding/json"
+	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -216,5 +218,62 @@ func TestImportDemoDataTurnsOldPassportFieldsIntoAPassport(t *testing.T) {
 		if key := field["key"]; key == "passport_issue_date" || key == "passport_expiry_date" {
 			t.Errorf("%v stayed among the additional fields", key)
 		}
+	}
+}
+
+// The run at start-up and the hourly one can meet; each deletes everything
+// first, so a second run while one is going does nothing.
+func TestImportDemoDataRunsOnceAtATime(t *testing.T) {
+	app := testutil.NewApp(t)
+	job := &jobs.ImportDemoDataJob{
+		App:          app,
+		AdminEmail:   testutil.AdminEmail,
+		DemoEmail:    "demo@surmai.app",
+		DemoPassword: "demo-password-123",
+		DemoTripsDir: "../datasets",
+	}
+
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			job.Execute()
+		}()
+	}
+	wg.Wait()
+
+	count, err := app.CountRecords("trips")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != int64(len(jobs.DemoTrips)) {
+		t.Errorf("got %d trips, want %d: the runs overlapped", count, len(jobs.DemoTrips))
+	}
+	users, _ := app.FindAllRecords("users", dbx.HashExp{"email": "demo@surmai.app"})
+	if len(users) != 1 {
+		t.Errorf("got %d demo users, want 1", len(users))
+	}
+
+	// and it can run again once the first is done
+	job.Execute()
+	if count, _ := app.CountRecords("trips"); count != int64(len(jobs.DemoTrips)) {
+		t.Errorf("after a second run, got %d trips", count)
+	}
+}
+
+func TestFindDemoTripsDir(t *testing.T) {
+	t.Setenv("SURMAI_DEMO_TRIPS_DIR", "/somewhere/else")
+	if got := jobs.FindDemoTripsDir(); got != "/somewhere/else" {
+		t.Errorf("with SURMAI_DEMO_TRIPS_DIR set, got %q", got)
+	}
+
+	// outside the image there is no /datasets, so the working directory's datasets
+	t.Setenv("SURMAI_DEMO_TRIPS_DIR", "")
+	if _, err := os.Stat("/datasets/demo_trip.zip"); err == nil {
+		t.Skip("this machine has the image's /datasets")
+	}
+	if got := jobs.FindDemoTripsDir(); got != "datasets" {
+		t.Errorf("without /datasets, got %q, want datasets", got)
 	}
 }

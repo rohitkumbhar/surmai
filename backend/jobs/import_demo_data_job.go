@@ -4,6 +4,7 @@ import (
 	_import "backend/trips/import"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -13,6 +14,19 @@ import (
 
 // DefaultDemoTripsDir is where the image keeps the bundled demo archives.
 const DefaultDemoTripsDir = "/datasets"
+
+// FindDemoTripsDir says where the demo archives are: SURMAI_DEMO_TRIPS_DIR
+// when set, the image's /datasets when it has the archives, and otherwise
+// datasets in the working directory, as when the server runs from backend/.
+func FindDemoTripsDir() string {
+	if dir := os.Getenv("SURMAI_DEMO_TRIPS_DIR"); dir != "" {
+		return dir
+	}
+	if _, err := os.Stat(filepath.Join(DefaultDemoTripsDir, DemoTrips[0].File)); err == nil {
+		return DefaultDemoTripsDir
+	}
+	return "datasets"
+}
 
 // DemoTrip is one bundled trip archive and when, counted from the day the
 // demo is reset, it starts. Its dates move with it, so the demo always has
@@ -50,9 +64,19 @@ type ImportDemoDataJob struct {
 	DemoPassword string
 	// Now overrides the clock, for tests
 	Now func() time.Time
+
+	// running keeps a run at start-up and the hourly one from overlapping:
+	// each deletes everything before it imports
+	running sync.Mutex
 }
 
 func (job *ImportDemoDataJob) Execute() {
+	if !job.running.TryLock() {
+		job.App.Logger().Info("The demo data is already being reset")
+		return
+	}
+	defer job.running.Unlock()
+
 	job.deleteAllTrips()
 	job.deleteAllTravellerProfiles()
 	job.deleteAllUsersExceptAdmin()
