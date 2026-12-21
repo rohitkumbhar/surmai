@@ -112,7 +112,7 @@ export const OpenAIEndpointConfiguration = () => {
       </Modal>
       <form onSubmit={form.onSubmit(handleSubmission)}>
         <SettingCard
-          title={t('enable_openai_endpoint', 'Language model')}
+          title={t('enable_openai_endpoint', 'AI provider')}
           description={t(
             'enable_openai_endpoint_desc',
             'The URL, key and model of an OpenAI-compatible endpoint, such as Ollama or a hosted provider'

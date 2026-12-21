@@ -115,7 +115,7 @@ export const ImportBookingsConfiguration = () => {
               'enable_email_sync_description',
               'Configure the server and credentials of the monitored email address to import bookings. Once configured, Surmai will check unread emails every 15 minutes.'
             )}{' '}
-            {t('openai_endpoint_required', 'This also needs the language model above to be on.')}{' '}
+            {t('openai_endpoint_required', 'This also needs the AI provider above to be on.')}{' '}
             <Anchor component={Link} to="/settings/assistant-test" size="sm">
               {t('assistant_test_link', 'Test the assistant with an email, without importing anything')}
             </Anchor>
