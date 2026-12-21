@@ -1,18 +1,20 @@
 import {
+  ActionIcon,
   Alert,
-  Anchor,
   AppShell,
   Box,
   Burger,
   Group,
+  Kbd,
   Loader,
   rem,
   Text,
+  UnstyledButton,
   useMantineColorScheme,
   useMantineTheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconInfoCircle, IconWifiOff } from '@tabler/icons-react';
+import { IconInfoCircle, IconSearch, IconWifiOff } from '@tabler/icons-react';
 import { Suspense, useEffect } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +24,9 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import classes from '@src/App.module.css';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Error } from '@src/components/error/Error.tsx';
+import { JumpTo } from '@src/components/nav/JumpTo.tsx';
 import { Navbar } from '@src/components/nav/Navbar.tsx';
+import { openJumpTo } from '@src/components/nav/shortcuts.ts';
 import { NotificationIndicator } from '@src/components/notifications/NotificationIndicator.tsx';
 import { ConnectionStatus } from '@src/components/offline/ConnectionStatus.tsx';
 import { useOfflineSync } from '@src/components/offline/useOfflineSync.ts';
@@ -80,7 +84,7 @@ function App() {
 
   return (
     <AppShell
-      header={{ height: rem('52px') }}
+      header={{ height: rem('48px') }}
       navbar={{
         width: { base: rem('260px'), sm: rem('64px') },
         breakpoint: 'sm',
@@ -103,6 +107,23 @@ function App() {
             <Box component="div" id={'app-header'} className={classes.headerTitle} miw={0} />
           </Group>
           <Group gap={'xs'} wrap="nowrap" style={{ flexShrink: 0 }}>
+            <UnstyledButton className={classes.jump} onClick={openJumpTo} visibleFrom="md">
+              <IconSearch size={15} aria-hidden />
+              <span>{t('jump_to_trip_or_page', 'Jump to a trip or page')}</span>
+              <Kbd size="xs" aria-hidden>
+                Ctrl K
+              </Kbd>
+            </UnstyledButton>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="lg"
+              hiddenFrom="md"
+              onClick={openJumpTo}
+              aria-label={t('jump_to_trip_or_page', 'Jump to a trip or page')}
+            >
+              <IconSearch size={18} />
+            </ActionIcon>
             <ConnectionStatus />
             <Group gap={'xs'} visibleFrom={'xs'} wrap="nowrap">
               <NotificationIndicator />
@@ -142,16 +163,8 @@ function App() {
             )}
           </ErrorBoundary>
         </div>
-        <footer className={classes.footer}>
-          <Anchor href={'https://surmai.app/documentation'} target={'_blank'} size={'xs'} c={'dimmed'}>
-            {t('documentation', 'Documentation')}
-          </Anchor>
-          <span aria-hidden>·</span>
-          <Anchor href={'https://surmai.app/documentation/about.html'} target={'_blank'} size={'xs'} c={'dimmed'}>
-            {t('about_surmai', 'About Surmai')}
-          </Anchor>
-        </footer>
       </AppShell.Main>
+      <JumpTo />
     </AppShell>
   );
 }

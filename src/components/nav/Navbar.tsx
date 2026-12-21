@@ -1,4 +1,4 @@
-import { Anchor, Group, rem, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { Group, rem, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { useClickOutside } from '@mantine/hooks';
 import {
   IconChartBar,
@@ -80,12 +80,24 @@ export function Navbar({ close }: NavbarProps) {
 
   return (
     <nav className={classes.navbar} ref={ref}>
-      <UnstyledButton onClick={close} className={`${classes.link} ${classes.close}`} hiddenFrom={'sm'}>
+      <UnstyledButton
+        onClick={close}
+        className={`${classes.link} ${classes.close}`}
+        hiddenFrom={'sm'}
+        aria-label={t('close_navigation', 'Close navigation')}
+      >
         <IconX style={{ width: rem(20), height: rem(20) }} stroke={1.5} />
       </UnstyledButton>
-      <Anchor href={'https://surmai.app'} target={'_blank'} className={classes.logo} aria-label={'Surmai'}>
+      <UnstyledButton
+        className={classes.logo}
+        aria-label={`Surmai · ${t('home', 'Home')}`}
+        onClick={() => {
+          navigate('/');
+          close && close();
+        }}
+      >
         <FishOne size={26} />
-      </Anchor>
+      </UnstyledButton>
       <div className={classes.navbarMain}>
         <Stack justify="center" gap={2}>
           {links}
@@ -101,6 +113,8 @@ export function Navbar({ close }: NavbarProps) {
             }}
             className={classes.link}
             data-active={location.pathname === '/profile' || undefined}
+            aria-label={t('profile', 'Profile')}
+            aria-current={location.pathname === '/profile' ? 'page' : undefined}
           >
             <Group>
               <IconUser style={{ width: rem(20), height: rem(20) }} stroke={1.5} />
@@ -116,7 +130,7 @@ export function Navbar({ close }: NavbarProps) {
               close && close();
             }}
             className={classes.link}
-            data-active={undefined}
+            aria-label={t('logout', 'Logout')}
           >
             <Group>
               <IconLogout style={{ width: rem(20), height: rem(20) }} stroke={1.5} />

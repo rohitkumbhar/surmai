@@ -1,4 +1,12 @@
-.menuLink {
-  color: var(--mantine-color-anchor);
-  text-decoration: none;
+.button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.who {
+  padding: 6px 12px 4px;
+  min-width: 0;
 }
