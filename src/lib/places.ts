@@ -14,3 +14,33 @@ export const getMapsLink = (user: User | undefined, address: string): string => 
   }
   return `https://www.openstreetmap.org/search?query=${address}`;
 };
+
+/**
+ * A route from one place to another in the person's maps provider, for car
+ * and bike entries. Only opened when they follow it.
+ */
+export const getDirectionsLink = (
+  user: User | undefined,
+  from: string | undefined,
+  to: string | undefined,
+  mode: 'car' | 'bike' = 'car'
+): string | undefined => {
+  if (!from || !to) {
+    return undefined;
+  }
+  if (user?.mapsProvider === 'google') {
+    const query = new URLSearchParams({
+      api: '1',
+      origin: from,
+      destination: to,
+      travelmode: mode === 'bike' ? 'bicycling' : 'driving',
+    });
+    return `https://www.google.com/maps/dir/?${query.toString()}`;
+  }
+  const query = new URLSearchParams({
+    engine: mode === 'bike' ? 'fossgis_osrm_bike' : 'fossgis_osrm_car',
+    from,
+    to,
+  });
+  return `https://www.openstreetmap.org/directions?${query.toString()}`;
+};

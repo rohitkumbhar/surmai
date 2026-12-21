@@ -1,4 +1,4 @@
-import { Modal, Text } from '@mantine/core';
+import { Anchor, Modal, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { openConfirmModal } from '@mantine/modals';
 import { IconCar } from '@tabler/icons-react';
@@ -15,6 +15,7 @@ import { typeIcons } from '@src/components/trip/transportation/typeIcons.ts';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
 import { deleteTransportation, deleteTransportationAttachment } from '@src/lib/api';
 import { showDeleteNotification } from '@src/lib/notifications.tsx';
+import { getDirectionsLink } from '@src/lib/places.ts';
 import { formatSpan } from '@src/lib/time.ts';
 
 import type { Attachment, Expense, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
@@ -53,6 +54,14 @@ export const GenericTransportationData = ({
   // Get expense from map, handle null/undefined cases
   const expense = transportation.expenseId ? expenseMap.get(transportation.expenseId) : undefined;
 
+  // Route for a drive or a ride, in the maps provider the person chose
+  const directions = getDirectionsLink(
+    user,
+    transportation.metadata.originAddress || transportation.origin,
+    transportation.metadata.destinationAddress || transportation.destination,
+    'car'
+  );
+
   return (
     <DataLine
       trip={trip}
@@ -68,9 +77,21 @@ export const GenericTransportationData = ({
           <span>{transportation.destination}</span>
         </>
       }
-      meta={[transportation.metadata.originAddress, transportation.metadata.destinationAddress]
-        .filter(Boolean)
-        .join(' → ')}
+      meta={
+        <>
+          {[transportation.metadata.originAddress, transportation.metadata.destinationAddress]
+            .filter(Boolean)
+            .join(' → ')}
+          {transportation.type === 'car' && directions && (
+            <>
+              {' · '}
+              <Anchor href={directions} target="_blank" rel="noopener noreferrer" size="xs" fw={600}>
+                {t('directions', 'Directions')}
+              </Anchor>
+            </>
+          )}
+        </>
+      }
       {...formatSpan(transportation.departureTime, transportation.arrivalTime, user)}
       fields={[
         {

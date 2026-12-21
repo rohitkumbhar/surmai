@@ -271,6 +271,7 @@
   "destination_address": "Address of the car port, bus station etc.",
   "destination_place": "Destination Place",
   "destinations": "Destinations",
+  "directions": "Directions",
   "dismiss": "Dismiss",
   "distance_desc": "Distance travelled",
   "documentation": "Documentation",
