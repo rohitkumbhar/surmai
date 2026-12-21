@@ -1,3 +1,18 @@
-.fit-container {
+.viewer {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 4px 0;
+  background: var(--mantine-color-body);
+}
+
+/* Zoomed pages scroll in both directions */
+.pages {
   max-width: 100%;
+  overflow: auto;
 }
