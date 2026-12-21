@@ -64,9 +64,9 @@ test.describe('Trip itinerary', () => {
     await expect(dayPanel).toHaveText(/Morning train[\s\S]*Afternoon museum/);
   });
 
-  test('says when there is nothing in the window being shown', async ({ page, user, createTrip, signIn, api }) => {
+  test('lists every day of the trip, with or without plans', async ({ page, user, createTrip, signIn, api }) => {
     const trip = await createTrip({ startDate: isoDay(1), endDate: isoDay(8) });
-    // Only an entry well past the two days the itinerary opens on.
+    // Only an entry well into the trip, so most days have nothing on them.
     await api.createRecord('activities', {
       trip: trip.id,
       name: 'Late activity',
@@ -80,18 +80,25 @@ test.describe('Trip itinerary', () => {
     await page.goto(`/trips/${trip.id}`);
     await new ViewTripPage(page).switchToTab('Itinerary');
 
-    await expect(page.getByText(/Nothing on the agenda between/)).toBeVisible();
-    await expect(page.getByText('Late activity')).toBeHidden();
+    // The whole trip shows at once: no paging through it a day at a time.
+    await expect(page.getByText('Late activity')).toBeVisible();
+    for (const day of [1, 2, 6, 8]) {
+      await expect(page.getByRole('heading', { name: heading(day) })).toBeAttached();
+    }
+    await expect(
+      page.getByRole('region', { name: heading(2) }).getByText('Nothing planned')
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show Next Day' })).toHaveCount(0);
   });
 
-  test('reaches a later entry by showing the next day', async ({ page, user, createTrip, signIn, api }) => {
-    const trip = await createTrip({ startDate: isoDay(1), endDate: isoDay(8) });
+  test('jumps to a day from the list of days', async ({ page, user, createTrip, signIn, api }) => {
+    const trip = await createTrip({ startDate: isoDay(1), endDate: isoDay(20) });
     await api.createRecord('activities', {
       trip: trip.id,
-      name: 'Third day activity',
+      name: 'Far day activity',
       address: 'Somewhere',
-      startDate: atHour(3, 10),
-      endDate: atHour(3, 12),
+      startDate: atHour(18, 10),
+      endDate: atHour(18, 12),
       metadata: { place: { id: 'pl-paris', name: 'Paris' } },
     });
 
@@ -99,14 +106,12 @@ test.describe('Trip itinerary', () => {
     await page.goto(`/trips/${trip.id}`);
     await new ViewTripPage(page).switchToTab('Itinerary');
 
-    await expect(page.getByText('Third day activity')).toBeHidden();
+    const days = page.getByRole('navigation', { name: 'Days' });
+    await days.getByRole('button', { name: dayjs().add(18, 'day').format('MMM D'), exact: false }).click();
 
-    // The window opens on two days and grows a day at a time.
-    await page.getByRole('button', { name: 'Show Next Day' }).click();
-    await page.getByRole('button', { name: 'Show Next Day' }).click();
-
-    await expect(page.getByText('Third day activity')).toBeVisible();
-    await expect(page.getByText(heading(3))).toBeVisible();
+    await expect(page.getByRole('heading', { name: heading(18) })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: heading(18) })).toBeFocused();
+    await expect(page.getByText('Far day activity')).toBeInViewport();
   });
 
   test('shows a stay on both the day it starts and the day it ends', async ({
