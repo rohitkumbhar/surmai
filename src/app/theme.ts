@@ -10,11 +10,16 @@ import {
   Paper,
   Table,
   Tabs,
+  Input,
+  InputWrapper,
   Title,
   Tooltip,
+  v8CssVariablesResolver,
 } from '@mantine/core';
 
 import classes from '@src/app/theme.module.css';
+
+import type { CSSVariablesResolver } from '@mantine/core';
 
 const availableColors: { [key: string]: string[] } = {
   shrimp: [
@@ -98,6 +103,19 @@ const dark = [
 const systemFonts =
   "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
+/**
+ * Mantine's own variables, with secondary text dark enough to read: its
+ * dimmed grey is 3.3:1 on white, and AA asks for 4.5:1.
+ */
+export const surmaiCssVariables: CSSVariablesResolver = (theme) => {
+  const resolved = v8CssVariablesResolver(theme);
+  return {
+    ...resolved,
+    light: { ...resolved.light, '--mantine-color-dimmed': '#5b6372' },
+    dark: { ...resolved.dark, '--mantine-color-dimmed': '#a3abbb' },
+  };
+};
+
 export const buildTheme = (primaryColor: string = 'blueGray') => {
   return createTheme({
     fontFamily: systemFonts,
@@ -116,7 +134,11 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
     // @ts-expect-error type not exposed
     colors: { ...availableColors, dark },
     primaryColor: availableColors[primaryColor] ? primaryColor : 'blueGray',
-    primaryShade: { light: 6, dark: 5 },
+    // Shade 7 keeps white text on filled buttons above 4.5:1; palettes too
+    // light for white text get dark text instead
+    primaryShade: { light: 7, dark: 7 },
+    autoContrast: true,
+    respectReducedMotion: true,
     defaultRadius: 'md',
     radius: { xs: '4px', sm: '6px', md: '10px', lg: '14px', xl: '20px' },
     // A step tighter than Mantine's defaults, so pages hold more without crowding
@@ -147,6 +169,8 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
       Menu: Menu.extend({ defaultProps: { radius: 'md', shadow: 'md' } }),
       Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm' } }),
       Table: Table.extend({ classNames: { th: classes.th } }),
+      Input: Input.extend({ classNames: { input: classes.input } }),
+      InputWrapper: InputWrapper.extend({ classNames: { label: classes.inputLabel, description: classes.inputDescription } }),
     },
   });
 };

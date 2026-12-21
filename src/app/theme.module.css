@@ -101,3 +101,18 @@
 .alertTitle {
   font-weight: 650;
 }
+
+/* A ring, not only a border colour, shows which field has the focus */
+.input:focus,
+.input:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mantine-primary-color-filled) 35%, transparent);
+}
+
+.inputLabel {
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.inputDescription {
+  color: var(--mantine-color-dimmed);
+}

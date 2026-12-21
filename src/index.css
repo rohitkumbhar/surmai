@@ -8,7 +8,8 @@
   --surmai-hover: color-mix(in srgb, var(--mantine-primary-color-6) 6%, transparent);
   --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-6) 11%, #ffffff);
   --surmai-tint-text: var(--mantine-primary-color-8);
-  --surmai-accent: #c2703f;
+  /* Warm, and dark enough for text on white and on its soft tint */
+  --surmai-accent: #9c5428;
   --surmai-accent-soft: #fbeee6;
   --surmai-hero: linear-gradient(135deg, var(--mantine-primary-color-6) 0%, var(--mantine-primary-color-9) 100%);
   --surmai-rail: linear-gradient(180deg, var(--mantine-primary-color-7), var(--mantine-primary-color-9));
@@ -43,4 +44,20 @@ body {
 /* Times, dates and counts line up when the digits are all one width */
 .surmai-numbers {
   font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard focus is always drawn, on every control */
+:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
