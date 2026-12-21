@@ -757,3 +757,7 @@
   align-items: center;
   min-height: 24px;
 }
+
+.heroStatus {
+  margin-top: var(--mantine-spacing-xs);
+}

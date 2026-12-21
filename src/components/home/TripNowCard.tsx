@@ -9,6 +9,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { AgendaIcon } from '@src/components/home/AgendaIcon.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { useAgendaText } from '@src/components/home/useAgendaText.ts';
+import { FlightStatusLine } from '@src/components/trip/transportation/FlightStatusLine.tsx';
 import { eventsOnDay, stayOnNight } from '@src/lib/agenda.ts';
 import { getFormatTimeString } from '@src/lib/time.ts';
 import { tripDays, tripPhase } from '@src/lib/tripPhase.ts';
@@ -98,6 +99,9 @@ export const TripNowCard = ({ entries, agenda }: { entries: TripEntries; agenda:
                 <Text size="xs" c="dimmed" truncate>
                   {text.subtitle}
                 </Text>
+              )}
+              {event.kind === 'flight' && event.transportation && (
+                <FlightStatusLine transportation={event.transportation} />
               )}
             </div>
             <Text size="sm" c="dimmed" className="surmai-numbers" style={{ whiteSpace: 'nowrap' }}>

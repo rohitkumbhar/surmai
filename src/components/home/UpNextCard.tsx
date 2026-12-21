@@ -8,6 +8,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { AgendaIcon } from '@src/components/home/AgendaIcon.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { useAgendaText } from '@src/components/home/useAgendaText.ts';
+import { FlightStatusLine } from '@src/components/trip/transportation/FlightStatusLine.tsx';
 import { getFormatTimeString } from '@src/lib/time.ts';
 
 import type { AgendaEvent } from '@src/lib/agenda.ts';
@@ -99,6 +100,12 @@ export const UpNextCard = ({ event }: { event: AgendaEvent }) => {
       )}
 
       <Countdown to={event.at} />
+
+      {event.kind === 'flight' && event.transportation && (
+        <div className={classes.heroStatus}>
+          <FlightStatusLine transportation={event.transportation} onDark />
+        </div>
+      )}
 
       <div className={`${classes.heroMeta} surmai-numbers`}>
         <span>{time.format('ddd, ll')}</span>

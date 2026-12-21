@@ -122,7 +122,13 @@ export {
   addAttachmentsToExpense,
 } from '@src/lib/api/pocketbase/expenses.ts';
 
-export { getFlightRoute, type FlightRoute } from '@src/lib/api/pocketbase/flights.ts';
+export {
+  getFlightRoute,
+  getFlightStatus,
+  type FlightRoute,
+  type FlightStatus,
+  type FlightStatusState,
+} from '@src/lib/api/pocketbase/flights.ts';
 
 export {
   saveTransportation,

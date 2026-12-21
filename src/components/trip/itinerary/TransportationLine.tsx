@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { ItineraryRow, MapsLink, MetaLine } from '@src/components/trip/itinerary/ItineraryRow.tsx';
+import { FlightStatusLine } from '@src/components/trip/transportation/FlightStatusLine.tsx';
 import { typeIcons } from '@src/components/trip/transportation/typeIcons.ts';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
 import { formatTime } from '@src/lib/time.ts';
@@ -98,7 +99,16 @@ export const TransportationLine = ({
           ]}
         />
       }
-      details={travellers}
+      details={
+        type === 'flight' ? (
+          <>
+            <FlightStatusLine transportation={transportation} />
+            {travellers}
+          </>
+        ) : (
+          travellers
+        )
+      }
     />
   );
 };

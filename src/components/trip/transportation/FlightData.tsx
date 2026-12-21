@@ -10,6 +10,7 @@ import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { FlightForm } from '@src/components/trip/transportation/FlightForm.tsx';
+import { FlightStatusLine } from '@src/components/trip/transportation/FlightStatusLine.tsx';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
 import { deleteTransportation, deleteTransportationAttachment } from '@src/lib/api';
 import { showDeleteNotification } from '@src/lib/notifications.tsx';
@@ -88,6 +89,7 @@ export const FlightData = ({
       ]}
       details={
         <>
+          <FlightStatusLine transportation={transportation} />
           <TravellerBadges travellerIds={transportation.travellers} tripTravellers={tripTravellers} />
           {transportationAttachments && (
             <Attachments
