@@ -1,4 +1,4 @@
-import { AspectRatio, Avatar, Button, Stack } from '@mantine/core';
+import { Avatar, Button, Group, Stack, Text } from '@mantine/core';
 import { openContextModal } from '@mantine/modals';
 import { IconUserHexagon } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -13,20 +13,29 @@ export const UserAvatarForm = () => {
   const { isMobile } = useSurmaiContext();
 
   return (
-    <Stack mt={'lg'} align={'center'}>
-      <AspectRatio ratio={400 / 400}>
-        <Avatar
-          name={user?.name}
-          color={'initials'}
-          src={user?.avatar && getAttachmentUrl(user, user.avatar)}
-          size={isMobile ? 200 : 300}
-          radius="md"
-        />
-      </AspectRatio>
+    <Group gap="md" wrap="nowrap">
+      <Avatar
+        name={user?.name}
+        color={'initials'}
+        src={user?.avatar && getAttachmentUrl(user, user.avatar)}
+        size={64}
+        radius="md"
+        alt=""
+      />
+      <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+        <Text fw={650} truncate>
+          {user?.name}
+        </Text>
+        <Text size="sm" c="dimmed" truncate>
+          {user?.email}
+        </Text>
+      </Stack>
 
       {user && (
         <Button
-          leftSection={<IconUserHexagon />}
+          variant="default"
+          size="sm"
+          leftSection={<IconUserHexagon size={16} />}
           onClick={() => {
             openContextModal({
               modal: 'uploadImageForm',
@@ -51,6 +60,6 @@ export const UserAvatarForm = () => {
           {t('change_avatar', 'Change Avatar')}
         </Button>
       )}
-    </Stack>
+    </Group>
   );
 };

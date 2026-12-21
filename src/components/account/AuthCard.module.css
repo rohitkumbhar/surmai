@@ -1,0 +1,39 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: 10dvh var(--mantine-spacing-md) var(--mantine-spacing-xl);
+  background: var(--surmai-app-bg);
+}
+
+.card {
+  width: 100%;
+  max-width: 380px;
+  padding: var(--mantine-spacing-xl);
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--surmai-rail);
+  color: var(--mantine-color-white);
+}
+
+.title {
+  font-size: 1.25rem;
+  margin-bottom: var(--mantine-spacing-xs);
+}

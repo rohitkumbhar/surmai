@@ -1,4 +1,4 @@
-import { Container, Paper, SimpleGrid, Tabs, Text, Title } from '@mantine/core';
+import { Container, Paper, Tabs, Text, Title } from '@mantine/core';
 import { IconBell, IconEPassport, IconInfoCircle, IconKey, IconPlugConnected } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -48,11 +48,8 @@ export const UserProfile = () => {
         </Tabs.List>
         <Tabs.Panel value="basic_info">
           <Paper withBorder radius="md" p="lg" mt={'md'}>
-            <Title order={4}>{t('user_basic_info_desc', 'Update your basic information and preferences')}</Title>
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <UserSettingsForm />
-              <UserAvatarForm />
-            </SimpleGrid>
+            <UserAvatarForm />
+            <UserSettingsForm />
           </Paper>
         </Tabs.Panel>
         <Tabs.Panel value="security">

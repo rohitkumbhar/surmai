@@ -30,6 +30,7 @@ import { Header } from '@src/components/nav/Header';
 import { formatCost } from '@src/components/trip/expenses/helper';
 import { listAllTrips } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle';
+import classes from '@src/pages/TravelBoard/TravelBoard.module.css';
 import { useTravelBoardStatistics } from '@src/pages/TravelBoard/useTravelBoardStatistics';
 
 
@@ -47,22 +48,21 @@ const DefaultIcon = L.icon({
 
 L.Marker.prototype.options.icon = DefaultIcon;
 
+// One figure in the strip at the top of the board
 const StatsCard = ({ title, value, note }: { title: string; value: string | number; note?: string }) => (
-  <Card withBorder radius="md" p="md">
-    <Stack gap={0}>
-      <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-        {title}
+  <Stack gap={0} className={classes.stat}>
+    <Text size="xs" c="dimmed" fw={700} tt="uppercase">
+      {title}
+    </Text>
+    <Text size="xl" fw={750} className="surmai-numbers">
+      {value}
+    </Text>
+    {note && (
+      <Text size="xs" c="dimmed" mt={4}>
+        {note}
       </Text>
-      <Text size="xl" fw={700}>
-        {value}
-      </Text>
-      {note && (
-        <Text size="xs" c="orange" mt={4}>
-          {note}
-        </Text>
-      )}
-    </Stack>
-  </Card>
+    )}
+  </Stack>
 );
 
 const TravelBoard = () => {
@@ -112,26 +112,25 @@ const TravelBoard = () => {
       <Box pos="relative">
         <LoadingOverlay visible={isLoading} overlayProps={{ radius: 'sm', blur: 2 }} />
 
-        <Card>
-          <Scroller draggable>
+        <Scroller draggable mb="sm">
+          <Group gap={4} wrap="nowrap" role="group" aria-label={t('year', 'Year')}>
             {years.map((year) => (
               <Button
                 key={year}
                 variant={selectedYear === year ? 'light' : 'subtle'}
-                size="xs"
+                size="compact-sm"
+                aria-pressed={selectedYear === year}
                 onClick={() => setSelectedYear(year)}
               >
                 {year}
               </Button>
             ))}
-          </Scroller>
-        </Card>
-
-        <br />
+          </Group>
+        </Scroller>
 
         {filteredData && (
-          <Stack gap="xl">
-            <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
+          <Stack gap="md">
+            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={0} className={classes.strip}>
               <StatsCard title={t('trips', 'Trips')} value={filteredData.totalTrips} />
               <StatsCard title={t('destinations', 'Destinations')} value={filteredData.totalDestinations} />
               <StatsCard title={t('days', 'Days')} value={filteredData.totalDays} />
@@ -300,7 +299,7 @@ const TravelBoard = () => {
               </Card>
             </SimpleGrid>
 
-            <Card withBorder radius="md" p="0" style={{ height: '400px', overflow: 'hidden' }}>
+            <Card withBorder radius="md" p="0" style={{ height: '320px', overflow: 'hidden' }}>
               <MapContainer center={[20, 0]} zoom={2} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
                 <SurmaiTileLayer />
                 {filteredData.markers.map(({ place, tripId, tripName }) => (

@@ -1,0 +1,16 @@
+/* Trips, destinations, days and cost as one strip */
+.strip {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  overflow: hidden;
+}
+
+.stat {
+  padding: 12px 14px;
+  border-inline-start: 1px solid var(--surmai-border);
+  margin-inline-start: -1px;
+  border-top: 1px solid var(--surmai-border);
+  margin-top: -1px;
+}
