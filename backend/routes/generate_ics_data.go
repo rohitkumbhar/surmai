@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"backend/localtime"
 	"backend/trips"
 	bt "backend/types"
 	"encoding/base64"
@@ -93,8 +94,7 @@ func createActivityEvent(cal *ics.Calendar, activity *bt.Activity, trip *bt.Trip
 		activityEvent.SetURL(e.App.Settings().Meta.AppURL + "/trips/" + trip.Id)
 	}
 
-	metadata := activity.Metadata
-	placeTz := getTimezoneValue(metadata, "place")
+	placeTz := activity.Timezone
 
 	if placeTz == "" {
 		timezoneAvailable = false
@@ -123,8 +123,7 @@ func createLodgingEvent(cal *ics.Calendar, lodging *bt.Lodging, trip *bt.Trip, e
 	checkInEvent.SetDtStampTime(time.Now())
 	checkInEvent.SetURL(e.App.Settings().Meta.AppURL + "/trips/" + trip.Id)
 
-	metadata := lodging.Metadata
-	placeTz := getTimezoneValue(metadata, "place")
+	placeTz := lodging.Timezone
 
 	if placeTz == "" {
 		timezoneAvailable = false
@@ -203,7 +202,7 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 	originAddress := metadata["originAddress"]
 	destinationAddress := metadata["destinationAddress"]
 
-	departureTz := getTimezoneValue(metadata, "origin")
+	departureTz := transportation.DepartureTimezone
 	if departureTz == "" {
 		timezoneAvailable = false
 	}
@@ -211,7 +210,7 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 	departureTime := applyActualTimezone(transportation.Departure.Time(), departureTz)
 	transportEvent.SetStartAt(departureTime)
 
-	arrivalTz := getTimezoneValue(metadata, "destination")
+	arrivalTz := transportation.ArrivalTimezone
 	if arrivalTz == "" {
 		timezoneAvailable = false
 	}
@@ -317,33 +316,11 @@ func getTravellerNames(app core.App, travellerIds []string) []string {
 	return names
 }
 
+// applyActualTimezone turns a stored local time into the instant it is in
+// the booking's zone. A time without a known zone is exported as stored.
 func applyActualTimezone(t time.Time, timeZone string) time.Time {
-
-	if timeZone == "" {
-		return t
+	if instant, ok := localtime.Instant(t, timeZone); ok {
+		return instant.UTC()
 	}
-
-	loc, err := time.LoadLocation(timeZone)
-	if err != nil {
-		return t
-	}
-
-	locTime := t.In(loc)
-	_, zoneOffset := locTime.Zone()
-	inZoneTime := locTime.Add(-time.Duration(zoneOffset) * time.Second)
-	return inZoneTime
-}
-
-func getTimezoneValue(metadata map[string]interface{}, key string) string {
-
-	if metadata == nil || metadata[key] == nil || metadata[key] == "" {
-		return ""
-	}
-
-	place, ok := metadata[key].(map[string]interface{})
-	if place == nil || place["timezone"] == nil || !ok {
-		return ""
-	}
-
-	return place["timezone"].(string)
+	return t
 }

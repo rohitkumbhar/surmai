@@ -291,3 +291,50 @@ func TestCalendarAppliesTheEntryTimezone(t *testing.T) {
 		t.Errorf("the Paris timezone was not applied to the activity start\n%s", ics)
 	}
 }
+
+// The calendar used to read the zone's offset at the instant the stored local
+// time would be in UTC. For a few hours after New York springs forward that
+// is still before the change, so the event came out an hour late.
+func TestCalendarConvertsTimesNearADaylightSavingChange(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	trip := testutil.CreateTrip(t, app, owner, nil)
+
+	// 05:30 on 14 March 2027 in New York is EDT, 09:30 UTC.
+	testutil.CreateRecord(t, app, "activities", map[string]any{
+		"name": "Early run", "address": "Central Park",
+		"startDate": "2027-03-14 05:30:00.000Z",
+		"trip":      trip.Id,
+		"metadata":  place("America/New_York"),
+	})
+
+	ics, _ := calendarFor(t, app, trip, owner)
+
+	if !strings.Contains(ics, "DTSTART:20270314T093000Z") {
+		t.Errorf("the start was not converted with the offset in force at that local time\n%s", ics)
+	}
+}
+
+// A car rental is at the place it is booked for, which the export used to
+// ignore because it only looked for an origin and a destination.
+func TestCalendarUsesTheZoneOfACarRentalsPlace(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	trip := testutil.CreateTrip(t, app, owner, nil)
+
+	testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"type": "rental_car", "origin": "CDG", "destination": "CDG",
+		"departureTime": "2027-04-10 09:00:00.000Z", "arrivalTime": "2027-04-13 17:00:00.000Z",
+		"trip":     trip.Id,
+		"metadata": map[string]any{"rentalCompany": "Hertz", "place": map[string]any{"name": "Paris", "timezone": "Europe/Paris"}},
+	})
+
+	ics, payload := calendarFor(t, app, trip, owner)
+
+	if !strings.Contains(ics, "DTSTART:20270410T070000Z") || !strings.Contains(ics, "DTEND:20270413T150000Z") {
+		t.Errorf("the rental's times were not converted from Paris time\n%s", ics)
+	}
+	if !payload.AllTimezonesAvailable {
+		t.Error("the rental has a zone at each end")
+	}
+}

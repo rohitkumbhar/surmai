@@ -47,6 +47,9 @@ type Transportation struct {
 	Cost                 *Cost           `json:"cost"`
 	Departure            types.DateTime  `json:"departure"`
 	Arrival              types.DateTime  `json:"arrival"`
+	DepartureTimezone    string          `json:"departureTimezone,omitempty"`
+	ArrivalTimezone      string          `json:"arrivalTimezone,omitempty"`
+	TimezoneSource       map[string]any  `json:"timezoneSource,omitempty"`
 	Attachments          []*UploadedFile `json:"attachments"`
 	AttachmentReferences []string        `json:"attachmentReferences"`
 	Metadata             map[string]any  `json:"metadata"`
@@ -64,6 +67,8 @@ type Lodging struct {
 	Cost                 *Cost           `json:"cost"`
 	StartDate            types.DateTime  `json:"startDate"`
 	EndDate              types.DateTime  `json:"endDate"`
+	Timezone             string          `json:"timezone,omitempty"`
+	TimezoneSource       map[string]any  `json:"timezoneSource,omitempty"`
 	Attachments          []*UploadedFile `json:"attachments"`
 	AttachmentReferences []string        `json:"attachmentReferences"`
 	Metadata             map[string]any  `json:"metadata"`
@@ -81,6 +86,8 @@ type Activity struct {
 	Cost                 *Cost           `json:"cost"`
 	StartDate            types.DateTime  `json:"startDate"`
 	EndDate              types.DateTime  `json:"endDate"`
+	Timezone             string          `json:"timezone,omitempty"`
+	TimezoneSource       map[string]any  `json:"timezoneSource,omitempty"`
 	Attachments          []*UploadedFile `json:"attachments"`
 	AttachmentReferences []string        `json:"attachmentReferences"`
 	Metadata             map[string]any  `json:"metadata"`

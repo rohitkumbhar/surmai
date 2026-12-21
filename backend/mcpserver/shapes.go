@@ -2,7 +2,7 @@ package mcpserver
 
 import (
 	"backend/expenses"
-	"encoding/json"
+	"backend/localtime"
 	"strings"
 	"time"
 
@@ -23,8 +23,8 @@ import (
 // trip was saved, and are given as dates in the user's time zone.
 
 const (
-	localLayout = "2006-01-02T15:04"
-	dateLayout  = "2006-01-02"
+	localLayout = localtime.Layout
+	dateLayout  = localtime.DateLayout
 )
 
 // Money is an amount in a currency.
@@ -153,34 +153,12 @@ func profileZone(user *core.Record) (*time.Location, bool) {
 
 // localTime gives a stored local time as it was entered.
 func localTime(dt types.DateTime) string {
-	if dt.IsZero() {
-		return ""
-	}
-	return dt.Time().UTC().Format(localLayout)
+	return localtime.Format(dt)
 }
 
 // localDate gives the day of a stored local time.
 func localDate(dt types.DateTime) string {
-	if dt.IsZero() {
-		return ""
-	}
-	return dt.Time().UTC().Format(dateLayout)
-}
-
-// placeTimezone reads the time zone of a place in a record's metadata, such as
-// the origin of a journey or the place of a stay, as the calendar export does.
-func placeTimezone(record *core.Record, key string) string {
-	metadata := map[string]json.RawMessage{}
-	if json.Unmarshal([]byte(record.GetString("metadata")), &metadata) != nil {
-		return ""
-	}
-	place := struct {
-		Timezone string `json:"timezone"`
-	}{}
-	if json.Unmarshal(metadata[key], &place) != nil {
-		return ""
-	}
-	return place.Timezone
+	return localtime.Day(dt)
 }
 
 // tripDate gives a trip's start or end as a date in the user's time zone.
@@ -262,8 +240,8 @@ func toTransportation(r *core.Record, index map[string]*core.Record) Transportat
 		Destination:         r.GetString("destination"),
 		Departure:           localTime(r.GetDateTime("departureTime")),
 		Arrival:             localTime(r.GetDateTime("arrivalTime")),
-		OriginTimezone:      placeTimezone(r, "origin"),
-		DestinationTimezone: placeTimezone(r, "destination"),
+		OriginTimezone:      r.GetString("departureTimezone"),
+		DestinationTimezone: r.GetString("arrivalTimezone"),
 		Cost:                linkedCost(r, index),
 		Link:                r.GetString("link"),
 		Details:             details(r),
@@ -278,7 +256,7 @@ func toLodging(r *core.Record, index map[string]*core.Record) Lodging {
 		Address:          r.GetString("address"),
 		CheckIn:          localTime(r.GetDateTime("startDate")),
 		CheckOut:         localTime(r.GetDateTime("endDate")),
-		Timezone:         placeTimezone(r, "place"),
+		Timezone:         r.GetString("timezone"),
 		ConfirmationCode: r.GetString("confirmationCode"),
 		Cost:             linkedCost(r, index),
 		Link:             r.GetString("link"),
@@ -294,7 +272,7 @@ func toActivity(r *core.Record, index map[string]*core.Record) Activity {
 		Address:          r.GetString("address"),
 		Start:            localTime(r.GetDateTime("startDate")),
 		End:              localTime(r.GetDateTime("endDate")),
-		Timezone:         placeTimezone(r, "place"),
+		Timezone:         r.GetString("timezone"),
 		ConfirmationCode: r.GetString("confirmationCode"),
 		Cost:             linkedCost(r, index),
 		Link:             r.GetString("link"),

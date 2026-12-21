@@ -118,6 +118,8 @@ func TestGetTrip(t *testing.T) {
 	wantHotel := mcpserver.Lodging{
 		Id: lodgingId, Type: "hotel", Name: "Hotel Paris", Address: "1 Rue de Rivoli",
 		CheckIn: "2096-06-01T15:00", CheckOut: "2096-06-04T09:00", ConfirmationCode: "HP-42",
+		// from the trip's only destination
+		Timezone: "Europe/Paris",
 	}
 	if len(out.Lodgings) != 1 || !reflect.DeepEqual(out.Lodgings[0], wantHotel) {
 		t.Fatalf("unexpected lodgings %s", pretty(out.Lodgings))
@@ -280,7 +282,9 @@ func TestStaysAndActivitiesNameTheirTimeZones(t *testing.T) {
 	for _, a := range out.Activities {
 		zones[a.Name] = a.Timezone
 	}
-	if zones["Flat"] != "Europe/Paris" || zones["Orsay"] != "Europe/Paris" || zones["Hotel Paris"] != "" || zones["Louvre"] != "" {
+	// Hotel Paris and the Louvre name no place, so they take the zone of the
+	// trip's only destination.
+	if zones["Flat"] != "Europe/Paris" || zones["Orsay"] != "Europe/Paris" || zones["Hotel Paris"] != "Europe/Paris" || zones["Louvre"] != "Europe/Paris" {
 		t.Fatalf("unexpected time zones %v", zones)
 	}
 }

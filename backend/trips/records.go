@@ -56,6 +56,7 @@ func Activities(app core.App, trip *core.Record) []*bt.Activity {
 			Address:              r.GetString("address"),
 			StartDate:            r.GetDateTime("startDate"),
 			EndDate:              r.GetDateTime("endDate"),
+			Timezone:             r.GetString("timezone"),
 			ConfirmationCode:     r.GetString("confirmationCode"),
 			AttachmentReferences: r.GetStringSlice("attachmentReferences"),
 			Link:                 r.GetString("link"),
@@ -63,6 +64,7 @@ func Activities(app core.App, trip *core.Record) []*bt.Activity {
 			Travellers:           r.GetStringSlice("travellers"),
 		}
 		_ = r.UnmarshalJSONField("metadata", &item.Metadata)
+		_ = r.UnmarshalJSONField("timezoneSource", &item.TimezoneSource)
 		_ = r.UnmarshalJSONField("cost", &item.Cost)
 		payload = append(payload, &item)
 	}
@@ -83,6 +85,7 @@ func Lodgings(app core.App, trip *core.Record) []*bt.Lodging {
 			Address:              r.GetString("address"),
 			StartDate:            r.GetDateTime("startDate"),
 			EndDate:              r.GetDateTime("endDate"),
+			Timezone:             r.GetString("timezone"),
 			ConfirmationCode:     r.GetString("confirmationCode"),
 			AttachmentReferences: r.GetStringSlice("attachmentReferences"),
 			Link:                 r.GetString("link"),
@@ -90,6 +93,7 @@ func Lodgings(app core.App, trip *core.Record) []*bt.Lodging {
 			Travellers:           r.GetStringSlice("travellers"),
 		}
 		_ = r.UnmarshalJSONField("metadata", &item.Metadata)
+		_ = r.UnmarshalJSONField("timezoneSource", &item.TimezoneSource)
 		_ = r.UnmarshalJSONField("cost", &item.Cost)
 		payload = append(payload, &item)
 	}
@@ -110,12 +114,15 @@ func Transportations(app core.App, trip *core.Record) []*bt.Transportation {
 			Destination:          r.GetString("destination"),
 			Departure:            r.GetDateTime("departureTime"),
 			Arrival:              r.GetDateTime("arrivalTime"),
+			DepartureTimezone:    r.GetString("departureTimezone"),
+			ArrivalTimezone:      r.GetString("arrivalTimezone"),
 			AttachmentReferences: r.GetStringSlice("attachmentReferences"),
 			Link:                 r.GetString("link"),
 			ExpenseId:            r.GetString("expenseId"),
 			Travellers:           r.GetStringSlice("travellers"),
 		}
 		_ = r.UnmarshalJSONField("metadata", &item.Metadata)
+		_ = r.UnmarshalJSONField("timezoneSource", &item.TimezoneSource)
 		_ = r.UnmarshalJSONField("cost", &item.Cost)
 		payload = append(payload, &item)
 	}
