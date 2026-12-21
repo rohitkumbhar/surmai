@@ -37,6 +37,11 @@ export const getTripAttachments = (tripId: string): Promise<Attachment[]> => {
   return readTripPart(tripId, 'attachments', () => fetchTripAttachments(tripId));
 };
 
+/** Gives a file a clearer name; the file itself is unchanged. */
+export const renameAttachment = (attachmentId: string, name: string): Promise<Attachment> => {
+  return pb.collection('trip_attachments').update<Attachment>(attachmentId, { name });
+};
+
 export const deleteAttachment = (attachmentId: string) => {
   return pb.collection('trip_attachments').delete(attachmentId);
 };

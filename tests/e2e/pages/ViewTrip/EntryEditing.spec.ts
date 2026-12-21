@@ -186,6 +186,24 @@ test.describe('Attachments', () => {
 
     await expect(page.getByText('No attachments yet')).toBeVisible();
   });
+
+  test('renames an attachment in place', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip();
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await new ViewTripPage(page).switchToTab('Attachments');
+
+    await page.locator('input[type="file"]').setInputFiles(pdf);
+    await expect(page.getByText(pdf.name)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Rename' }).click();
+    const field = page.getByRole('textbox', { name: 'File name' });
+    await field.fill('Lisbon hotel.pdf');
+    await field.press('Enter');
+
+    await expect(page.getByText('Lisbon hotel.pdf')).toBeVisible();
+    await expect(page.getByText(pdf.name)).toBeHidden();
+  });
 });
 
 test.describe('Notes', () => {

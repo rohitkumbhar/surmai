@@ -104,7 +104,13 @@ export {
   deleteLodgingAttachments,
 } from '@src/lib/api/pocketbase/lodgings.ts';
 
-export { getTripAttachments, deleteAttachment, uploadAttachments, getHtmlFile } from '@src/lib/api/pocketbase/attachments.ts';
+export {
+  getTripAttachments,
+  deleteAttachment,
+  renameAttachment,
+  uploadAttachments,
+  getHtmlFile,
+} from '@src/lib/api/pocketbase/attachments.ts';
 
 export {
   listExpenses,
