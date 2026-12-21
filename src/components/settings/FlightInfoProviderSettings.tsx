@@ -1,4 +1,4 @@
-import { Button, Card, Collapse, Group, PasswordInput, Select, Skeleton, Switch, Text } from '@mantine/core';
+import { Button, Group, PasswordInput, Select, Skeleton } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDeviceFloppy } from '@tabler/icons-react';
@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { getSettingsForKey, setSettingsForKey } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
@@ -100,55 +101,18 @@ export const FlightInfoProviderSettings = () => {
   }
 
   return (
-    <Card w={'100%'}>
-      <form onSubmit={form.onSubmit(handleSubmission)}>
-        <Group justify="space-between">
-          <div>
-            <Text>{t('enable_flight_info', 'Enable Flight Information Integration')}</Text>
-            <Text size="sm" c="dimmed">
-              {t('enable_flight_info_description', 'Allow loading of flight information from third party services')}
-            </Text>
-          </div>
-          <Switch
-            mb={'sm'}
-            onLabel="ON"
-            offLabel="OFF"
-            // label={t('enable_oauth2_action', 'Enable OAuth2 Login')}
-            size="lg"
-            key={form.key('enabled')}
-            {...form.getInputProps('enabled', { type: 'checkbox' })}
-          />
-        </Group>
-        <Collapse expanded={opened}>
-          <Group mt={'sm'}>
-            <Select
-              label={t('flight_info_provider', 'Flight Info Provider')}
-              description={t('flight_info_provider_desc', 'Select Flight Info Provider')}
-              miw={'200px'}
-              required
-              data={[
-                { value: 'adsbdb', label: 'adsbdb.com' },
-                { value: 'flightaware', label: 'flightaware.com' },
-              ]}
-              key={form.key('provider')}
-              {...form.getInputProps('provider')}
-            />
-
-            <PasswordInput
-              name={'apiKey'}
-              label={t('api_key', 'API Key')}
-              description={t('api_key_desc', 'API Key for the integration')}
-              required={apiKeyRequired}
-              withAsterisk={apiKeyRequired}
-              miw={'300px'}
-              key={form.key('apiKey')}
-              {...form.getInputProps('apiKey')}
-            />
-          </Group>
-        </Collapse>
-        <Group mt={'xl'} justify="space-between">
-          <div></div>
-          <Group>
+    <form onSubmit={form.onSubmit(handleSubmission)}>
+      <SettingCard
+        title={t('enable_flight_info', 'Enable Flight Information Integration')}
+        description={t(
+          'enable_flight_info_description',
+          'Allow loading of flight information from third party services'
+        )}
+        toggleKey={form.key('enabled')}
+        toggle={form.getInputProps('enabled', { type: 'checkbox' })}
+        expanded={opened}
+        actions={
+          <>
             <Button
               type={'submit'}
               w={'min-content'}
@@ -157,9 +121,35 @@ export const FlightInfoProviderSettings = () => {
             >
               {t('save', 'Save')}
             </Button>
-          </Group>
+          </>
+        }
+      >
+        <Group>
+          <Select
+            label={t('flight_info_provider', 'Flight Info Provider')}
+            description={t('flight_info_provider_desc', 'Select Flight Info Provider')}
+            miw={'200px'}
+            required
+            data={[
+              { value: 'adsbdb', label: 'adsbdb.com' },
+              { value: 'flightaware', label: 'flightaware.com' },
+            ]}
+            key={form.key('provider')}
+            {...form.getInputProps('provider')}
+          />
+
+          <PasswordInput
+            name={'apiKey'}
+            label={t('api_key', 'API Key')}
+            description={t('api_key_desc', 'API Key for the integration')}
+            required={apiKeyRequired}
+            withAsterisk={apiKeyRequired}
+            miw={'300px'}
+            key={form.key('apiKey')}
+            {...form.getInputProps('apiKey')}
+          />
         </Group>
-      </form>
-    </Card>
+      </SettingCard>
+    </form>
   );
 };

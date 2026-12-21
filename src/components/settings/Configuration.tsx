@@ -19,7 +19,7 @@ export const Configuration = () => {
   });
 
   return (
-    <Stack mt={'md'}>
+    <Stack>
       <div style={{ width: '100%', position: 'relative' }}>
         <LoadingOverlay
           visible={isPending}

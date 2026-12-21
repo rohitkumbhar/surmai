@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, Skeleton, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Skeleton, Stack, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconDeviceFloppy, IconShieldLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DEFAULT_TILE_ATTRIBUTION, DEFAULT_TILE_URL, isValidTileUrl } from '@src/components/maps/tiles.ts';
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { getSettingsForKey, setSettingsForKey } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
@@ -79,17 +80,27 @@ const MapTilesSettingsCard = () => {
   }
 
   return (
-    <Card w={'100%'} data-testid="map-settings">
-      <form onSubmit={form.onSubmit(save)}>
-        <Title order={5} fw={500}>
-          {t('map_settings', 'Maps')}
-        </Title>
-        <Text size="sm" c="dimmed" mb="sm">
-          {t(
-            'map_tiles_desc',
-            'Map images come from this tile server, which can see roughly where your users are looking. The default is OpenStreetMap; point it at a tile server you run or trust.'
-          )}
-        </Text>
+    <form onSubmit={form.onSubmit(save)} data-testid="map-settings">
+      <SettingCard
+        title={t('map_settings', 'Maps')}
+        description={t(
+          'map_tiles_desc',
+          'Map images come from this tile server, which can see roughly where your users are looking. The default is OpenStreetMap; point it at a tile server you run or trust.'
+        )}
+        actions={
+          <>
+            <Button
+              variant="subtle"
+              onClick={() => form.setValues({ url: DEFAULT_TILE_URL, attribution: DEFAULT_TILE_ATTRIBUTION })}
+            >
+              {t('map_tiles_use_default', 'Use OpenStreetMap')}
+            </Button>
+            <Button type="submit" leftSection={<IconDeviceFloppy size={14} />}>
+              {t('save', 'Save')}
+            </Button>
+          </>
+        }
+      >
         {tiles === null && (
           <Alert
             color="orange"
@@ -121,19 +132,8 @@ const MapTilesSettingsCard = () => {
           key={form.key('attribution')}
           {...form.getInputProps('attribution')}
         />
-        <Group mt="md" justify="flex-end">
-          <Button
-            variant="subtle"
-            onClick={() => form.setValues({ url: DEFAULT_TILE_URL, attribution: DEFAULT_TILE_ATTRIBUTION })}
-          >
-            {t('map_tiles_use_default', 'Use OpenStreetMap')}
-          </Button>
-          <Button type="submit" leftSection={<IconDeviceFloppy size={14} />}>
-            {t('save', 'Save')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
+      </SettingCard>
+    </form>
   );
 };
 
@@ -185,30 +185,25 @@ const PlacesExplorerSettingsCard = () => {
   }
 
   return (
-    <Card w={'100%'} data-testid="places-explorer-settings">
-      <form onSubmit={form.onSubmit(save)}>
-        <Group justify="space-between" align="flex-start">
-          <div>
-            <Title order={5} fw={500}>
-              {t('places_explorer', 'Destination explorer')}
-            </Title>
-            <Text size="sm" c="dimmed">
-              {t(
-                'places_explorer_desc',
-                'Lets users browse a destination for things to do and add them to a trip. Places come from OpenStreetMap through an Overpass server.'
-              )}
-            </Text>
-          </div>
-          <Switch
-            size="lg"
-            onLabel="ON"
-            offLabel="OFF"
-            aria-label={t('places_explorer_enable', 'Enable the destination explorer')}
-            key={form.key('enabled')}
-            {...form.getInputProps('enabled', { type: 'checkbox' })}
-          />
-        </Group>
-        <Alert mt="sm" variant="light" color="yellow" icon={<IconShieldLock />}>
+    <form onSubmit={form.onSubmit(save)} data-testid="places-explorer-settings">
+      <SettingCard
+        title={t('places_explorer', 'Destination explorer')}
+        description={t(
+          'places_explorer_desc',
+          'Lets users browse a destination for things to do and add them to a trip. Places come from OpenStreetMap through an Overpass server.'
+        )}
+        toggleKey={form.key('enabled')}
+        toggle={{
+          'aria-label': t('places_explorer_enable', 'Enable the destination explorer'),
+          ...form.getInputProps('enabled', { type: 'checkbox' }),
+        }}
+        actions={
+          <Button type="submit" leftSection={<IconDeviceFloppy size={14} />}>
+            {t('save', 'Save')}
+          </Button>
+        }
+      >
+        <Alert variant="light" color="yellow" icon={<IconShieldLock />}>
           {t(
             'places_explorer_privacy',
             'The Overpass server is sent the area around each destination users explore, from this server rather than their browsers. The default is the public overpass-api.de; run your own Overpass instance to keep this on your network.'
@@ -222,13 +217,8 @@ const PlacesExplorerSettingsCard = () => {
           key={form.key('overpassUrl')}
           {...form.getInputProps('overpassUrl')}
         />
-        <Group mt="md" justify="flex-end">
-          <Button type="submit" leftSection={<IconDeviceFloppy size={14} />}>
-            {t('save', 'Save')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
+      </SettingCard>
+    </form>
   );
 };
 

@@ -1,8 +1,9 @@
-import { Box, Button, Card, Grid, Text, Title } from '@mantine/core';
+import { Button, Stack, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { countAirlines, countAirports, countPlaces, loadAirlines, loadAirports, loadCities } from '@src/lib/api';
 import { clearLoadingNotification, showLoadingNotification } from '@src/lib/notifications.tsx';
 
@@ -104,84 +105,60 @@ export const Datasets = () => {
       },
     });
 
-  return (
-    <Card withBorder radius="md" p="xl" mt={'md'}>
-      <Title order={3} fw={500}>
-        {t('dataset_section', 'Datasets')}
-      </Title>
-      <Text fz="xs" c="dimmed" mt={3} mb="xl">
-        {t('dataset_section_description', 'Load available datasets')}
+  const loaded = (count: number, suffix: string) =>
+    count > 0 && (
+      <Text size="sm" c="dimmed" className="surmai-numbers">
+        {count.toLocaleString()} {suffix}
       </Text>
+    );
 
-      <Grid grow={false}>
-        <Grid.Col span={{ base: 12, sm: 12, md: 8, lg: 10 }}>
-          <div>
-            <Text>{t('world_places_dataset', 'World Places')}</Text>
-            <Text size="sm" c="dimmed">
-              {t(
-                'places_dataset_info',
-                'A list of possible destinations. This list requires a manual loading action since it may take a long time to load.'
-              )}
-            </Text>
-          </div>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 12, md: 4, lg: 2 }}>
-          {cityCount > 0 && (
-            <Box size="md">
-              <Button onClick={cityLoadConfirmationModal}>{t('reload_places', 'Reload Places')}</Button>
-              <Text size="sm" c="dimmed">
-                {cityCount}&nbsp;
-                {t('places_available_suffix', 'Places Available')}
-              </Text>
-            </Box>
-          )}
-          {cityCount === 0 && <Button onClick={cityLoadConfirmationModal}>{t('load_places', 'Load Places')}</Button>}
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, sm: 12, md: 8, lg: 10 }}>
-          <div>
-            <Text>{t('world_airports_dataset', 'World Airports')}</Text>
-            <Text size="sm" c="dimmed">
-              {t('airport_dataset_info', 'A list of medium and large airports around the world.')}
-            </Text>
-          </div>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 12, md: 4, lg: 2 }}>
-          {airportCount > 0 && (
-            <Text component={'div'} size="md">
-              {airportCount || 0}
-              <Text size="sm" c="dimmed">
-                {t('airports_available_suffix', 'Airports Available')}
-              </Text>
-            </Text>
-          )}
-          {airportCount === 0 && (
+  return (
+    <Stack>
+      <SettingCard
+        title={t('world_places_dataset', 'World Places')}
+        description={
+          <>
+            {t(
+              'places_dataset_info',
+              'A list of possible destinations. This list requires a manual loading action since it may take a long time to load.'
+            )}
+            {loaded(cityCount, t('places_available_suffix', 'Places Available'))}
+          </>
+        }
+        control={
+          <Button variant={cityCount > 0 ? 'default' : 'filled'} onClick={cityLoadConfirmationModal}>
+            {cityCount > 0 ? t('reload_places', 'Reload Places') : t('load_places', 'Load Places')}
+          </Button>
+        }
+      />
+      <SettingCard
+        title={t('world_airports_dataset', 'World Airports')}
+        description={
+          <>
+            {t('airport_dataset_info', 'A list of medium and large airports around the world.')}
+            {loaded(airportCount, t('airports_available_suffix', 'Airports Available'))}
+          </>
+        }
+        control={
+          airportCount === 0 && (
             <Button onClick={airportsLoadConfirmationModal}>{t('load_airports', 'Load Airports')}</Button>
-          )}
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, sm: 12, md: 8, lg: 10 }}>
-          <div>
-            <Text>{t('world_airline_dataset', 'World Airlines')}</Text>
-            <Text size="sm" c="dimmed">
-              {t('airline_dataset_info', 'A list of airlines around the world.')}
-            </Text>
-          </div>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 12, md: 4, lg: 2 }}>
-          {airlineCount > 0 && (
-            <Text component={'div'} size="md">
-              {airlineCount || 0}
-              <Text size="sm" c="dimmed">
-                {t('airlines_available_suffix', 'Airlines Available')}
-              </Text>
-            </Text>
-          )}
-          {airlineCount === 0 && (
+          )
+        }
+      />
+      <SettingCard
+        title={t('world_airline_dataset', 'World Airlines')}
+        description={
+          <>
+            {t('airline_dataset_info', 'A list of airlines around the world.')}
+            {loaded(airlineCount, t('airlines_available_suffix', 'Airlines Available'))}
+          </>
+        }
+        control={
+          airlineCount === 0 && (
             <Button onClick={airlinesLoadConfirmationModal}>{t('load_airlines', 'Load Airlines')}</Button>
-          )}
-        </Grid.Col>
-      </Grid>
-    </Card>
+          )
+        }
+      />
+    </Stack>
   );
 };
