@@ -9,13 +9,17 @@ const createPdf = vi.fn((_definition: unknown) => ({ download }));
 vi.mock('pdfmake/build/pdfmake', () => ({ default: { createPdf, vfs: {} } }));
 vi.mock('pdfmake/build/vfs_fonts', () => ({ default: { vfs: {} } }));
 
+// The English fallbacks, filled in as i18next would
 vi.mock('i18next', () => ({
-  default: { t: (_key: string, fallback: string) => fallback, language: 'en' },
+  default: {
+    t: (_key: string, fallback: string, options: Record<string, unknown> = {}) =>
+      fallback.replace(/{{\s*(\w+)\s*}}/g, (_match, name: string) => String(options[name] ?? '')),
+    language: 'en',
+  },
 }));
 
-const { downloadFullItinerary, downloadDailyItinerary } = await import(
-  '@src/components/trip/itinerary/pdfGenerator.ts'
-);
+const { downloadFullItinerary, downloadDailyItinerary } =
+  await import('@src/components/trip/itinerary/pdfGenerator.ts');
 
 const trip = {
   id: 'trip-1',
@@ -23,7 +27,10 @@ const trip = {
   description: 'A week off',
   startDate: '2026-07-04T00:00:00',
   endDate: '2026-07-07T00:00:00',
-  destinations: [{ id: 'pl-1', name: 'Paris' }, { id: 'pl-2', name: 'Versailles' }],
+  destinations: [
+    { id: 'pl-1', name: 'Paris' },
+    { id: 'pl-2', name: 'Versailles' },
+  ],
   participants: [{ name: 'Ada Lovelace' }, { name: 'Alan Turing' }],
 } as unknown as Trip;
 
@@ -57,19 +64,28 @@ const travellers = [{ id: 'tp-1', legalName: 'Ada Lovelace' }] as unknown as Tra
 const definition = (): TDocumentDefinitions => createPdf.mock.calls[0][0] as unknown as TDocumentDefinitions;
 const items = () => definition().content as unknown as Record<string, unknown>[];
 const fileName = () => download.mock.calls[0][0] as string;
+const everything = () => JSON.stringify(items());
 
 /** The index of the first content block mentioning `marker` anywhere inside it. */
 const indexOf = (marker: string) => items().findIndex((item) => JSON.stringify(item).includes(marker));
 
-const dayHeaders = () =>
+type DayTable = {
+  table: { headerRows: number; keepWithHeaderRows: number; dontBreakRows: boolean; body: unknown[][] };
+};
+
+/** Each day is a table whose header row is the day's heading. */
+const days = () =>
   items()
-    .filter((item) => {
-      const table = item.table as { body?: { style?: string; text?: string }[][][] } | undefined;
-      return table?.body?.[0]?.[0] !== undefined && (table.body[0][0] as { style?: string }).style === 'dayHeader';
-    })
+    .filter((item) => (item.table as { headerRows?: number } | undefined)?.headerRows === 1)
     .map((item) => {
-      const cell = (item.table as { body: { text: string }[][][] }).body[0][0] as unknown as { text: string };
-      return { text: cell.text, pageBreak: item.pageBreak };
+      const heading = (item as unknown as DayTable).table.body[0][0] as { columns: { text: string }[] };
+      return {
+        text: heading.columns[0].text,
+        aside: heading.columns[1].text,
+        rows: (item as unknown as DayTable).table.body.length - 1,
+        pageBreak: item.pageBreak,
+        block: JSON.stringify(item),
+      };
     });
 
 describe('downloadFullItinerary', () => {
@@ -77,49 +93,57 @@ describe('downloadFullItinerary', () => {
     vi.clearAllMocks();
   });
 
-  it('opens with the trip, its destinations and its travellers', () => {
+  it('opens with the trip, its dates, destinations and travellers', () => {
     downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
     expect(createPdf).toHaveBeenCalledTimes(1);
-    expect(items()[0]).toMatchObject({ text: 'Paris 2026', style: 'header' });
-    expect(items()[1]).toMatchObject({ text: 'A week off', style: 'subheader' });
-    expect(items()[2]).toMatchObject({ text: 'Jul 4, 2026 - Jul 7, 2026' });
-
+    expect(items()[0]).toMatchObject({ text: 'FULL ITINERARY' });
+    expect(items()[1]).toMatchObject({ text: 'Paris 2026' });
     // Destinations and participants can be stored as objects or bare strings.
-    expect(items()[indexOf('"Versailles"')]).toMatchObject({ ul: ['Paris', 'Versailles'] });
-    expect(items()[indexOf('Ada Lovelace, Alan Turing')]).toMatchObject({
-      text: 'Ada Lovelace, Alan Turing',
-    });
+    expect(items()[2]).toMatchObject({ text: 'Jul 4, 2026 – Jul 7, 2026  ·  3 nights  ·  Paris, Versailles' });
+    expect(items()[3]).toMatchObject({ text: 'Travelers: Ada Lovelace, Alan Turing' });
+    expect(items()[4]).toMatchObject({ text: 'A week off' });
     expect(fileName()).toBe('Paris 2026_Full_Itinerary.pdf');
   });
 
-  it('leaves out the destination and traveller sections when the trip has neither', () => {
-    downloadFullItinerary(
-      { ...trip, destinations: [], participants: [] } as unknown as Trip,
-      [],
-      [],
-      [],
-      undefined
-    );
+  it('leaves out the destinations and travellers when the trip has neither', () => {
+    downloadFullItinerary({ ...trip, destinations: [], participants: [] } as unknown as Trip, [], [], [], undefined);
 
-    expect(indexOf('Destinations')).toBe(-1);
+    expect(items()[2]).toMatchObject({ text: 'Jul 4, 2026 – Jul 7, 2026  ·  3 nights' });
     expect(indexOf('Travelers')).toBe(-1);
+  });
+
+  it('lists every day of the trip, saying when nothing is planned', () => {
+    downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+
+    expect(days().map((day) => day.text)).toEqual([
+      'Saturday, July 4, 2026',
+      'Sunday, July 5, 2026',
+      'Monday, July 6, 2026',
+      'Tuesday, July 7, 2026',
+    ]);
+    expect(days().map((day) => day.aside)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4  ·  Nothing planned']);
+    expect(days().every((day) => day.pageBreak === undefined)).toBe(true);
+  });
+
+  it('keeps a day heading with its first row, and never splits a row', () => {
+    downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+
+    const table = items().find((item) => JSON.stringify(item).includes('EA100')) as unknown as DayTable;
+    expect(table.table).toMatchObject({ headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true });
   });
 
   it('puts the events in order however they were passed in', () => {
     downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
-    const flightAt = indexOf('EA100');
-    const hotelAt = indexOf('Hotel Bristol');
-    const museumAt = indexOf('Musee d Orsay');
-
-    expect(flightAt).toBeGreaterThan(-1);
+    const all = everything();
     // 4 Jul 08:00 flight, 4 Jul 15:00 check-in, 5 Jul 10:00 museum.
-    expect(flightAt).toBeLessThan(hotelAt);
-    expect(hotelAt).toBeLessThan(museumAt);
+    expect(all.indexOf('EA100')).toBeGreaterThan(-1);
+    expect(all.indexOf('EA100')).toBeLessThan(all.indexOf('Check-In at Hotel Bristol'));
+    expect(all.indexOf('Check-In at Hotel Bristol')).toBeLessThan(all.indexOf('Musee d Orsay'));
   });
 
-  it('appends the notes on a new page, converted from their html', () => {
+  it('appends the notes, converted from their html', () => {
     downloadFullItinerary(
       { ...trip, notes: '<p>Bring an <strong>adapter</strong></p>' } as unknown as Trip,
       [],
@@ -129,7 +153,7 @@ describe('downloadFullItinerary', () => {
     );
 
     const notesAt = indexOf('"Notes"');
-    expect(items()[notesAt]).toMatchObject({ style: 'sectionHeader', pageBreak: 'before' });
+    expect(items()[notesAt]).toMatchObject({ text: 'Notes', bold: true });
     expect(JSON.stringify(items().slice(notesAt))).toContain('"bold":true');
     expect(JSON.stringify(items().slice(notesAt))).toContain('adapter');
   });
@@ -138,6 +162,20 @@ describe('downloadFullItinerary', () => {
     downloadFullItinerary(trip, [], [], [], undefined);
     expect(indexOf('"Notes"')).toBe(-1);
   });
+
+  it('numbers the pages and names the trip on every page after the first', () => {
+    downloadFullItinerary(trip, [flight], [], [], undefined);
+
+    const { header, footer, pageSize } = definition() as unknown as {
+      header: (page: number) => unknown;
+      footer: (page: number, pages: number) => unknown;
+      pageSize: string;
+    };
+    expect(header(1)).toBeNull();
+    expect(JSON.stringify(header(2))).toContain('Paris 2026');
+    expect(JSON.stringify(footer(2, 3))).toContain('Page 2 of 3');
+    expect(pageSize).toBe('A4');
+  });
 });
 
 describe('how each kind of entry is laid out', () => {
@@ -145,7 +183,7 @@ describe('how each kind of entry is laid out', () => {
     vi.clearAllMocks();
   });
 
-  it('labels a car rental by pickup and drop off rather than departure and arrival', () => {
+  it('shows a car rental where it is picked up and where it is returned', () => {
     const rental = {
       id: 'tr-9',
       type: 'rental_car',
@@ -153,22 +191,24 @@ describe('how each kind of entry is laid out', () => {
       destination: 'Gare de Lyon',
       departureTime: '2026-07-04T09:00:00',
       arrivalTime: '2026-07-06T18:00:00',
-      metadata: { rentalCompany: { name: 'Example Rentals' }, reservation: 'RC-5' },
+      metadata: { rentalCompany: { name: 'Example Rentals' }, confirmationCode: 'RC-5' },
     } as unknown as Transportation;
 
     downloadFullItinerary(trip, [rental], [], [], undefined, travellers);
 
-    const block = JSON.stringify(items()[indexOf('Example Rentals')]);
-    expect(block).toContain('CAR RENTAL');
-    expect(block).toContain('Pickup');
-    expect(block).toContain('Drop Off');
-    expect(block).toContain('Pickup Location: CDG Terminal 2');
+    const [pickup, between, dropOff] = days();
+    expect(pickup.block).toContain('CAR RENTAL');
+    expect(pickup.block).toContain('Pickup rental car from Example Rentals');
+    expect(pickup.block).toContain('CDG\u00a0Terminal\u00a02');
+    expect(pickup.block).toContain('RC-5');
+    // only on the days it is picked up and returned
+    expect(between.block).not.toContain('Example Rentals');
+    expect(dropOff.block).toContain('Return rental car to Example Rentals');
     // A bare string stands in for a place that was never looked up.
-    expect(block).toContain('Drop Off Location: Gare de Lyon');
-    expect(block).toContain('Confirmation Code: RC-5');
+    expect(dropOff.block).toContain('Gare\u00a0de\u00a0Lyon');
   });
 
-  it('heads other journeys with their own type', () => {
+  it('labels other journeys with their own type and their details', () => {
     const train = {
       id: 'tr-8',
       type: 'train',
@@ -183,8 +223,8 @@ describe('how each kind of entry is laid out', () => {
 
     const block = JSON.stringify(items()[indexOf('Eurostar')]);
     expect(block).toContain('TRAIN');
-    expect(block).toContain('Provider: Eurostar');
-    expect(block).toContain('Reservation: EU-42');
+    expect(block).toContain('Gare du Nord to St Pancras');
+    expect(block).toContain('Confirmation\u00a0Code\u00a0EU-42');
   });
 
   it('names the travellers an entry is for, and only them', () => {
@@ -194,7 +234,7 @@ describe('how each kind of entry is laid out', () => {
     ] as unknown as TravellerProfile[];
 
     downloadFullItinerary(
-      trip,
+      { ...trip, participants: [] } as unknown as Trip,
       [{ ...flight, travellers: ['tp-2'] } as unknown as Transportation],
       [],
       [],
@@ -206,6 +246,16 @@ describe('how each kind of entry is laid out', () => {
     expect(block).toContain('Alan Turing');
     expect(block).not.toContain('Ada Lovelace');
   });
+
+  it('says which night of a stay it is on the nights in between', () => {
+    downloadFullItinerary(trip, [], [hotel], [], undefined, travellers);
+
+    const [checkIn, night, checkOut] = days();
+    expect(checkIn.block).toContain('Check-In at Hotel Bristol');
+    expect(night.block).toContain('Stay at Hotel Bristol');
+    expect(night.block).toContain('Night\u00a02\u00a0of\u00a02');
+    expect(checkOut.block).toContain('Check-Out from Hotel Bristol');
+  });
 });
 
 describe('downloadDailyItinerary', () => {
@@ -213,11 +263,11 @@ describe('downloadDailyItinerary', () => {
     vi.clearAllMocks();
   });
 
-  it('gives every day with something on it a header, and skips the empty ones', () => {
+  it('gives every day with something on it a heading, and skips the empty ones', () => {
     downloadDailyItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
     // The trip runs 4 to 7 July; nothing happens on the 7th.
-    expect(dayHeaders().map((h) => h.text)).toEqual([
+    expect(days().map((day) => day.text)).toEqual([
       'Saturday, July 4, 2026',
       'Sunday, July 5, 2026',
       'Monday, July 6, 2026',
@@ -228,7 +278,7 @@ describe('downloadDailyItinerary', () => {
   it('starts each day after the first on a new page', () => {
     downloadDailyItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
-    expect(dayHeaders().map((h) => h.pageBreak)).toEqual([undefined, 'before', 'before']);
+    expect(days().map((day) => day.pageBreak)).toEqual([undefined, 'before', 'before']);
   });
 
   it('repeats a stay on every day it covers, including the days in between', () => {
@@ -236,15 +286,15 @@ describe('downloadDailyItinerary', () => {
 
     // Check-in on the 4th, a night on the 5th with neither end on that day,
     // and check-out on the 6th.
-    expect(dayHeaders()).toHaveLength(3);
-    expect(items().filter((item) => JSON.stringify(item).includes('Hotel Bristol'))).toHaveLength(3);
+    expect(days()).toHaveLength(3);
+    expect(days().filter((day) => day.block.includes('Hotel Bristol'))).toHaveLength(3);
   });
 
   it('shows an activity only on the day it starts', () => {
     downloadDailyItinerary(trip, [], [], [museum], undefined, travellers);
 
-    expect(dayHeaders().map((h) => h.text)).toEqual(['Sunday, July 5, 2026']);
-    expect(items().filter((item) => JSON.stringify(item).includes('Musee d Orsay'))).toHaveLength(1);
+    expect(days().map((day) => day.text)).toEqual(['Sunday, July 5, 2026']);
+    expect(days()[0].rows).toBe(1);
   });
 
   it('shows an overnight journey on both the day it leaves and the day it lands', () => {
@@ -256,14 +306,14 @@ describe('downloadDailyItinerary', () => {
 
     downloadDailyItinerary(trip, [overnight], [], [], undefined, travellers);
 
-    expect(dayHeaders().map((h) => h.text)).toEqual(['Sunday, July 5, 2026', 'Monday, July 6, 2026']);
+    expect(days().map((day) => day.text)).toEqual(['Sunday, July 5, 2026', 'Monday, July 6, 2026']);
   });
 
-  it('produces only the heading when nothing falls inside the trip', () => {
+  it('produces only the trip heading when nothing falls inside the trip', () => {
     downloadDailyItinerary(trip, [], [], [], undefined);
 
-    expect(dayHeaders()).toHaveLength(0);
-    expect(items()[3]).toMatchObject({ text: 'Daily Itinerary', style: 'sectionHeader' });
+    expect(days()).toHaveLength(0);
+    expect(items()[0]).toMatchObject({ text: 'DAILY ITINERARY' });
     expect(download).toHaveBeenCalledTimes(1);
   });
 });
