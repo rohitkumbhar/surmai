@@ -90,6 +90,21 @@ const MapTilesSettingsCard = () => {
             'Map images come from this tile server, which can see roughly where your users are looking. The default is OpenStreetMap; point it at a tile server you run or trust.'
           )}
         </Text>
+        {tiles === null && (
+          <Alert
+            color="orange"
+            variant="light"
+            mb="sm"
+            icon={<IconShieldLock size={18} />}
+            title={t('map_tiles_not_chosen', 'No tile server chosen yet')}
+          >
+            {t(
+              'map_tiles_not_chosen_desc',
+              'Maps load their pictures from {{host}} until you choose. Save to keep it on purpose, or enter a server you run or trust.',
+              { host: 'tile.openstreetmap.org' }
+            )}
+          </Alert>
+        )}
         <TextInput
           label={t('map_tiles_url', 'Tile URL template')}
           description={t('map_tiles_url_desc', 'For example https://tile.openstreetmap.org/{z}/{x}/{y}.png')}
