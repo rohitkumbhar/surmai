@@ -203,7 +203,7 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
           {tripTravellerProfiles.length > 0 ? (
             <div className={classes.chips}>
               {tripTravellerProfiles.map((profile) => (
-                <TravellerCard key={profile.id} profile={profile} />
+                <TravellerCard key={profile.id} profile={profile} tripEnd={trip.endDate} />
               ))}
             </div>
           ) : (

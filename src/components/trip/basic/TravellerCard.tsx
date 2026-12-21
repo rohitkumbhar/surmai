@@ -1,14 +1,18 @@
-import { Avatar, Modal, Text, UnstyledButton } from '@mantine/core';
+import { Avatar, Modal, Text, Tooltip, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import { t } from 'i18next';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { TravellerProfileForm } from '@src/components/traveller/TravellerProfileForm.tsx';
 import { TravellerProfileModal } from '@src/components/traveller/TravellerProfileModal.tsx';
 import classes from '@src/components/trip/basic/Chip.module.css';
 import { updateTravellerProfile, uploadTravellerAttachments } from '@src/lib/api/index.ts';
+import { passportStatus, travelPassport } from '@src/lib/passports.ts';
 
 import type { NewTravellerProfile, TravellerProfile } from '@src/types/trips.ts';
 
@@ -21,7 +25,21 @@ const getInitials = (name: string) => {
     .slice(0, 2);
 };
 
-export const TravellerCard = ({ profile }: { profile: TravellerProfile }) => {
+export const TravellerCard = ({ profile, tripEnd }: { profile: TravellerProfile; tripEnd?: string }) => {
+  const { isMobile } = useSurmaiContext();
+  // the passport they would travel on, checked against the end of the trip
+  const passport = travelPassport(profile.passports);
+  const passportState = passport && tripEnd ? passportStatus(passport, dayjs(tripEnd)) : undefined;
+  const passportWarning =
+    passport && (passportState === 'expired' || passportState === 'expiring')
+      ? t(passportState === 'expired' ? 'passport_expires_during_trip' : 'passport_expires_after_trip', {
+          defaultValue:
+            passportState === 'expired'
+              ? 'Passport expires {{date}}, before this trip ends'
+              : 'Passport expires {{date}}, within 6 months of this trip',
+          date: dayjs(passport.expiryDate).format('ll'),
+        })
+      : undefined;
   const [viewOpened, { open: openView, close: closeView }] = useDisclosure(false);
   const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure(false);
   const queryClient = useQueryClient();
@@ -65,6 +83,19 @@ export const TravellerCard = ({ profile }: { profile: TravellerProfile }) => {
             {profile.legalName}
           </Text>
         </span>
+        {passportWarning && (
+          <Tooltip label={passportWarning}>
+            <span
+              style={{
+                display: 'inline-flex',
+                color: `var(--mantine-color-${passportState === 'expired' ? 'red' : 'orange'}-7)`,
+              }}
+            >
+              <IconAlertTriangle size={15} stroke={1.8} aria-hidden />
+              <VisuallyHidden>{passportWarning}</VisuallyHidden>
+            </span>
+          </Tooltip>
+        )}
       </UnstyledButton>
 
       <TravellerProfileModal
@@ -81,7 +112,13 @@ export const TravellerCard = ({ profile }: { profile: TravellerProfile }) => {
         }
       />
 
-      <Modal opened={editOpened} onClose={closeEdit} title={t('edit_profile', 'Edit Profile')}>
+      <Modal
+        opened={editOpened}
+        onClose={closeEdit}
+        title={t('edit_traveller', 'Edit {{name}}', { name: profile.legalName })}
+        size="lg"
+        fullScreen={isMobile}
+      >
         <TravellerProfileForm
           initialValues={profile}
           onSubmit={(data, files) => updateMutation.mutate({ data, files })}

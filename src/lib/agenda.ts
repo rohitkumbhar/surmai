@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 
+import { PASSPORT_VALIDITY_MONTHS, travelPassport } from '@src/lib/passports.ts';
 import { tripDays } from '@src/lib/tripPhase.ts';
 
 import type { Activity, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
@@ -133,14 +134,10 @@ export type TodoItem =
   | { kind: 'missing_confirmation'; transportation: Transportation }
   | { kind: 'no_transportation' };
 
-/** Many countries ask for a passport that is still valid this long after arrival. */
-export const PASSPORT_VALIDITY_MONTHS = 6;
-
+/** When the passport a traveler would travel on runs out, if it says. */
 const passportExpiry = (traveller: TravellerProfile) => {
-  const value = traveller.additionalFields?.find((field) => field.key === 'passport_expiry_date')?.value?.trim();
-  if (!value) return undefined;
-  const expiry = dayjs(value);
-  return expiry.isValid() ? expiry : undefined;
+  const passport = travelPassport(traveller.passports);
+  return passport?.expiryDate ? dayjs(passport.expiryDate).endOf('day') : undefined;
 };
 
 /**

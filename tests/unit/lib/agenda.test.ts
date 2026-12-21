@@ -108,7 +108,7 @@ describe('tripTodos', () => {
         id,
         legalName: id,
         email: '',
-        additionalFields: [{ key: 'passport_expiry_date', label: 'Passport Expiry Date', value: expiry }],
+        passports: [{ id: `${id}-1`, number: 'X1', expiryDate: expiry }],
       }) as TravellerProfile;
     const todos = tripTodos(
       { trip },
@@ -116,5 +116,18 @@ describe('tripTodos', () => {
       now
     );
     expect(todos.map((todo) => todo.kind)).toEqual(['passport_expired', 'passport_expiring']);
+  });
+
+  it('checks the passport someone would travel on, not one they have renewed', () => {
+    const renewed = {
+      id: 'r',
+      legalName: 'Renewed',
+      email: '',
+      passports: [
+        { id: 'old', number: 'OLD1', expiryDate: '2026-11-01' },
+        { id: 'new', number: 'NEW1', expiryDate: '2036-11-01' },
+      ],
+    } as TravellerProfile;
+    expect(tripTodos({ trip }, [renewed], now).filter((todo) => todo.kind.startsWith('passport'))).toEqual([]);
   });
 });
