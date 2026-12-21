@@ -122,7 +122,8 @@ export const saveAllTrips = async () => {
 
   const today = dayjs().format('YYYY-MM-DD');
   for (const trip of trips) {
-    if (trip.endDate >= today || saved.has(trip.id)) {
+    // listAllTrips gives the end as this browser's end of the trip's last day
+    if (dayjs(trip.endDate).format('YYYY-MM-DD') >= today || saved.has(trip.id)) {
       // A trip just synced is being saved already
       await saveTrip(trip.id, { orRunning: true }).catch((error) => console.log('Could not save trip', trip.id, error));
     }

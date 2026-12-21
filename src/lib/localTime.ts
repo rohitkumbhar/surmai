@@ -130,3 +130,29 @@ export const minutesBetween = (
   }
   return to.diff(from, 'minute');
 };
+
+/*
+  A trip's first and last days. startDay and endDay hold them stored like
+  every other date: the day at midnight, written as UTC. The legacy startDate
+  and endDate, which older apps read and write, are the browser's local
+  midnight and end of day as instants. The server keeps the two in step; see
+  backend/tripdates.
+*/
+
+/** The stored form of the local day a date picker or a legacy date is on. */
+export const toStoredDay = (date: string | Date | Dayjs | undefined | null): string | undefined => {
+  if (!date) {
+    return undefined;
+  }
+  const day = dayjs(date);
+  return day.isValid() ? day.format('YYYY-MM-DD[T00:00:00Z]') : undefined;
+};
+
+/** The local midnight in this browser of a stored day, as an instant. */
+export const dayStart = (storedDay: string) => dayjs(wallPart(storedDay).slice(0, 10)).startOf('day').toISOString();
+
+/** The last moment of a stored day in this browser, as an instant. */
+export const dayEnd = (storedDay: string) => dayjs(wallPart(storedDay).slice(0, 10)).endOf('day').toISOString();
+
+/** The YYYY-MM-DD of a stored day. */
+export const dayString = (storedDay: string) => wallPart(storedDay).slice(0, 10);

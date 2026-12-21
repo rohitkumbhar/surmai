@@ -41,10 +41,19 @@ describe('startDateInYearFilter', () => {
     vi.unstubAllEnvs();
   });
 
-  it('starts and ends the year at midnight in the browser timezone', () => {
+  it('matches the first day of a trip, the same in every browser', () => {
+    for (const zone of ['Asia/Dhaka', 'America/Los_Angeles']) {
+      vi.stubEnv('TZ', zone);
+      expect(startDateInYearFilter('trip.startDate', '2027')).toContain(
+        'trip.startDay != "" && trip.startDay >= "2027-01-01 00:00:00.000Z" && trip.startDay < "2028-01-01 00:00:00.000Z"'
+      );
+    }
+  });
+
+  it('falls back to the saved start, at midnight in the browser timezone', () => {
     vi.stubEnv('TZ', 'Asia/Dhaka');
-    expect(startDateInYearFilter('startDate', '2027')).toBe(
-      'startDate >= "2026-12-31 18:00:00.000Z" && startDate < "2027-12-31 18:00:00.000Z"'
+    expect(startDateInYearFilter('startDate', '2027')).toContain(
+      '(startDay = "" && startDate >= "2026-12-31 18:00:00.000Z" && startDate < "2027-12-31 18:00:00.000Z")'
     );
   });
 });

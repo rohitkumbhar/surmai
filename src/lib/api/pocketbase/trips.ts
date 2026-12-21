@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { dayEnd, dayStart, dayString, toStoredDay } from '@src/lib/localTime.ts';
 import { asReadOnly, readTripPart, readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrip, getSavedTripList, removeSavedTrip } from '@src/lib/offline/savedData.ts';
 import { queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
@@ -21,12 +22,44 @@ import type { ClientResponseError } from 'pocketbase';
 
 const trips = pb.collection('trips');
 
-export const createTrip = async (data: NewTrip) => {
-  return (await trips.create(data)) as Trip;
+/*
+  The rest of the app reads startDate and endDate as this browser's local
+  midnight and end of day. A trip's days are the same everywhere, so those
+  are set from the days, which shows a trip created in Paris on the same days
+  in New York. A trip whose days the server has not worked out yet is read as
+  it was saved.
+*/
+export const withLocalDates = <T extends Trip>(trip: T): T => {
+  if (!trip?.startDay || !trip?.endDay) {
+    return trip;
+  }
+  return { ...trip, startDate: dayStart(trip.startDay), endDate: dayEnd(trip.endDay) };
 };
 
-export const fetchTrip = (tripId: string): Promise<Trip> => {
-  return trips.getOne<Trip>(tripId);
+/*
+  Sends the days along with the dates an older app would have sent, so both
+  this app and older ones read the trip right.
+*/
+const withDays = <T extends Partial<Trip>>(data: T): T => {
+  const days: Partial<Trip> = {};
+  if (data.startDate) {
+    days.startDay = toStoredDay(data.startDate);
+  }
+  if (data.endDate) {
+    days.endDay = toStoredDay(data.endDate);
+  }
+  return { ...data, ...days };
+};
+
+/** The last day of a trip, YYYY-MM-DD, for comparing with today. */
+const lastDay = (trip: Trip) => (trip.endDay ? dayString(trip.endDay) : String(trip.endDate));
+
+export const createTrip = async (data: NewTrip) => {
+  return withLocalDates((await trips.create(withDays(data))) as Trip);
+};
+
+export const fetchTrip = async (tripId: string): Promise<Trip> => {
+  return withLocalDates(await trips.getOne<Trip>(tripId));
 };
 
 export const getTrip = async (tripId: string): Promise<Trip> => {
@@ -34,7 +67,10 @@ export const getTrip = async (tripId: string): Promise<Trip> => {
     // Parts of a saved trip can be changed offline, so it keeps the access the server gave
     return await readWithFallback(
       () => fetchTrip(tripId),
-      async () => (await getSavedTrip(tripId))?.trip,
+      async () => {
+        const saved = (await getSavedTrip(tripId))?.trip;
+        return saved && withLocalDates(saved);
+      },
       tripId
     );
   } catch (error) {
@@ -48,45 +84,58 @@ export const getTrip = async (tripId: string): Promise<Trip> => {
 
 const savedTrips = async (include: (endDate: string) => boolean) => {
   const list = await getSavedTripList();
-  return list?.filter((trip) => include(String(trip.endDate))).map(asReadOnly);
+  return list
+    ?.filter((trip) => include(lastDay(trip)))
+    .map(asReadOnly)
+    .map(withLocalDates);
 };
+
+// Today, here, against each trip's last day. A trip whose days were never
+// worked out is compared by its saved end, as before.
+const endsFromToday = (today: string) =>
+  `(endDay != "" && endDay >= "${today}") || (endDay = "" && endDate >= "${today}")`;
+const endedBefore = (today: string) => `(endDay != "" && endDay < "${today}") || (endDay = "" && endDate < "${today}")`;
 
 export const listUpcomingTrips = async (): Promise<Trip[]> => {
   const threshold = dayjs().format('YYYY-MM-DD');
-  return readWithFallback(
+  const list = await readWithFallback(
     () =>
       trips.getFullList<Trip>({
-        sort: 'startDate',
-        filter: `endDate >= "${threshold}"`,
+        sort: 'startDay,startDate',
+        filter: endsFromToday(threshold),
       }),
     () => savedTrips((endDate) => endDate >= threshold)
   );
+  return list.map(withLocalDates);
 };
 
 export const listPastTrips = async (): Promise<Trip[]> => {
   const threshold = dayjs().format('YYYY-MM-DD');
-  return readWithFallback(
+  const list = await readWithFallback(
     () =>
       trips.getFullList<Trip>({
-        sort: '-endDate',
-        filter: `endDate < "${threshold}"`,
+        sort: '-endDay,-endDate',
+        filter: endedBefore(threshold),
       }),
     async () => (await savedTrips((endDate) => endDate < threshold))?.reverse()
   );
+  return list.map(withLocalDates);
 };
 
 export const listAllTrips = async (): Promise<Trip[]> => {
-  return trips.getFullList<Trip>({
-    sort: '-startDate',
+  const list = await trips.getFullList<Trip>({
+    sort: '-startDay,-startDate',
   });
+  return list.map(withLocalDates);
 };
 
 export const listTripsByYear = async (year: string): Promise<Trip[]> => {
   const filter = startDateInYearFilter('startDate', year);
-  return trips.getFullList<Trip>({
-    sort: '-startDate',
+  const list = await trips.getFullList<Trip>({
+    sort: '-startDay,-startDate',
     filter,
   });
+  return list.map(withLocalDates);
 };
 
 export const fetchCollaborators = (tripId: string): Promise<User[]> => {
@@ -100,7 +149,7 @@ export const listCollaborators = ({ tripId }: { tripId: string }): Promise<User[
 };
 
 export const updateTrip = (tripId: string, data: Trip) => {
-  return trips.update(tripId, data);
+  return trips.update(tripId, withDays(data));
 };
 
 export const deleteTrip = (tripId: string) => {

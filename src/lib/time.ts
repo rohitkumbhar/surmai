@@ -69,10 +69,17 @@ export const yearRange = (year: string): [Dayjs, Dayjs] => {
   return [start, start.add(1, 'year')];
 };
 
+// Trips that start in a year, by their first day, the same everywhere. A trip whose days
+// the server has not worked out yet is matched by its saved start, as before.
 export const startDateInYearFilter = (field: string, year: string) => {
   const [start, end] = yearRange(year);
   const format = (date: Dayjs) => date.toISOString().replace('T', ' ');
-  return `${field} >= "${format(start)}" && ${field} < "${format(end)}"`;
+  const dayField = field.replace(/startDate$/, 'startDay');
+  const next = String(Number(year) + 1);
+  return (
+    `(${dayField} != "" && ${dayField} >= "${year}-01-01 00:00:00.000Z" && ${dayField} < "${next}-01-01 00:00:00.000Z")` +
+    ` || (${dayField} = "" && ${field} >= "${format(start)}" && ${field} < "${format(end)}")`
+  );
 };
 
 export const formatDate = (_locale: string, input: string) => {

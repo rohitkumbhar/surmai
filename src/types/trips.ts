@@ -27,6 +27,10 @@ export type Trip = Entity & {
   notes?: string;
   startDate: string;
   endDate: string;
+  /** The first and last days, stored like other dates; see src/lib/localTime.ts. */
+  startDay?: string;
+  endDay?: string;
+  daysSource?: string;
   coverImage?: string;
   participants?: Participant[];
   destinations?: Place[];
