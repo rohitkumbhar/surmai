@@ -1,0 +1,227 @@
+/* Budget, categories and currencies side by side */
+.strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
+  margin-bottom: var(--mantine-spacing-sm);
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cell {
+  padding: 12px 14px;
+  min-width: 0;
+
+  & + & {
+    border-inline-start: 1px solid var(--surmai-border);
+
+    @media (max-width: $mantine-breakpoint-md) {
+      border-inline-start: 0;
+      border-top: 1px solid var(--surmai-border);
+    }
+  }
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+  margin-bottom: 6px;
+}
+
+.big {
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.stack {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surmai-surface-2);
+  gap: 2px;
+
+  span {
+    display: block;
+    height: 100%;
+    min-width: 3px;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mantine-font-size-xs);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-inline-end: 5px;
+}
+
+.currencies {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mantine-font-size-sm);
+
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto 40px;
+    gap: 8px;
+    align-items: baseline;
+    text-align: end;
+  }
+
+  li > span:first-child {
+    text-align: start;
+  }
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 12px 14px;
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+}
+
+.tableWrap {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  overflow: hidden;
+}
+
+.table {
+  --table-border-color: var(--surmai-border);
+
+  th {
+    white-space: nowrap;
+  }
+
+  td {
+    vertical-align: top;
+  }
+
+  /* On a phone each expense is a small block instead of a wide row */
+  @media (max-width: $mantine-breakpoint-sm) {
+    thead {
+      display: none;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'name amount actions'
+        'date category actions'
+        'details details details';
+      padding: 6px 4px;
+    }
+
+    .row td {
+      padding: 2px 8px;
+      border: 0;
+    }
+  }
+}
+
+.date {
+  white-space: nowrap;
+  grid-area: date;
+  font-size: var(--mantine-font-size-sm);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.name {
+  grid-area: name;
+  min-width: 0;
+
+  & > * + * {
+    margin-inline-start: 6px;
+  }
+}
+
+.category {
+  grid-area: category;
+}
+
+.details {
+  grid-area: details;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 10px;
+}
+
+.amount {
+  grid-area: amount;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.actions {
+  grid-area: actions;
+  width: 1%;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+
+  &[data-active] {
+    color: var(--mantine-color-text);
+  }
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

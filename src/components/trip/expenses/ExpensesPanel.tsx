@@ -1,11 +1,21 @@
-import { Alert, Button, Card, Grid, Group, Loader, Select, Text } from '@mantine/core';
-import { IconAlertTriangle, IconCloudUpload, IconDownload, IconPlus } from '@tabler/icons-react';
+import { Alert, Button, Group, Loader, Select, Table, Text, TextInput, UnstyledButton } from '@mantine/core';
+import {
+  IconAlertTriangle,
+  IconArrowDown,
+  IconArrowUp,
+  IconArrowsSort,
+  IconCloudUpload,
+  IconDownload,
+  IconPlus,
+  IconSearch,
+} from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { ExpenseCard } from '@src/components/trip/expenses/ExpenseCard.tsx';
 import { ExpenseFormModal } from '@src/components/trip/expenses/ExpenseFormModal.tsx';
+import { ExpenseRow } from '@src/components/trip/expenses/ExpenseRow.tsx';
+import classes from '@src/components/trip/expenses/Expenses.module.css';
 import { ExpenseStatCards } from '@src/components/trip/expenses/ExpenseStatCards.tsx';
 import { useTripExpenses } from '@src/components/trip/expenses/useTripExpenses.ts';
 
@@ -23,7 +33,9 @@ export const ExpensesPanel = ({
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
-  const [sortBy, setSortBy] = useState<'date' | 'category' | 'amount' | null>(null);
+  const [sortBy, setSortBy] = useState<'date' | 'name' | 'category' | 'amount' | null>(null);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const { isMobile } = useSurmaiContext();
 
@@ -70,7 +82,15 @@ export const ExpensesPanel = ({
     setSelectedExpense(null);
   };
 
-  const sortedExpenses = [...(convertedExpenses || [])].sort((a, b) => {
+  const needle = search.trim().toLowerCase();
+  const filteredExpenses = (convertedExpenses || []).filter(
+    (expense) =>
+      (!categoryFilter || (expense.category || 'other') === categoryFilter) &&
+      (!needle || `${expense.name} ${expense.notes || ''}`.toLowerCase().includes(needle))
+  );
+  const filtering = !!needle || !!categoryFilter;
+
+  const sortedExpenses = [...filteredExpenses].sort((a, b) => {
     if (!sortBy) return 0;
 
     let comparison = 0;
@@ -78,6 +98,8 @@ export const ExpensesPanel = ({
       const dateA = a.occurredOn ? new Date(a.occurredOn).getTime() : 0;
       const dateB = b.occurredOn ? new Date(b.occurredOn).getTime() : 0;
       comparison = dateA - dateB;
+    } else if (sortBy === 'name') {
+      comparison = (a.name || '').localeCompare(b.name || '');
     } else if (sortBy === 'category') {
       const catA = a.category || '';
       const catB = b.category || '';
@@ -130,48 +152,80 @@ export const ExpensesPanel = ({
     );
   });
 
-  return (
-    <>
-      <Group justify="space-between" align="center" mt="md" mb="md" p={0}>
-        <Select
-          label={t('sort_by', 'Sort by')}
-          placeholder={t('select_sort', 'Select sorting')}
-          value={sortBy ? `${sortBy}-${sortDirection}` : null}
-          onChange={(value) => {
-            if (value) {
-              const [column, direction] = value.split('-') as ['date' | 'category' | 'amount', 'asc' | 'desc'];
-              setSortBy(column);
-              setSortDirection(direction);
+  // A column header sorts by it; another click turns the order round
+  const sortHeader = (column: 'date' | 'name' | 'category' | 'amount', label: string, end = false) => {
+    const active = sortBy === column;
+    const Icon = !active ? IconArrowsSort : sortDirection === 'asc' ? IconArrowUp : IconArrowDown;
+    return (
+      <Table.Th
+        aria-sort={active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
+        style={end ? { textAlign: 'end' } : undefined}
+      >
+        <UnstyledButton
+          className={classes.sort}
+          data-active={active || undefined}
+          onClick={() => {
+            if (active) {
+              setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
             } else {
-              setSortBy(null);
-              setSortDirection('asc');
+              setSortBy(column);
+              setSortDirection(column === 'name' || column === 'category' ? 'asc' : 'desc');
             }
           }}
-          data={[
-            { value: 'date-asc', label: `${t('date', 'Date')} (${t('ascending', 'Ascending')})` },
-            { value: 'date-desc', label: `${t('date', 'Date')} (${t('descending', 'Descending')})` },
-            { value: 'category-asc', label: `${t('category', 'Category')} (${t('ascending', 'Ascending')})` },
-            { value: 'category-desc', label: `${t('category', 'Category')} (${t('descending', 'Descending')})` },
-            { value: 'amount-asc', label: `${t('amount', 'Amount')} (${t('ascending', 'Ascending')})` },
-            { value: 'amount-desc', label: `${t('amount', 'Amount')} (${t('descending', 'Descending')})` },
-          ]}
-          clearable
-          style={{ maxWidth: 300 }}
-        />
-        <Group>
-          {trip.canUpdate && (
-            <Button leftSection={<IconPlus size={16} />} onClick={openModalForAdd}>
-              {t('add_expense', 'Add Expense')}
-            </Button>
+        >
+          {label}
+          <Icon size={13} aria-hidden />
+        </UnstyledButton>
+      </Table.Th>
+    );
+  };
+
+  const total = (convertedExpenses || []).length;
+
+  return (
+    <>
+      <Group justify="space-between" align="center" mt="sm" mb="sm" gap="xs">
+        <Group gap="xs" wrap="wrap">
+          <TextInput
+            size="sm"
+            leftSection={<IconSearch size={15} />}
+            placeholder={t('expenses_filter', 'Filter by name or notes')}
+            aria-label={t('expenses_filter', 'Filter by name or notes')}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            w={{ base: 'calc(55% - 4px)', xs: 240 }}
+          />
+          <Select
+            size="sm"
+            placeholder={t('expenses_all_categories', 'All categories')}
+            aria-label={t('category', 'Category')}
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            clearable
+            data={Object.entries(EXPENSE_CATEGORY_DATA).map(([value, { label }]) => ({ value, label }))}
+            w={{ base: 'calc(45% - 4px)', xs: 190 }}
+          />
+          {filtering && (
+            <Text size="xs" c="dimmed">
+              {t('expenses_showing', '{{shown}} of {{total}}', { shown: sortedExpenses.length, total })}
+            </Text>
           )}
+        </Group>
+        <Group gap="xs">
           <Button
+            size="sm"
             leftSection={<IconDownload size={16} />}
-            variant="outline"
+            variant="default"
             onClick={downloadExpensesCsv}
             disabled={isLoading || !convertedExpenses?.length}
           >
             {t('download_csv', 'Download CSV')}
           </Button>
+          {trip.canUpdate && (
+            <Button size="sm" leftSection={<IconPlus size={16} />} onClick={openModalForAdd}>
+              {t('add_expense', 'Add Expense')}
+            </Button>
+          )}
         </Group>
       </Group>
 
@@ -217,27 +271,57 @@ export const ExpensesPanel = ({
 
       {isLoading ? (
         <Group justify="center" p="xl">
-          <Loader size="lg" />
+          <Loader type="dots" />
         </Group>
-      ) : sortedExpenses.length === 0 ? (
-        <Card withBorder p="xl">
-          <Text c="dimmed" ta="center">
+      ) : total === 0 ? (
+        <div className={classes.empty}>
+          <Text c="dimmed" size="sm">
             {t('no_expenses', 'No expenses yet')}
           </Text>
-        </Card>
+          {trip.canUpdate && (
+            <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} onClick={openModalForAdd}>
+              {t('add_expense_first', 'Add the first one')}
+            </Button>
+          )}
+        </div>
       ) : (
-        <Grid gap="sm">
-          {sortedExpenses.map((exp) => (
-            <Grid.Col key={exp.id} span={{ base: 12, sm: 6, md: 4 }}>
-              <ExpenseCard
-                expense={exp}
-                attachments={expenseAttachmentsMap[exp.id] || []}
-                categoryData={EXPENSE_CATEGORY_DATA}
-                onEdit={() => openModalForEdit(exp)}
-              />
-            </Grid.Col>
-          ))}
-        </Grid>
+        <div className={classes.tableWrap}>
+          <Table className={classes.table} verticalSpacing={6} highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                {sortHeader('date', t('date', 'Date'))}
+                {sortHeader('name', t('name', 'Name'))}
+                {sortHeader('category', t('category', 'Category'))}
+                <Table.Th>{t('expense_details', 'Details')}</Table.Th>
+                {sortHeader('amount', t('amount', 'Amount'), true)}
+                <Table.Th>
+                  <span className={classes.hidden}>{t('actions', 'Actions')}</span>
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {sortedExpenses.map((exp) => (
+                <ExpenseRow
+                  key={exp.id}
+                  expense={exp}
+                  attachments={expenseAttachmentsMap[exp.id] || []}
+                  categoryData={EXPENSE_CATEGORY_DATA}
+                  tripTravellers={tripTravellers}
+                  onEdit={() => openModalForEdit(exp)}
+                />
+              ))}
+              {sortedExpenses.length === 0 && (
+                <Table.Tr>
+                  <Table.Td colSpan={6}>
+                    <Text size="sm" c="dimmed">
+                      {t('expenses_none_match', 'No expenses match the filter.')}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              )}
+            </Table.Tbody>
+          </Table>
+        </div>
       )}
 
       <ExpenseFormModal
