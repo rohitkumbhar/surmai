@@ -43,3 +43,19 @@ export const formatTripDates = (trip: Pick<Trip, 'startDate' | 'endDate'>) => {
   }
   return `${start.format('ll')} – ${end.format('ll')}`;
 };
+
+export type CalendarSpan = { years: number; months: number; days: number };
+
+/**
+ * The time from one day to a later one in calendar years, months and days, the
+ * way people say it: Jan 31 to Mar 1 is one month and one day.
+ */
+export const calendarSpan = (from: Dayjs, to: Dayjs): CalendarSpan => {
+  let cursor = from.startOf('day');
+  const end = to.startOf('day');
+  const years = end.diff(cursor, 'year');
+  cursor = cursor.add(years, 'year');
+  const months = end.diff(cursor, 'month');
+  cursor = cursor.add(months, 'month');
+  return { years, months, days: end.diff(cursor, 'day') };
+};
