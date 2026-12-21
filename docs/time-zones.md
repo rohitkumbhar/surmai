@@ -235,34 +235,39 @@ Each phase ships on its own and leaves the data readable by the one before it.
 ### Retiring the legacy trip dates
 
 `trips.startDate` and `endDate` are the only fields this work deprecates. Booking times keep their fields, and the zones
-in booking `metadata` stay, since that is what the place and airport pickers save. The legacy trip dates go over three
-releases, and the API keeps them longer than the database does:
+in booking `metadata` stay, since that is what the place and airport pickers save.
 
-1. **The release with this work: keep both, in step.** The server keeps the days and the legacy dates in step in both
-   directions, as described in "Trip dates".
-2. **The next release: stop needing them.**
-   - Make `startDate` and `endDate` optional; the hook already fills them from the days for a client that sends only
-     days.
-   - The web app sends only days.
-   - Add indexes on `startDay` and `endDay`, which the lists sort and filter by, next to the existing `endDate` index.
-   - Log a warning, with the client, whenever a trip is saved with legacy dates and no days. Surmai has no telemetry,
-     so this is how an instance owner can tell whether older apps, scripts or other tools still write them.
-   - Exports keep the legacy dates, worked out from the days, so older Surmai versions can import new archives.
-3. **A later release, once those warnings have stopped: drop the columns.**
+The web app is Surmai's only client, and the server serves it, so a page loaded fresh always matches the server. The one
+case to handle is a page left open, or an installed app left running, while the server is upgraded: it keeps running
+the old code. The app uses vite-plugin-pwa's own update helper for that (`src/lib/offline/appUpdates.ts`): it checks
+for a new version when the page is looked at again, when the connection comes back and once an hour, and the service
+worker, in `autoUpdate` mode, takes over and reloads the page once, with nothing to click. Changes made offline wait on
+the device and are sent after the reload. There is no version protocol between the app and the server.
+
+That makes two releases enough:
+
+1. **The release with this work:** keep both, in step, as described in "Trip dates", and ship the update helper.
+2. **The next release: drop the columns.**
    - The migration refuses to run while any trip has no days.
    - It copies the original values into a small hidden table before dropping the columns, so the down migration
      restores them exactly.
-   - Drop the columns and the `endDate` index.
-   - The API keeps answering with `startDate` and `endDate`, worked out from the days, and keeps accepting them on
-     writes, turning them into days, so older scripts and MCP clients keep working.
+   - Drop `startDate`, `endDate` and the `endDate` index, and add indexes on `startDay` and `endDay`.
    - Remove every fallback for trips without days: in the trip API, the list and year filters, `tripdates.Days`, the
      yearly expense summary, the email importer's trip matcher and the calendar export.
-4. **Later still, as its own announced API change:** stop giving and accepting the legacy dates in the API, and delete
-   the hidden copy.
+   - Exports write only days. Importing an old archive keeps reading its `startDate` and `endDate` into days, for good.
 
-Two things stay for good: importing an old archive reads its `startDate` and `endDate` into days, and the archive
-format keeps reading them. The old helper names `fakeAsUtcString` and `convertSavedToBrowserDate` are code, not data,
-and go in phase 4 when the forms move onto the shared helpers.
+What this leaves uncovered, and why it is acceptable:
+
+- **A page from the first release, in the minutes before it reloads.** Its writes still save the days, since PocketBase
+  ignores the fields it no longer has. Its trip lists fail, because their filters fall back to `endDate`, until the
+  reload a moment later. Leaving that fallback out of the first release's filters would avoid even this.
+- **An instance served over plain HTTP.** Browsers only run service workers over HTTPS or on localhost, so a page left
+  open there does not reload by itself. Every fresh load is current, and a page left open has the same brief list
+  failure until it is reloaded.
+- **A page from before the first release**, which has no update helper, would have to stay open across two upgrades.
+
+The old helper names `fakeAsUtcString` and `convertSavedToBrowserDate` are code, not data, and go in phase 4 when the
+forms move onto the shared helpers.
 
 ### Keeping the Z
 
