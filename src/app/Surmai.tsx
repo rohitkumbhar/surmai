@@ -11,6 +11,7 @@ import { buildRouter } from '@src/app/routes.tsx';
 import { SurmaiContext } from '@src/app/SurmaiContext.tsx';
 import { buildTheme } from '@src/app/theme.ts';
 import i18n from '@src/lib/i18n.ts';
+import { useAppUpdates } from '@src/lib/offline/appUpdates.ts';
 import { useReachable } from '@src/lib/offline/connectivity.ts';
 
 import type { SiteSettings } from '@src/types/settings.ts';
@@ -20,6 +21,7 @@ export const SurmaiApp = ({ settings }: { settings: SiteSettings }) => {
   const reachable = useReachable();
   const theme = buildTheme(primaryColor);
   const isMobile = useMediaQuery('(max-width: 50em)');
+  useAppUpdates();
 
   const value = {
     ...settings,
