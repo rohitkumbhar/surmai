@@ -16,23 +16,13 @@ import { McpServerSettings } from '@src/components/settings/McpServerSettings.ts
 import { ThirdPartyIntegrations } from '@src/components/settings/ThirdPartyIntegrations.tsx';
 import { UserList } from '@src/components/settings/UserList.tsx';
 
-import type { Icon } from '@tabler/icons-react';
-import type { TFunction } from 'i18next';
-import type { ComponentType } from 'react';
+import type { PageSection, PageSectionGroup } from '@src/components/util/SectionedPage.tsx';
 
 export type SettingsGroup = 'people' | 'data';
 
-export type SettingsSection = {
-  /** The page's hash for this section: /settings#users */
-  id: string;
-  group: SettingsGroup;
-  icon: Icon;
-  label: (t: TFunction) => string;
-  description: (t: TFunction) => string;
-  component: ComponentType;
-};
+export type SettingsSection = PageSection<SettingsGroup>;
 
-export const settingsGroups: { id: SettingsGroup; label: (t: TFunction) => string }[] = [
+export const settingsGroups: PageSectionGroup<SettingsGroup>[] = [
   { id: 'people', label: (t) => t('settings_group_people', 'People') },
   { id: 'data', label: (t) => t('settings_group_data', 'Data & services') },
 ];

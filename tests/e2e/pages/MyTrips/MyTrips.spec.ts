@@ -82,7 +82,7 @@ test.describe('My Trips', () => {
 
     await page.getByRole('region', { name: 'Get set up' }).getByRole('link', { name: 'Add', exact: true }).click();
     await expect(page).toHaveURL(/\/profile#travel_info$/);
-    await expect(page.getByRole('heading', { name: 'My Travel Info' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Travel Info', exact: true })).toBeVisible();
   });
 
   test('offers to start a trip when there are none', async ({ page, user, signIn }) => {
