@@ -1,28 +1,30 @@
 import { Text, Tooltip } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import classes from '@src/components/home/Home.module.css';
+import { placeOnStrip } from '@src/components/home/yearStripLayout.ts';
 import { formatTripDates, tripPhase } from '@src/lib/tripPhase.ts';
 
 import type { Trip } from '@src/types/trips.ts';
 
 const MONTHS = 12;
 
-/** Lanes so that trips that overlap in time sit on different rows. */
-const lanes = (trips: Trip[]) => {
-  const ends: dayjs.Dayjs[] = [];
-  return trips.map((trip) => {
-    const start = dayjs(trip.startDate);
-    let lane = ends.findIndex((end) => end.isBefore(start, 'day'));
-    if (lane === -1) lane = ends.length;
-    // A short trip's name runs past its bar, so keep the lane free for it too
-    const labelDays = Math.ceil(trip.name.length * 3.2) + 4;
-    const end = dayjs(trip.endDate);
-    ends[lane] = end.isAfter(start.add(labelDays, 'day')) ? end : start.add(labelDays, 'day');
-    return lane;
-  });
+// A bar's padding and border either side of its name, and the space kept between names
+const BAR_PADDING = 14;
+const NAME_GAP = 8;
+
+let canvas: HTMLCanvasElement | undefined;
+
+/** How wide a trip's name is in the bar's font, measured rather than guessed. */
+const nameWidth = (name: string, font: string) => {
+  canvas = canvas || document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) return name.length * 7;
+  context.font = font;
+  return context.measureText(name).width;
 };
 
 /**
@@ -37,11 +39,26 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
   const span = end.diff(start, 'day');
   const offset = (value: dayjs.Dayjs) => (Math.min(Math.max(value.diff(start, 'day'), 0), span) / span) * 100;
 
+  const { ref: stripRef, width: stripWidth } = useElementSize();
+
   const shown = trips
     .filter((trip) => dayjs(trip.endDate).isAfter(start) && dayjs(trip.startDate).isBefore(end))
     .sort((a, b) => dayjs(a.startDate).valueOf() - dayjs(b.startDate).valueOf());
-  const lane = lanes(shown);
-  const laneCount = Math.max(...lane, 0) + 1;
+  // The days a name covers depend on how wide the strip is: three times as
+  // many on a phone as on a desktop
+  const pxPerDay = (stripWidth || 900) / span;
+  const font = `650 11px ${typeof document === 'undefined' ? 'sans-serif' : getComputedStyle(document.body).fontFamily}`;
+  const day = (value: dayjs.Dayjs) => Math.min(Math.max(value.diff(start, 'day'), 0), span);
+  const placement = placeOnStrip(
+    shown.map((trip) => ({
+      start: day(dayjs(trip.startDate).startOf('day')),
+      end: day(dayjs(trip.endDate).startOf('day').add(1, 'day')),
+      labelDays: (nameWidth(trip.name, font) + BAR_PADDING) / pxPerDay,
+    })),
+    span,
+    NAME_GAP / pxPerDay
+  );
+  const laneCount = Math.max(...placement.map((place) => place.lane), 0) + 1;
 
   // Weekends from today to the end of the window that no trip touches
   let weekends = 0;
@@ -66,7 +83,7 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
           {t('year_strip_free_weekends', '{{free}} of {{weekends}} weekends without a trip', { free, weekends })}
         </Text>
       </header>
-      <div className={classes.strip} style={{ ['--lanes' as string]: laneCount }}>
+      <div ref={stripRef} className={classes.strip} style={{ ['--lanes' as string]: laneCount }}>
         {Array.from({ length: MONTHS }, (_, index) => {
           const month = start.add(index, 'month');
           return (
@@ -92,9 +109,22 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
                 className={classes.bar}
                 data-phase={phase}
                 aria-label={`${trip.name}, ${formatTripDates(trip)}`}
-                style={{ left: `${left}%`, width: `max(${right - left}%, 24px)`, top: `${20 + lane[index] * 28}px` }}
+                style={{
+                  // a short bar is 24px wide, and stays on the strip at its far end
+                  left: `min(${left}%, calc(100% - 24px))`,
+                  width: `max(${right - left}%, 24px)`,
+                  top: `${20 + placement[index].lane * 28}px`,
+                }}
               >
-                <span>{trip.name}</span>
+                <span
+                  style={
+                    placement[index].labelShift > 0
+                      ? { marginInlineStart: `${-placement[index].labelShift * pxPerDay}px` }
+                      : undefined
+                  }
+                >
+                  {trip.name}
+                </span>
               </Link>
             </Tooltip>
           );
