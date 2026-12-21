@@ -1,8 +1,27 @@
-import { Anchor, Avatar, Button, Card, CloseButton, Modal, NavLink, Skeleton, Text, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Avatar,
+  Button,
+  Card,
+  CloseButton,
+  Modal,
+  NavLink,
+  Skeleton,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { openConfirmModal } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconChevronLeft, IconChevronRight, IconPlus, IconSearch } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPlus,
+  IconSearch,
+  IconShieldLock,
+} from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -278,13 +297,20 @@ export const TravellerProfileList = () => {
     />
   );
 
+  // Passport numbers are the most sensitive thing Surmai keeps, so say plainly who sees them
   const privacy = (
-    <Text size="sm" c="dimmed" mb="sm">
+    <Alert
+      variant="light"
+      color="blue"
+      mb="md"
+      icon={<IconShieldLock size={18} />}
+      title={t('traveller_profiles_privacy_title', 'Who can see these profiles')}
+    >
       {t(
         'traveller_profiles_privacy',
         'Passports and ID numbers stay on this server. A profile is seen only by the person who made it, the people they let manage it, and the traveler.'
       )}
-    </Text>
+    </Alert>
   );
 
   const form = (
