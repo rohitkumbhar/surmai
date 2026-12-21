@@ -1,4 +1,4 @@
-import { Box, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -12,6 +12,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { BeforeYouGoCard } from '@src/components/home/BeforeYouGoCard.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { InvitationsCard } from '@src/components/home/InvitationsCard.tsx';
+import { NextTripCard } from '@src/components/home/NextTripCard.tsx';
 import { TravelStatsCard } from '@src/components/home/TravelStatsCard.tsx';
 import { TripNowCard } from '@src/components/home/TripNowCard.tsx';
 import { UpNextCard } from '@src/components/home/UpNextCard.tsx';
@@ -152,29 +153,6 @@ export const MyTrips = () => {
       ? `${nextTrip.name} · ${phaseLabel(nextTrip)}`
       : t('home_no_trip_planned', 'No trip planned yet');
 
-  const planCard = (
-    <Card withBorder className={classes.plan}>
-      <Group wrap="nowrap" gap="sm">
-        <div className={classes.icon}>
-          <IconPlus size={18} />
-        </div>
-        <div className={classes.rowText}>
-          <Text fw={600} size="sm">
-            {upcomingTrips.length === 0
-              ? t('plan_next_trip', 'Plan your next trip')
-              : t('plan_a_trip', 'Plan a trip')}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {t('plan_a_trip_desc', 'Start from the dates and where you are going')}
-          </Text>
-        </div>
-        <Button size="compact-md" disabled={offline} onClick={startTrip}>
-          {t('start_new_trip', 'New Trip')}
-        </Button>
-      </Group>
-    </Card>
-  );
-
   return (
     <Box>
       <Header>
@@ -205,10 +183,17 @@ export const MyTrips = () => {
       )}
 
       <div className={classes.layout}>
-        {upNext && (
+        {upNext ? (
           <div className={classes.next}>
             <UpNextCard event={upNext} />
           </div>
+        ) : (
+          nextTrip &&
+          underway.length === 0 && (
+            <div className={classes.next}>
+              <NextTripCard trip={nextTrip} />
+            </div>
+          )
         )}
 
         {underway.length > 0 && (
@@ -226,7 +211,6 @@ export const MyTrips = () => {
             <BeforeYouGoCard trip={nextTrip} todos={tripTodos(nextTripEntries, nextTripTravellers)} />
           )}
           <TravelStatsCard />
-          {planCard}
         </div>
 
         <div className={classes.trips}>

@@ -66,7 +66,7 @@ test.describe('My Trips', () => {
     await expect(page.getByRole('region', { name: 'Upcoming Trips' }).getByText('No upcoming trips.')).toBeVisible();
     await expect(page.getByText('No trips in the past year.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'New Trip' }).first().click();
+    await page.getByRole('button', { name: 'New Trip' }).click();
     await expect(page).toHaveURL(/\/trips\/create/);
   });
 });

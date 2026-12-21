@@ -1,4 +1,4 @@
-import { Anchor, Badge, Box, Button, Card, Group, List, LoadingOverlay, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Anchor, Box, Button, Card, Group, LoadingOverlay, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconMap2, IconMapPinOff } from '@tabler/icons-react';
 import { useMemo } from 'react';
@@ -11,6 +11,7 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { SurmaiTileLayer } from '@src/components/maps/SurmaiTileLayer.tsx';
 import { ActivityExplorerModal } from '@src/components/trip/activities/ActivityExplorerModal.tsx';
 import { FitToPoints, TripEntryLayers } from '@src/components/trip/map/TripEntryLayers.tsx';
+import classes from '@src/components/trip/map/TripMap.module.css';
 import { boundsOf, destinationPositions, entryLink } from '@src/components/trip/map/tripMapData.ts';
 import { kindLabel, missingLabel } from '@src/components/trip/map/tripMapLabels.ts';
 import { ENTRY_COLORS, iconForEntry } from '@src/components/trip/map/tripMarkerIcons.ts';
@@ -34,21 +35,33 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
 
   const initialBounds = boundsOf(points);
 
+  const legend = (['transportation', 'lodging', 'activity'] as const).map((type) => (
+    <span key={type} className={classes.chip}>
+      <span className={classes.dot} style={{ background: ENTRY_COLORS[type] }} />
+      {type === 'transportation'
+        ? t('transportation_section_name', 'Transportation')
+        : type === 'lodging'
+          ? t('lodging_section_name', 'Lodging')
+          : t('activities', 'Activities')}
+    </span>
+  ));
+
   return (
     <Stack mt="sm" gap="sm">
       {canExplore && (
-        <>
-          <ActivityExplorerModal trip={trip} opened={explorerOpened} onClose={closeExplorer} onSuccess={() => {}} />
-          <Group justify="flex-end">
-            <Button variant="light" leftSection={<IconMap2 size={18} stroke={1.5} />} onClick={openExplorer}>
-              {t('activity_explore', 'Explore things to do')}
-            </Button>
-          </Group>
-        </>
+        <ActivityExplorerModal trip={trip} opened={explorerOpened} onClose={closeExplorer} onSuccess={() => {}} />
       )}
-      <Card withBorder p={0} pos="relative" style={{ overflow: 'hidden' }}>
-        <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ radius: 'sm', blur: 2 }} />
-        <Box h={{ base: '60vh', md: '65vh' }} mih={320} data-testid="trip-map">
+      <div className={classes.bar}>
+        <div className={classes.legend}>{legend}</div>
+        {canExplore && (
+          <Button variant="light" leftSection={<IconMap2 size={16} />} onClick={openExplorer}>
+            {t('activity_explore', 'Explore things to do')}
+          </Button>
+        )}
+      </div>
+      <Card withBorder p={0} className={classes.frame}>
+        <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ blur: 2 }} />
+        <Box className={classes.map} data-testid="trip-map">
           <MapContainer
             center={initialBounds ? initialBounds[0] : [20, 0]}
             zoom={initialBounds ? 10 : 2}
@@ -63,56 +76,44 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
         </Box>
       </Card>
 
-      <Group gap="xs">
-        {(['transportation', 'lodging', 'activity'] as const).map((type) => (
-          <Badge key={type} variant="dot" color={ENTRY_COLORS[type]} size="lg">
-            {type === 'transportation'
-              ? t('transportation_section_name', 'Transportation')
-              : type === 'lodging'
-                ? t('lodging_section_name', 'Lodging')
-                : t('activities', 'Activities')}
-          </Badge>
-        ))}
-      </Group>
-
       {!loading && mapData.unplaced.length > 0 && (
         <Card withBorder data-testid="trip-map-unplaced">
-          <Group gap="xs" mb="xs">
-            <ThemeIcon variant="light" color="gray" size="sm">
-              <IconMapPinOff size={14} />
-            </ThemeIcon>
-            <Title order={6}>{t('trip_map_not_on_map', 'Not on the map')}</Title>
+          <Group gap={6} mb={2}>
+            <IconMapPinOff size={14} color="var(--mantine-color-dimmed)" />
+            <Title order={3} className={classes.cardTitle}>
+              {t('trip_map_not_on_map', 'Not on the map')}
+            </Title>
           </Group>
-          <Text size="xs" c="dimmed" mb="sm">
+          <Text size="xs" c="dimmed" mb="xs">
             {t(
               'trip_map_not_on_map_desc',
               'These entries have no place with coordinates. Pick a place, airport or destination when editing them to show them here.'
             )}
           </Text>
-          <List spacing="xs" size="sm" listStyleType="none">
+          <div role="list">
             {mapData.unplaced.map((entry) => {
               const EntryIcon = iconForEntry(entry);
+              const color = ENTRY_COLORS[entry.entryType];
               return (
-                <List.Item
-                  key={`${entry.id}-${entry.missing}`}
-                  icon={
-                    <ThemeIcon variant="light" size="sm" color={ENTRY_COLORS[entry.entryType]}>
-                      <EntryIcon size={14} />
-                    </ThemeIcon>
-                  }
-                >
-                  <Group gap="xs" wrap="wrap">
-                    <Anchor component={Link} to={entryLink(tripId, entry)} size="sm">
+                <div role="listitem" key={`${entry.id}-${entry.missing}`} className={classes.row}>
+                  <div
+                    className={classes.icon}
+                    style={{ color, background: `color-mix(in srgb, ${color} 13%, transparent)` }}
+                  >
+                    <EntryIcon size={17} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <Anchor component={Link} to={entryLink(tripId, entry)} size="sm" fw={600} c="var(--mantine-color-text)">
                       {entry.name}
                     </Anchor>
                     <Text size="xs" c="dimmed">
                       {kindLabel(t, entry)} · {missingLabel(t, entry)}
                     </Text>
-                  </Group>
-                </List.Item>
+                  </div>
+                </div>
               );
             })}
-          </List>
+          </div>
         </Card>
       )}
 

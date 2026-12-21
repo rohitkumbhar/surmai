@@ -3,25 +3,23 @@ import {
   Alert,
   Badge,
   Box,
-  Button,
-  Divider,
   Group,
   Loader,
-  Paper,
   ScrollArea,
   Select,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
   ThemeIcon,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { IconAdjustments, IconMapPin, IconSearch, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { CATEGORIES } from '@src/components/trip/activities/explorer/categories.ts';
+import classes from '@src/components/trip/activities/explorer/Explorer.module.css';
 import { POICard } from '@src/components/trip/activities/explorer/POICard.tsx';
 
 import type { ExplorerState } from '@src/components/trip/activities/explorer/useExplorerState.ts';
@@ -33,45 +31,43 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
 
   if (!showPanel) {
     return (
-      <Paper shadow="lg" radius="md" p="xs" style={{ position: 'absolute', top: 12, left: 12, zIndex: 900 }}>
+      <div className={classes.reopen}>
         <Stack gap="xs" align="center">
           <Tooltip label={t('explorer_show_panel', 'Show search')} position="right">
-            <ActionIcon size="lg" radius="md" onClick={() => setShowPanel(true)} aria-label={t('explorer_show_panel', 'Show search')}>
+            <ActionIcon
+              size="lg"
+              radius="md"
+              variant="light"
+              onClick={() => setShowPanel(true)}
+              aria-label={t('explorer_show_panel', 'Show search')}
+            >
               <IconAdjustments size={18} />
             </ActionIcon>
           </Tooltip>
           {addedCount > 0 && (
-            <Badge size="lg" circle color="teal">
+            <Badge size="lg" circle>
               {addedCount}
             </Badge>
           )}
         </Stack>
-      </Paper>
+      </div>
     );
   }
 
   return (
-    <Paper
-      shadow="lg"
-      radius="md"
-      style={{
-        position: 'absolute',
-        top: 12,
-        left: 12,
-        bottom: 12,
-        width: 'min(380px, calc(100% - 24px))',
-        zIndex: 900,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        border: '1px solid var(--mantine-color-default-border)',
-      }}
-    >
+    <div className={classes.panel}>
+      <div className={classes.grabber} aria-hidden />
       <Group p="sm" pb={0} justify="space-between">
         <Text fw={700} size="sm">
           {t('explorer_search_and_filter', 'Search & filter')}
         </Text>
-        <ActionIcon variant="subtle" size="sm" onClick={() => setShowPanel(false)} aria-label={t('explorer_hide_panel', 'Hide search')}>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size="sm"
+          onClick={() => setShowPanel(false)}
+          aria-label={t('explorer_hide_panel', 'Hide search')}
+        >
           <IconX size={14} />
         </ActionIcon>
       </Group>
@@ -121,35 +117,28 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
       </Box>
 
       <Box p="sm">
-        <Text fw={600} size="xs" tt="uppercase" c="dimmed" mb={8} lh={1}>
-          {t('explorer_categories', 'Categories')}
-        </Text>
-        <SimpleGrid cols={2} spacing="xs">
+        <div className={classes.sectionLabel}>{t('explorer_categories', 'Categories')}</div>
+        <div className={classes.categories}>
           {CATEGORIES.map((category) => {
             const active = state.categories.includes(category.value);
             const CategoryIcon = category.icon;
             return (
-              <Button
+              <UnstyledButton
                 key={category.value}
-                fullWidth
-                variant={active ? 'filled' : 'light'}
-                color={category.color}
-                size="compact-sm"
+                className={classes.category}
                 aria-pressed={active}
                 onClick={() => state.toggleCategory(category.value)}
-                leftSection={<CategoryIcon size={15} />}
               >
+                <CategoryIcon size={15} color={active ? category.color : 'var(--mantine-color-dimmed)'} />
                 {t(category.labelKey, category.label)}
-              </Button>
+              </UnstyledButton>
             );
           })}
-        </SimpleGrid>
+        </div>
       </Box>
 
-      <Divider />
-
-      <ScrollArea flex={1} offsetScrollbars type="auto" px="sm" py="xs">
-        <Stack gap={8}>
+      <ScrollArea flex={1} offsetScrollbars type="auto" px="sm" py="xs" className={classes.results}>
+        <Stack gap={0}>
           {state.isFetching && (
             <Stack align="center" py="xl" gap="sm">
               <Loader size="md" type="dots" />
@@ -166,7 +155,7 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
           )}
 
           {!state.isFetching && !state.error && state.places.length > 0 && (
-            <Text size="xs" c="dimmed" fw={500}>
+            <Text size="xs" c="dimmed" fw={500} mb={2}>
               {t('explorer_results_count', '{{count}} places', { count: state.places.length })}
             </Text>
           )}
@@ -199,9 +188,7 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
         </Stack>
       </ScrollArea>
 
-      <Text size="xs" c="dimmed" p="xs" ta="center" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
-        {t('explorer_osm_credit', 'Places from OpenStreetMap contributors')}
-      </Text>
-    </Paper>
+      <div className={classes.credit}>{t('explorer_osm_credit', 'Places from OpenStreetMap contributors')}</div>
+    </div>
   );
 };

@@ -5,6 +5,7 @@ import { MapContainer, ZoomControl } from 'react-leaflet';
 
 import 'leaflet/dist/leaflet.css';
 import { SurmaiTileLayer } from '@src/components/maps/SurmaiTileLayer.tsx';
+import classes from '@src/components/trip/activities/explorer/Explorer.module.css';
 import { ExplorerView } from '@src/components/trip/activities/explorer/MapHelpers.tsx';
 import { POIMarkers } from '@src/components/trip/activities/explorer/POIMarkers.tsx';
 import { SearchPanel } from '@src/components/trip/activities/explorer/SearchPanel.tsx';
@@ -33,7 +34,7 @@ const ExplorerContent = ({ trip, onSuccess }: { trip: Trip; onSuccess: () => voi
   }
 
   return (
-    <Box style={{ position: 'absolute', inset: 0 }} data-testid="explorer-map">
+    <Box style={{ position: 'absolute', inset: 0 }} data-testid="explorer-map" className={classes.explorer}>
       {state.viewMoved && (
         <Button
           style={{
@@ -90,15 +91,15 @@ export const ActivityExplorerModal = ({
       opened={opened}
       onClose={onClose}
       title={
-        <Group gap="sm">
-          <ThemeIcon size="lg" radius="md" variant="light">
-            <IconMap2 size={20} />
-          </ThemeIcon>
+        <Group gap="sm" wrap="nowrap">
+          <div className={classes.titleIcon}>
+            <IconMap2 size={18} />
+          </div>
           <div>
-            <Title order={4} lh={1.2}>
+            <Title order={2} fz="md" fw={700} lh={1.2}>
               {t('explorer_title', 'Explore things to do')}
             </Title>
-            <Text size="xs" c="dimmed">
+            <Text fz={13} c="dimmed" lh={1.3}>
               {trip.name}
             </Text>
           </div>
@@ -108,8 +109,8 @@ export const ActivityExplorerModal = ({
       styles={{
         content: { height: '100%', display: 'flex', flexDirection: 'column' },
         body: { flex: 1, position: 'relative', overflow: 'hidden' },
-        header: { borderBottom: '1px solid var(--mantine-color-default-border)' },
       }}
+      classNames={{ header: classes.header }}
     >
       {opened && <ExplorerContent trip={trip} onSuccess={onSuccess} />}
     </Modal>

@@ -22,17 +22,25 @@ const useNow = () => {
   return now;
 };
 
-const Countdown = ({ to }: { to: dayjs.Dayjs }) => {
+export const Countdown = ({ to, daysOnly = false }: { to: dayjs.Dayjs; daysOnly?: boolean }) => {
   const { t } = useTranslation();
   const now = useNow();
   const minutes = Math.max(to.diff(now, 'minute'), 0);
+  // In whole days, count calendar days, as "In 173 days" elsewhere does
+  const calendarDays = Math.max(to.startOf('day').diff(now.startOf('day'), 'day'), 0);
   const units = [
     { value: Math.floor(minutes / 1440), label: t('countdown_days', 'days') },
     { value: Math.floor((minutes % 1440) / 60), label: t('countdown_hours', 'hrs') },
     { value: minutes % 60, label: t('countdown_minutes', 'min') },
   ];
-  // Hide the days once they run out, but always show hours and minutes
-  const shown = units[0].value === 0 ? units.slice(1) : units;
+  // Hide the days once they run out, but always show hours and minutes. Weeks
+  // ahead, the hours are noise.
+  const shown =
+    units[0].value === 0
+      ? units.slice(1)
+      : daysOnly && units[0].value > 1
+        ? [{ ...units[0], value: calendarDays }]
+        : units;
 
   return (
     <div className={`${classes.countdown} surmai-numbers`} role="timer" aria-label={to.from(now)}>

@@ -1,4 +1,4 @@
-import { Anchor, Stack, Text } from '@mantine/core';
+import { Button, Stack, Text } from '@mantine/core';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Marker, Polyline, Popup, useMap } from 'react-leaflet';
@@ -77,10 +77,10 @@ export const TripEntryLayers = ({
       <Marker key={marker.key} position={marker.position} icon={markerIconFor(marker)} title={marker.name}>
         <Popup>
           <Stack gap={4} miw={200}>
-            <Text size="xs" c="dimmed" tt="uppercase" fw={700} component="div">
+            <Text size="xs" c="dimmed" tt="uppercase" fw={700} lts="0.06em" component="div">
               {kindLabel(t, marker)}
             </Text>
-            <Text fw={700} size="sm" component="div">
+            <Text fw={600} size="sm" component="div">
               {marker.name}
             </Text>
             {marker.placeName && marker.placeName !== marker.name && (
@@ -91,9 +91,16 @@ export const TripEntryLayers = ({
             )}
             <EntryTime entry={marker} />
             {showLinks && (
-              <Anchor component={Link} to={entryLink(tripId, marker)} size="xs">
+              <Button
+                component={Link}
+                to={entryLink(tripId, marker)}
+                size="compact-xs"
+                variant="light"
+                mt={4}
+                style={{ alignSelf: 'flex-start' }}
+              >
                 {t('trip_map_open_entry', 'Open in trip')}
-              </Anchor>
+              </Button>
             )}
           </Stack>
         </Popup>

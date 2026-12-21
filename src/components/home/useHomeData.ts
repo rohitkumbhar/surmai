@@ -9,8 +9,9 @@ import { tripPhase } from '@src/lib/tripPhase.ts';
 import type { TripEntries } from '@src/lib/agenda.ts';
 import type { Activity, Lodging, Transportation, Trip } from '@src/types/trips.ts';
 
-// The home page looks closely at the trips under way and the next few. Further
-// out than this, a trip is listed but its bookings are not loaded.
+// The home page looks closely at the trips under way, the next few and the
+// next one. Further out than this, a trip is listed but its bookings are not
+// loaded.
 const FOCUS_DAYS = 120;
 const FOCUS_TRIPS = 3;
 
@@ -23,6 +24,8 @@ export const useHomeData = () => {
   const upcoming = useQuery<Trip[]>({ queryKey: ['upcoming_trips'], queryFn: listUpcomingTrips });
   const past = useQuery<Trip[]>({ queryKey: ['past_trips'], queryFn: listPastTrips });
 
+  const nextTrip = (upcoming.data || []).find((trip) => dayjs(trip.startDate).isAfter(dayjs()));
+
   const focusTrips = useMemo(() => {
     const trips = upcoming.data || [];
     const underway = trips.filter((trip) => tripPhase(trip).phase === 'underway');
@@ -32,8 +35,10 @@ export const useHomeData = () => {
         return phase.phase === 'upcoming' && phase.daysUntil <= FOCUS_DAYS;
       })
       .slice(0, FOCUS_TRIPS);
-    return [...underway, ...soon];
-  }, [upcoming.data]);
+    // The next trip, however far off, so there is something to get ready for
+    const next = nextTrip && !soon.includes(nextTrip) ? [nextTrip] : [];
+    return [...underway, ...soon, ...next];
+  }, [upcoming.data, nextTrip]);
 
   const entryQueries = useQueries({
     queries: focusTrips.flatMap((trip) => [
@@ -59,8 +64,6 @@ export const useHomeData = () => {
   const agenda = useMemo(() => buildAgenda(entries), [focusTrips, dataKey]);
 
   const underway = focusTrips.filter((trip) => tripPhase(trip).phase === 'underway');
-  const nextTrip = (upcoming.data || []).find((trip) => dayjs(trip.startDate).isAfter(dayjs()));
-
   return {
     upcoming,
     past,

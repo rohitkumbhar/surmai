@@ -15,6 +15,12 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'next' 'now' 'side' 'trips' 'recent';
   }
+
+  /* With nothing for the side column, the trips take the whole width */
+  &:not(:has(.side > *)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'next' 'now' 'trips' 'recent';
+  }
 }
 
 .next {
@@ -87,8 +93,10 @@
   color: var(--surmai-accent);
 }
 
-/* Up next */
+/* Up next, or the next trip */
 .hero {
+  background-size: cover;
+  background-position: center;
   position: relative;
   overflow: hidden;
   color: var(--mantine-color-white);
@@ -115,6 +123,19 @@
   @media (max-width: $mantine-breakpoint-sm) {
     padding: var(--mantine-spacing-md);
   }
+}
+
+/* A cover photo under a shade, so the white text stays readable */
+.heroCover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 12, 18, 0.25) 0%, rgba(10, 12, 18, 0.75) 100%);
+}
+
+.heroContent {
+  position: relative;
+  z-index: 1;
 }
 
 .heroEyebrow {
@@ -291,12 +312,6 @@
   @media (max-width: $mantine-breakpoint-xs) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-.plan {
-  border: 1px dashed var(--mantine-primary-color-4);
-  background: transparent;
-  box-shadow: none;
 }
 
 .stat {
