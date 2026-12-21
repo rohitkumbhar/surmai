@@ -455,6 +455,7 @@
   "mcp_server_off_desc": "An administrator has to turn on the MCP server in the site settings before you can create tokens. Tokens you already have stop working while it is off.",
   "mcp_server_save_failed": "The setting could not be changed",
   "mcp_server_saved": "MCP server settings saved",
+  "mcp_server_section_desc": "Let assistants that users choose read their trips",
   "mcp_timezone_change": "Change your time zone",
   "mcp_timezone_profile": "Assistants see the times of journeys, stays and activities as local times at each place, as Surmai shows them. Trip start and end dates use the time zone in your preferences, {{timezone}}.",
   "mcp_timezone_unset": "Assistants see the times of journeys, stays and activities as local times at each place, as Surmai shows them. You have not set a time zone in your preferences, so trip start and end dates use UTC and can be a day off.",

@@ -3,7 +3,6 @@ import { IconAi } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { ImportBookingsConfiguration } from '@src/components/settings/ImportBookingsConfiguration.tsx';
-import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { OpenAIEndpointConfiguration } from '@src/components/settings/OpenAIEndpointConfiguration.tsx';
 
 export const AssistantConfiguration = () => {
@@ -33,7 +32,6 @@ export const AssistantConfiguration = () => {
       </Card>
       <OpenAIEndpointConfiguration />
       <ImportBookingsConfiguration />
-      <McpServerSettings />
     </Stack>
   );
 };

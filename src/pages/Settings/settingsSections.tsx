@@ -2,6 +2,7 @@ import {
   IconDatabase,
   IconKey,
   IconPlugConnected,
+  IconRobot,
   IconSparkles,
   IconSpeakerphone,
   IconUsers,
@@ -11,6 +12,7 @@ import { Announcements } from '@src/components/settings/Announcements.tsx';
 import { AssistantConfiguration } from '@src/components/settings/AssistantConfiguration.tsx';
 import { Configuration } from '@src/components/settings/Configuration.tsx';
 import { Datasets } from '@src/components/settings/Datasets.tsx';
+import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { ThirdPartyIntegrations } from '@src/components/settings/ThirdPartyIntegrations.tsx';
 import { UserList } from '@src/components/settings/UserList.tsx';
 
@@ -87,5 +89,13 @@ export const settingsSections: SettingsSection[] = [
     label: (t) => t('assistant', 'Assistant'),
     description: (t) => t('assistant_section_desc', 'Language model endpoint and booking import'),
     component: AssistantConfiguration,
+  },
+  {
+    id: 'mcp',
+    group: 'data',
+    icon: IconRobot,
+    label: (t) => t('mcp_server', 'MCP Server'),
+    description: (t) => t('mcp_server_section_desc', 'Let assistants that users choose read their trips'),
+    component: McpServerSettings,
   },
 ];

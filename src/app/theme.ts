@@ -1,5 +1,6 @@
 import {
   Accordion,
+  Alert,
   Badge,
   Button,
   Card,
@@ -138,7 +139,11 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
       Tabs: Tabs.extend({ classNames: { list: classes.tabsList, tab: classes.tab } }),
       Accordion: Accordion.extend({ classNames: { root: classes.accordion, item: classes.accordionItem } }),
       Title: Title.extend({ classNames: { root: classes.title } }),
-      Modal: Modal.extend({ defaultProps: { radius: 'lg', overlayProps: { backgroundOpacity: 0.45, blur: 2 } } }),
+      Modal: Modal.extend({
+        defaultProps: { radius: 'lg', overlayProps: { backgroundOpacity: 0.45, blur: 2 } },
+        classNames: { title: classes.modalTitle },
+      }),
+      Alert: Alert.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.alert, title: classes.alertTitle } }),
       Menu: Menu.extend({ defaultProps: { radius: 'md', shadow: 'md' } }),
       Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm' } }),
       Table: Table.extend({ classNames: { th: classes.th } }),

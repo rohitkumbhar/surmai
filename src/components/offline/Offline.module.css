@@ -1,0 +1,173 @@
+/* The offline pieces share the warm accent: it marks what is on this device
+   only, apart from errors (red) and the primary colour (actions). */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--surmai-accent);
+  background: var(--surmai-accent-soft);
+  border-color: color-mix(in srgb, var(--surmai-accent) 30%, transparent);
+
+  &[data-tone='strong'] {
+    color: #fff;
+    background: var(--surmai-accent);
+    border-color: var(--surmai-accent);
+
+    @mixin dark {
+      color: #22160f;
+    }
+  }
+
+  &[data-tone='info'] {
+    color: var(--surmai-tint-text);
+    background: var(--surmai-tint);
+    border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 25%, transparent);
+  }
+
+  &[data-tone='danger'] {
+    color: var(--mantine-color-red-light-color);
+    background: var(--mantine-color-red-light);
+    border-color: color-mix(in srgb, var(--mantine-color-red-filled) 35%, transparent);
+  }
+
+  &:where(button, a) {
+    cursor: pointer;
+    transition: filter 120ms ease;
+
+    &:hover {
+      filter: brightness(0.97);
+    }
+  }
+}
+
+/* A small dot that says "this is the connection", pulsing while offline */
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+
+  &[data-pulse] {
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot[data-pulse] {
+    animation: none;
+  }
+}
+
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--surmai-accent-soft);
+  background: var(--surmai-accent);
+}
+
+/* The trip page's notice while offline */
+.banner {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: flex-start;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-md);
+  background: var(--surmai-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--surmai-accent) 25%, transparent);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.bannerIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--surmai-accent);
+  background: color-mix(in srgb, var(--surmai-accent) 14%, transparent);
+}
+
+.bannerTitle {
+  font-weight: 650;
+  color: var(--surmai-accent);
+}
+
+/* twice, to win over the badge's own variant colours */
+.notSynced.notSynced {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--surmai-accent);
+  background: var(--surmai-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--surmai-accent) 25%, transparent);
+}
+
+/* Changes to review */
+.conflict {
+  padding: var(--mantine-spacing-md);
+}
+
+.conflictIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--surmai-tint-text);
+  background: var(--surmai-tint);
+
+  &[data-tone='danger'] {
+    color: var(--mantine-color-red-light-color);
+    background: var(--mantine-color-red-light);
+  }
+}
+
+.compare {
+  border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
+  font-size: var(--mantine-font-size-sm);
+
+  & td {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+}
+
+.fieldName {
+  color: var(--mantine-color-dimmed);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The version kept by "Keep mine" stands out a little */
+.mine {
+  background: var(--surmai-tint);
+}
+
+.actions {
+  padding-top: var(--mantine-spacing-xs);
+  border-top: 1px solid var(--surmai-border);
+}

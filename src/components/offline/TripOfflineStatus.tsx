@@ -1,9 +1,10 @@
-import { Alert, Group, Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { IconAlertTriangle, IconCircleCheck, IconWifiOff } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import classes from '@src/components/offline/Offline.module.css';
 import { canSaveFiles, useSavedTrip } from '@src/lib/offline/savedData.ts';
 
 /** Says whether the trip on screen is live, saved, or neither. */
@@ -21,16 +22,30 @@ export const TripOfflineStatus = ({ tripId }: { tripId: string }) => {
 
   if (offline) {
     return (
-      <Alert variant="light" color="orange" icon={<IconWifiOff />} mb="sm" title={t('offline', 'Offline')}>
-        {saved
-          ? t(
-              'offline_showing_saved_editable',
-              'Showing the copy saved {{age}}. Changes you make are kept on this device and sent when you reconnect.',
-              { age }
-            )
-          : t('offline_not_saved', 'This trip is not saved on this device.')}
-        {missing > 0 && <Text size="sm">{missingText}</Text>}
-      </Alert>
+      <div className={classes.banner} role="status">
+        <div className={classes.bannerIcon}>
+          <IconWifiOff size={17} />
+        </div>
+        <div>
+          <Text span size="sm" className={classes.bannerTitle}>
+            {t('offline', 'Offline')}
+          </Text>
+          <Text size="sm">
+            {saved
+              ? t(
+                  'offline_showing_saved_editable',
+                  'Showing the copy saved {{age}}. Changes you make are kept on this device and sent when you reconnect.',
+                  { age }
+                )
+              : t('offline_not_saved', 'This trip is not saved on this device.')}
+          </Text>
+          {missing > 0 && (
+            <Text size="xs" c="dimmed">
+              {missingText}
+            </Text>
+          )}
+        </div>
+      </div>
     );
   }
 

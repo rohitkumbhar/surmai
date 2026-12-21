@@ -30,6 +30,7 @@ import {
   effectiveExpiry,
   lifetimeLabel,
 } from '@src/components/account/mcpTokenLifetimes.ts';
+import classes from '@src/components/account/McpTokens.module.css';
 import { createMcpToken, getMcpStatus, listMcpTokens, revokeMcpToken } from '@src/lib/api/pocketbase/mcpTokens.ts';
 import { pocketBaseUrl } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
@@ -266,9 +267,11 @@ export const McpTokens = () => {
 
       {status?.enabled && (
         <>
-          <Group gap="xs">
-            <Text size="sm">{t('mcp_endpoint', 'Endpoint')}:</Text>
-            <Code>{endpoint}</Code>
+          <Group gap="xs" wrap="nowrap" className={classes.endpoint}>
+            <Text size="xs" className={classes.endpointLabel}>
+              {t('mcp_endpoint', 'Endpoint')}
+            </Text>
+            <Code className={classes.endpointValue}>{endpoint}</Code>
             <CopyValue value={endpoint} label={t('copy', 'Copy')} copiedLabel={t('copied', 'Copied')} />
           </Group>
           <Text size="sm" c="dimmed">
@@ -300,6 +303,7 @@ export const McpTokens = () => {
           withCloseButton
           closeButtonLabel={t('close', 'Close')}
           onClose={() => setCreated(undefined)}
+          classNames={{ wrapper: classes.createdWrapper, body: classes.createdBody }}
         >
           <Stack gap="xs">
             <Text size="sm">
@@ -312,12 +316,16 @@ export const McpTokens = () => {
               <CopyValue value={created.token} label={t('copy', 'Copy')} copiedLabel={t('copied', 'Copied')} />
             </Group>
             <Text size="sm">{t('mcp_example_config', 'Example configuration for an MCP client:')}</Text>
-            <Code block>{exampleConfig(endpoint, created.token)}</Code>
+            <Code block className={classes.config}>
+              {exampleConfig(endpoint, created.token)}
+            </Code>
           </Stack>
         </Alert>
       )}
 
-      <Title order={5}>{t('mcp_your_tokens', 'Your tokens')}</Title>
+      <Title order={5} mt="xs">
+        {t('mcp_your_tokens', 'Your tokens')}
+      </Title>
       {tokens && tokens.length === 0 && (
         <Text size="sm" c="dimmed">
           {t('mcp_no_tokens', 'You have no tokens.')}

@@ -2,6 +2,7 @@ import { Badge, Tooltip } from '@mantine/core';
 import { IconCloudUpload } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import classes from '@src/components/offline/Offline.module.css';
 import { usePendingRecordIds } from '@src/lib/offline/outbox.ts';
 
 /** Marks a record with changes that are on this device only. */
@@ -17,7 +18,7 @@ export const NotSyncedBadge = ({ tripId, recordId }: { tripId: string; recordId:
       multiline
       w={240}
     >
-      <Badge size="sm" color="orange" variant="light" leftSection={<IconCloudUpload size={12} />}>
+      <Badge size="sm" variant="light" className={classes.notSynced} leftSection={<IconCloudUpload size={12} />}>
         {t('not_synced', 'Not synced')}
       </Badge>
     </Tooltip>

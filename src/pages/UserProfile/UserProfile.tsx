@@ -47,22 +47,22 @@ export const UserProfile = () => {
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="basic_info">
-          <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'} mt={'md'}>
+          <Paper withBorder radius="md" p="lg" mt={'md'}>
             <Title order={4}>{t('user_basic_info_desc', 'Update your basic information and preferences')}</Title>
-            <SimpleGrid cols={2}>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <UserSettingsForm />
               <UserAvatarForm />
             </SimpleGrid>
           </Paper>
         </Tabs.Panel>
         <Tabs.Panel value="security">
-          <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'} mt={'md'}>
+          <Paper withBorder radius="md" p="lg" mt={'md'}>
             <Title order={4}>{t('user_security_info_desc', 'Update your security preferences')}</Title>
             <ChangePasswordForm />
           </Paper>
         </Tabs.Panel>
         <Tabs.Panel value="travel_info">
-          <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'} mt={'md'}>
+          <Paper withBorder radius="md" p="lg" mt={'md'}>
             <Title order={4} mb="md">
               {t('my_travel_info', 'My Travel Info')}
             </Title>
@@ -76,7 +76,7 @@ export const UserProfile = () => {
           </Paper>
         </Tabs.Panel>
         <Tabs.Panel value="notifications">
-          <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'} mt={'md'}>
+          <Paper withBorder radius="md" p="lg" mt={'md'}>
             <Title order={4} mb="md">
               {t('notifications', 'Notifications')}
             </Title>
@@ -84,7 +84,7 @@ export const UserProfile = () => {
           </Paper>
         </Tabs.Panel>
         <Tabs.Panel value="assistants">
-          <Paper withBorder radius="md" p="xl" bg={'var(--mantine-color-body)'} mt={'md'}>
+          <Paper withBorder radius="md" p="lg" mt={'md'}>
             <Title order={4} mb="md">
               {t('mcp_tokens', 'Assistant access tokens')}
             </Title>

@@ -122,7 +122,7 @@ export const ImportBookingsConfiguration = () => {
         <form onSubmit={form.onSubmit(handleSubmission)}>
           <Group justify="space-between">
             <div>
-              <Text>{t('enable_import_bookings', 'Import Bookings From Email')}</Text>
+              <Text fw={600}>{t('enable_import_bookings', 'Import Bookings From Email')}</Text>
               <Text size="sm" c="dimmed">
                 {t(
                   'enable_email_sync_description',

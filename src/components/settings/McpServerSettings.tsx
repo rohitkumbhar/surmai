@@ -60,13 +60,13 @@ export const McpServerSettings = () => {
     { value: '0', label: t('mcp_token_lifetime_unlimited', 'No limit') },
   ];
 
-  // Laid out like the other assistant settings: the feature and its switch,
-  // with its options below once it is on.
+  // Laid out like the assistant settings: the feature and its switch, with
+  // its options below once it is on.
   return (
-    <Card withBorder>
+    <Card withBorder mt={'md'}>
       <Group justify="space-between" wrap="nowrap">
         <div>
-          <Text>{title}</Text>
+          <Text fw={600}>{t('mcp_server_enable', 'Allow AI assistants to connect')}</Text>
           <Text size="sm" c="dimmed">
             {t(
               'mcp_server_enable_desc',

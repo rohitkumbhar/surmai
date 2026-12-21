@@ -114,7 +114,7 @@ export const OpenAIEndpointConfiguration = () => {
           <form onSubmit={form.onSubmit(handleSubmission)}>
             <Group justify="space-between">
               <div>
-                <Text>{t('enable_openai_endpoint', 'OpenAI Compatible Endpoint')}</Text>
+                <Text fw={600}>{t('enable_openai_endpoint', 'OpenAI Compatible Endpoint')}</Text>
                 <Text size="sm" c="dimmed">
                   {t(
                     'enable_openai_endpoint_desc',

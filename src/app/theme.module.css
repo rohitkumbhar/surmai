@@ -86,3 +86,18 @@
     color: var(--surmai-tint-text);
   }
 }
+
+.modalTitle {
+  font-weight: 650;
+  font-size: var(--mantine-font-size-md);
+}
+
+/* Soft alerts get a hairline in their own colour, so they read as a notice
+   rather than a coloured hole in the page */
+.alert[data-variant='light'] {
+  border: 1px solid color-mix(in srgb, var(--alert-color) 22%, transparent);
+}
+
+.alertTitle {
+  font-weight: 650;
+}
