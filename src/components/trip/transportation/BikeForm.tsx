@@ -1,4 +1,4 @@
-import { Button, Grid, Group, rem, Textarea, TextInput } from '@mantine/core';
+import { Button, Grid, rem, Textarea, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import dayjs from 'dayjs';
@@ -10,6 +10,7 @@ import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { saveTransportation } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
@@ -152,6 +153,7 @@ export const BikeForm = ({
             label={t('address', 'Address')}
             data-testid={'originAddress'}
             description={t('origin_address', 'Address of the car port, bus station etc.')}
+            placeholder={t('station_address_placeholder', 'Station, stop or port')}
             required
             key={form.key('originAddress')}
             {...form.getInputProps('originAddress')}
@@ -175,6 +177,7 @@ export const BikeForm = ({
             label={t('address', 'Address')}
             data-testid={'destinationAddress'}
             description={t('destination_address', 'Address of the car port, bus station etc.')}
+            placeholder={t('station_address_placeholder', 'Station, stop or port')}
             required
             key={form.key('destinationAddress')}
             {...form.getInputProps('destinationAddress')}
@@ -287,7 +290,7 @@ export const BikeForm = ({
         </Grid.Col>
       </Grid>
 
-      <Group justify={'flex-end'} pt={'md'}>
+      <FormActions>
         <Button type={'submit'} w={'min-content'} loading={saving}>
           {t('save', 'Save')}
         </Button>
@@ -301,7 +304,7 @@ export const BikeForm = ({
         >
           {t('cancel', 'Cancel')}
         </Button>
-      </Group>
+      </FormActions>
     </form>
   );
 };

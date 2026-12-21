@@ -1,4 +1,4 @@
-import { Button, Grid, Group, Stack, Textarea, TextInput } from '@mantine/core';
+import { Button, Grid, Stack, Textarea, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -14,6 +14,7 @@ import { AirlineSelect } from '@src/components/trip/transportation/AirlineSelect
 import { AirportSelect } from '@src/components/trip/transportation/AirportSelect.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { getFlightRoute, saveTransportation } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatTimeString, getTimePickerFormat } from '@src/lib/time.ts';
@@ -181,6 +182,8 @@ export const FlightForm = ({
                   ? t('flight_lookup_offline', 'Looking up the flight needs a connection to your server')
                   : t('flight_number_desc', 'ICAO Flight Designation')
               }
+              placeholder={t('flight_number_placeholder', 'e.g. TP209')}
+              descriptionProps={offline ? { className: 'surmai-keep-description' } : undefined}
               {...form.getInputProps('flightNumber')}
               onBlur={(ev) => {
                 if (!offline) getFlightInfo(form, ev.target.value);
@@ -193,6 +196,7 @@ export const FlightForm = ({
               label={t('transportation_confirmation_code', 'Confirmation Code')}
               key={form.key('reservation')}
               description={t('reservation_desc', 'Ticket Id, Confirmation code etc')}
+              placeholder={t('reservation_placeholder', 'Ticket or booking code')}
               {...form.getInputProps('reservation')}
               rightSection={<IconCodeCircle size={15} />}
             />
@@ -280,6 +284,7 @@ export const FlightForm = ({
               label={t('seats', 'Seats')}
               key={form.key('seats')}
               description={t('seats_desc', 'Reserved seats, if any')}
+              placeholder={t('seats_placeholder', 'e.g. 23A, 23B')}
               rightSection={<IconChairDirector size={15} />}
               {...form.getInputProps('seats')}
             />
@@ -329,7 +334,7 @@ export const FlightForm = ({
           </Grid.Col>
         </Grid>
 
-        <Group justify={'flex-end'}>
+        <FormActions>
           <Button type={'submit'} w={'min-content'} loading={saving}>
             {t('save', 'Save')}
           </Button>
@@ -343,7 +348,7 @@ export const FlightForm = ({
           >
             {t('cancel', 'Cancel')}
           </Button>
-        </Group>
+        </FormActions>
       </Stack>
     </form>
   );

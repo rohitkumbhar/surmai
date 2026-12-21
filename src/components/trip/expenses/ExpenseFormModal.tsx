@@ -12,6 +12,7 @@ import { refreshQueries } from '@src/components/offline/refreshTrips.ts';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { ExpenseSplitSection } from '@src/components/trip/expenses/ExpenseSplitSection.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { createExpense, deleteExpense, updateExpense, uploadAttachments } from '@src/lib/api';
 import { showDeleteNotification, showErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString } from '@src/lib/time.ts';
@@ -212,6 +213,7 @@ export const ExpenseFormModal = ({
             <TextInput
               label={t('name', 'Name')}
               description={t('e_g_meals', 'e.g. Dinner at The French Laundry')}
+              placeholder={t('expense_name_placeholder', 'e.g. Dinner at the port')}
               required
               key={form.key('name')}
               {...form.getInputProps('name')}
@@ -262,7 +264,7 @@ export const ExpenseFormModal = ({
           </Grid.Col>
         </Grid>
 
-        <Group justify="space-between" mt="md">
+        <FormActions justify="space-between">
           {expense ? (
             <Button
               disabled={!trip.canUpdate}
@@ -277,7 +279,7 @@ export const ExpenseFormModal = ({
           ) : (
             <div />
           )}
-          <Group>
+          <Group gap="xs">
             <Button variant="default" onClick={onClose} type="button">
               {t('cancel', 'Cancel')}
             </Button>
@@ -285,7 +287,7 @@ export const ExpenseFormModal = ({
               {t('save', 'Save')}
             </Button>
           </Group>
-        </Group>
+        </FormActions>
       </form>
     </Modal>
   );

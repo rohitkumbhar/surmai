@@ -17,6 +17,8 @@ import { IconPlus, IconTrash, IconUpload } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { FormActions } from '@src/components/util/FormActions.tsx';
+
 import type {
   NewTravellerProfile,
   TravellerAdditionalField,
@@ -248,14 +250,14 @@ export const TravellerProfileForm = ({
           </div>
         )}
 
-        <Group justify="flex-end" mt="md">
+        <FormActions>
           {!hideCancelButton && (
             <Button variant="outline" onClick={onCancel}>
               {t('cancel', 'Cancel')}
             </Button>
           )}
           <Button type="submit">{t('save', 'Save')}</Button>
-        </Group>
+        </FormActions>
       </Stack>
     </form>
   );

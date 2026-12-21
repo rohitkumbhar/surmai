@@ -1,4 +1,4 @@
-import { Button, Grid, Group, Textarea, TextInput } from '@mantine/core';
+import { Button, Grid, Textarea, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import dayjs from 'dayjs';
@@ -10,6 +10,7 @@ import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { saveTransportation } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
@@ -160,6 +161,7 @@ export const ParkingForm = ({
             name={'spotNumber'}
             label={t('parking_spot_number', 'Spot Number')}
             description={t('parking_spot_number_desc', 'Parking spot number or identifier')}
+            placeholder={t('parking_spot_placeholder', 'Spot number or level')}
             key={form.key('spotNumber')}
             {...form.getInputProps('spotNumber')}
           />
@@ -217,6 +219,7 @@ export const ParkingForm = ({
             name={'confirmationCode'}
             label={t('transportation_confirmation_code', 'Confirmation Code')}
             description={t('transportation_confirmation_code_desc', 'Reservation Id, Booking code etc')}
+            placeholder={t('booking_code_placeholder', 'Booking or reservation code')}
             key={form.key('confirmationCode')}
             {...form.getInputProps('confirmationCode')}
           />
@@ -263,7 +266,7 @@ export const ParkingForm = ({
         </Grid.Col>
       </Grid>
 
-      <Group justify={'flex-end'} pt={'md'}>
+      <FormActions>
         <Button type={'submit'} w={'min-content'} loading={saving}>
           {t('save', 'Save')}
         </Button>
@@ -277,7 +280,7 @@ export const ParkingForm = ({
         >
           {t('cancel', 'Cancel')}
         </Button>
-      </Group>
+      </FormActions>
     </form>
   );
 };

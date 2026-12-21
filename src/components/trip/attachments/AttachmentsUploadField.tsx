@@ -1,6 +1,7 @@
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Group, Input, Stack, Text } from '@mantine/core';
 import { Dropzone, IMAGE_MIME_TYPE, PDF_MIME_TYPE } from '@mantine/dropzone';
 import { modals } from '@mantine/modals';
+import { IconUpload } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
@@ -9,13 +10,13 @@ export const AttachmentsUploadField = ({ files, setFiles }: { files: File[]; set
   const { t } = useTranslation();
   const { offline, reason } = useNeedsServer();
   return (
-    <Stack>
-      <Text component={'div'} size={'md'}>
-        {t('attachments', 'Attachments')}
+    <Stack gap={4}>
+      <Input.Label>{t('attachments', 'Attachments')}</Input.Label>
+      {offline && (
         <Text size={'xs'} c={'dimmed'}>
-          {offline ? reason : t('activity_attachments_desc', 'Upload any related documents e.g. confirmation email')}
+          {reason}
         </Text>
-      </Text>
+      )}
       <Group>
         {files.map((file) => (
           <Text key={file.name} size={'sm'}>
@@ -46,14 +47,14 @@ export const AttachmentsUploadField = ({ files, setFiles }: { files: File[]; set
         }}
         maxSize={5 * 1024 ** 2}
         accept={[...IMAGE_MIME_TYPE, ...PDF_MIME_TYPE]}
-        bd={'dashed 1px'}
+        bd={'dashed 1px var(--mantine-color-default-border)'}
+        p={0}
       >
-        <Group justify="center" mih={80} gap="xl" style={{ pointerEvents: 'none' }}>
-          <div>
-            <Text size={'sm'} inline>
-              {t('drag_select_attachments', 'Drag attachments here or click to select files')}
-            </Text>
-          </div>
+        <Group justify="center" mih={38} gap={6} style={{ pointerEvents: 'none' }}>
+          <IconUpload size={15} aria-hidden />
+          <Text size={'sm'} c="dimmed">
+            {t('drag_select_attachments', 'Drag attachments here or click to select files')}
+          </Text>
         </Group>
       </Dropzone>
     </Stack>
