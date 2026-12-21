@@ -152,6 +152,11 @@ func TestImportDemoDataKeepsTripsAroundToday(t *testing.T) {
 		}
 		starts[start.Format("2006-01-02")] = true
 
+		// the trip's days, which the app reads, move with its dates
+		if day := trip.GetDateTime("startDay").Time().Format("2006-01-02"); day != start.Format("2006-01-02") {
+			t.Errorf("%q starts on %s but its startDay is %s", trip.GetString("name"), start.Format("2006-01-02"), day)
+		}
+
 		// every entry stays within a day of its trip
 		for collection, field := range map[string]string{
 			"transportations": "departureTime",
