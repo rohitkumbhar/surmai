@@ -113,16 +113,15 @@ export const saveForOffline = ({ trip, t }: Pick<Context, 'trip' | 't'>) =>
 
 const loadPdfGenerator = () => import('@src/components/trip/itinerary/pdfGenerator.ts');
 
-export const downloadItineraryPdf = async (trip: Trip, user: User | undefined, kind: 'daily' | 'full') => {
+export const downloadItineraryPdf = async (trip: Trip, user: User | undefined) => {
   const [transportations, lodgings, activities, tripTravellers] = await Promise.all([
     listTransportations(trip.id),
     listLodgings(trip.id),
     listActivities(trip.id),
     listTripTravellerProfiles(trip.travellers || []),
   ]);
-  const { downloadDailyItinerary, downloadFullItinerary } = await loadPdfGenerator();
-  const download = kind === 'daily' ? downloadDailyItinerary : downloadFullItinerary;
-  download(trip, transportations, lodgings, activities, user, tripTravellers);
+  const { downloadItinerary } = await loadPdfGenerator();
+  downloadItinerary(trip, transportations, lodgings, activities, user, tripTravellers);
 };
 
 export const confirmDeleteTrip = ({

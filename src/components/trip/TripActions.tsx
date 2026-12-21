@@ -104,16 +104,10 @@ export const TripActions = ({ trip, refetch }: { trip: Trip; refetch: () => void
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item
-            onClick={() => downloadItineraryPdf(trip, user, 'daily')}
+            onClick={() => downloadItineraryPdf(trip, user)}
             leftSection={<IconFileTypePdf style={icon} stroke={1.5} />}
           >
-            {t('download_daily_itinerary_pdf', 'Download Daily Itinerary (PDF)')}
-          </Menu.Item>
-          <Menu.Item
-            onClick={() => downloadItineraryPdf(trip, user, 'full')}
-            leftSection={<IconFileTypePdf style={icon} stroke={1.5} />}
-          >
-            {t('download_full_itinerary_pdf', 'Download Full Itinerary (PDF)')}
+            {t('download_itinerary_pdf', 'Download Itinerary (PDF)')}
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
@@ -150,10 +144,10 @@ export const TripActions = ({ trip, refetch }: { trip: Trip; refetch: () => void
                 {t('add_to_calendar', 'Add To Calendar')}
               </Menu.Item>
               <Menu.Item
-                onClick={() => downloadItineraryPdf(trip, user, 'full')}
+                onClick={() => downloadItineraryPdf(trip, user)}
                 leftSection={<IconFileTypePdf style={icon} stroke={1.5} />}
               >
-                {t('download_full_itinerary_pdf', 'Download Full Itinerary (PDF)')}
+                {t('download_itinerary_pdf', 'Download Itinerary (PDF)')}
               </Menu.Item>
               <Menu.Divider />
             </>

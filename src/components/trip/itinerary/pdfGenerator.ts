@@ -261,8 +261,7 @@ const dayTable = (
   trip: Trip,
   { day, lines }: ItineraryDay,
   user: User | undefined,
-  tripTravellers: TravellerProfile[],
-  pageBreak?: 'before'
+  tripTravellers: TravellerProfile[]
 ) => {
   const tripStart = dayjs(trip.startDate).startOf('day');
   const tripEnd = dayjs(trip.endDate).startOf('day');
@@ -307,7 +306,6 @@ const dayTable = (
       paddingBottom: (i: number) => (i === 0 ? 3 : 5),
     },
     margin: [0, 16, 0, 0],
-    pageBreak,
   } as Content;
 };
 
@@ -513,7 +511,7 @@ const document = (trip: Trip, kind: string, content: Content[]): TDocumentDefini
   defaultStyle: { color: INK, fontSize: 9.5, lineHeight: 1.2 },
 });
 
-const notes = (trip: Trip, pageBreak?: 'before'): Content[] =>
+const notes = (trip: Trip): Content[] =>
   trip.notes
     ? [
         {
@@ -522,7 +520,6 @@ const notes = (trip: Trip, pageBreak?: 'before'): Content[] =>
           bold: true,
           color: INK,
           margin: [0, 18, 0, 4],
-          pageBreak,
         },
         {
           canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth(), y2: 0, lineWidth: 0.8, lineColor: INK }],
@@ -541,7 +538,7 @@ const daysOf = (trip: Trip, transportations: Transportation[], lodgings: Lodging
   );
 
 /** Every day of the trip on as few pages as it takes, the notes at the end. */
-export const downloadFullItinerary = (
+export const downloadItinerary = (
   trip: Trip,
   transportations: Transportation[],
   lodgings: Lodging[],
@@ -550,33 +547,11 @@ export const downloadFullItinerary = (
   tripTravellers: TravellerProfile[] = []
 ) => {
   dayjs.locale(i18n.language);
-  const kind = t('itinerary_full', 'Full Itinerary');
+  const kind = t('itinerary', 'Itinerary');
   const content: Content[] = [
     ...tripHeader(trip, kind, tripTravellers),
     ...daysOf(trip, transportations, lodgings, activities).map((day) => dayTable(trip, day, user, tripTravellers)),
     ...notes(trip),
-  ];
-
-  const fileName = `${trip.name}_${kind.replace(/ /g, '_')}.pdf`;
-  pdfMake.createPdf(document(trip, kind, content)).download(fileName);
-};
-
-/** A page for each day that has something on it, to carry or hand out day by day. */
-export const downloadDailyItinerary = (
-  trip: Trip,
-  transportations: Transportation[],
-  lodgings: Lodging[],
-  activities: Activity[],
-  user: User | undefined,
-  tripTravellers: TravellerProfile[] = []
-) => {
-  dayjs.locale(i18n.language);
-  const kind = t('itinerary_daily', 'Daily Itinerary');
-  const days = daysOf(trip, transportations, lodgings, activities).filter(({ lines }) => lines.length > 0);
-  const content: Content[] = [
-    ...tripHeader(trip, kind, tripTravellers),
-    ...days.map((day, index) => dayTable(trip, day, user, tripTravellers, index > 0 ? 'before' : undefined)),
-    ...notes(trip, 'before'),
   ];
 
   const fileName = `${trip.name}_${kind.replace(/ /g, '_')}.pdf`;

@@ -13,7 +13,7 @@ const openActions = async (page: Page, item: string) => {
     await page.getByRole('button', { name: 'Edit Trip' }).click();
     return;
   }
-  const exports = ['Export Trip', 'Add To Calendar', 'Download Daily Itinerary (PDF)', 'Download Full Itinerary (PDF)'];
+  const exports = ['Export Trip', 'Add To Calendar', 'Download Itinerary (PDF)'];
   const menu = exports.includes(item) ? 'Export' : 'More trip actions';
   await page.getByRole('button', { name: menu, exact: true }).click();
   await page.getByRole('menuitem', { name: item }).click();
@@ -183,10 +183,10 @@ test.describe('Trip actions', () => {
     await page.goto(`/trips/${trip.id}`);
 
     const download = page.waitForEvent('download');
-    await openActions(page, 'Download Full Itinerary (PDF)');
+    await openActions(page, 'Download Itinerary (PDF)');
     const file = await download;
 
-    expect(file.suggestedFilename()).toBe(`${trip.name}_Full_Itinerary.pdf`);
+    expect(file.suggestedFilename()).toBe(`${trip.name}_Itinerary.pdf`);
   });
 
   test('offers no editing to somebody who only collaborates through an invitation', async ({

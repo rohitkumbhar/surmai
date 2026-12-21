@@ -18,8 +18,7 @@ vi.mock('i18next', () => ({
   },
 }));
 
-const { downloadFullItinerary, downloadDailyItinerary } =
-  await import('@src/components/trip/itinerary/pdfGenerator.ts');
+const { downloadItinerary } = await import('@src/components/trip/itinerary/pdfGenerator.ts');
 
 const trip = {
   id: 'trip-1',
@@ -88,33 +87,33 @@ const days = () =>
       };
     });
 
-describe('downloadFullItinerary', () => {
+describe('downloadItinerary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('opens with the trip, its dates, destinations and travellers', () => {
-    downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+    downloadItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
     expect(createPdf).toHaveBeenCalledTimes(1);
-    expect(items()[0]).toMatchObject({ text: 'FULL ITINERARY' });
+    expect(items()[0]).toMatchObject({ text: 'ITINERARY' });
     expect(items()[1]).toMatchObject({ text: 'Paris 2026' });
     // Destinations and participants can be stored as objects or bare strings.
     expect(items()[2]).toMatchObject({ text: 'Jul 4, 2026 – Jul 7, 2026  ·  3 nights  ·  Paris, Versailles' });
     expect(items()[3]).toMatchObject({ text: 'Travelers: Ada Lovelace, Alan Turing' });
     expect(items()[4]).toMatchObject({ text: 'A week off' });
-    expect(fileName()).toBe('Paris 2026_Full_Itinerary.pdf');
+    expect(fileName()).toBe('Paris 2026_Itinerary.pdf');
   });
 
   it('leaves out the destinations and travellers when the trip has neither', () => {
-    downloadFullItinerary({ ...trip, destinations: [], participants: [] } as unknown as Trip, [], [], [], undefined);
+    downloadItinerary({ ...trip, destinations: [], participants: [] } as unknown as Trip, [], [], [], undefined);
 
     expect(items()[2]).toMatchObject({ text: 'Jul 4, 2026 – Jul 7, 2026  ·  3 nights' });
     expect(indexOf('Travelers')).toBe(-1);
   });
 
   it('lists every day of the trip, saying when nothing is planned', () => {
-    downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+    downloadItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
     expect(days().map((day) => day.text)).toEqual([
       'Saturday, July 4, 2026',
@@ -127,14 +126,14 @@ describe('downloadFullItinerary', () => {
   });
 
   it('keeps a day heading with its first row, and never splits a row', () => {
-    downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+    downloadItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
     const table = items().find((item) => JSON.stringify(item).includes('EA100')) as unknown as DayTable;
     expect(table.table).toMatchObject({ headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true });
   });
 
   it('puts the events in order however they were passed in', () => {
-    downloadFullItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+    downloadItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
 
     const all = everything();
     // 4 Jul 08:00 flight, 4 Jul 15:00 check-in, 5 Jul 10:00 museum.
@@ -144,7 +143,7 @@ describe('downloadFullItinerary', () => {
   });
 
   it('appends the notes, converted from their html', () => {
-    downloadFullItinerary(
+    downloadItinerary(
       { ...trip, notes: '<p>Bring an <strong>adapter</strong></p>' } as unknown as Trip,
       [],
       [],
@@ -159,12 +158,12 @@ describe('downloadFullItinerary', () => {
   });
 
   it('has no notes section when the trip has none', () => {
-    downloadFullItinerary(trip, [], [], [], undefined);
+    downloadItinerary(trip, [], [], [], undefined);
     expect(indexOf('"Notes"')).toBe(-1);
   });
 
   it('numbers the pages and names the trip on every page after the first', () => {
-    downloadFullItinerary(trip, [flight], [], [], undefined);
+    downloadItinerary(trip, [flight], [], [], undefined);
 
     const { header, footer, pageSize } = definition() as unknown as {
       header: (page: number) => unknown;
@@ -194,7 +193,7 @@ describe('how each kind of entry is laid out', () => {
       metadata: { rentalCompany: { name: 'Example Rentals' }, confirmationCode: 'RC-5' },
     } as unknown as Transportation;
 
-    downloadFullItinerary(trip, [rental], [], [], undefined, travellers);
+    downloadItinerary(trip, [rental], [], [], undefined, travellers);
 
     const [pickup, between, dropOff] = days();
     expect(pickup.block).toContain('CAR RENTAL');
@@ -219,7 +218,7 @@ describe('how each kind of entry is laid out', () => {
       metadata: { provider: 'Eurostar', reservation: 'EU-42' },
     } as unknown as Transportation;
 
-    downloadFullItinerary(trip, [train], [], [], undefined, travellers);
+    downloadItinerary(trip, [train], [], [], undefined, travellers);
 
     const block = JSON.stringify(items()[indexOf('Eurostar')]);
     expect(block).toContain('TRAIN');
@@ -233,7 +232,7 @@ describe('how each kind of entry is laid out', () => {
       { id: 'tp-2', legalName: 'Alan Turing' },
     ] as unknown as TravellerProfile[];
 
-    downloadFullItinerary(
+    downloadItinerary(
       { ...trip, participants: [] } as unknown as Trip,
       [{ ...flight, travellers: ['tp-2'] } as unknown as Transportation],
       [],
@@ -248,7 +247,7 @@ describe('how each kind of entry is laid out', () => {
   });
 
   it('says which night of a stay it is on the nights in between', () => {
-    downloadFullItinerary(trip, [], [hotel], [], undefined, travellers);
+    downloadItinerary(trip, [], [hotel], [], undefined, travellers);
 
     const [checkIn, night, checkOut] = days();
     expect(checkIn.block).toContain('Check-In at Hotel Bristol');
@@ -258,43 +257,32 @@ describe('how each kind of entry is laid out', () => {
   });
 });
 
-describe('downloadDailyItinerary', () => {
+describe('which day each entry falls on', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('gives every day with something on it a heading, and skips the empty ones', () => {
-    downloadDailyItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
+  const daysWith = (marker: string) =>
+    days()
+      .filter((day) => day.block.includes(marker))
+      .map((day) => day.text);
 
-    // The trip runs 4 to 7 July; nothing happens on the 7th.
-    expect(days().map((day) => day.text)).toEqual([
+  it('repeats a stay on every day it covers, including the days in between', () => {
+    downloadItinerary(trip, [], [hotel], [], undefined, travellers);
+
+    // Check-in on the 4th, a night on the 5th with neither end on that day,
+    // and check-out on the 6th.
+    expect(daysWith('Hotel Bristol')).toEqual([
       'Saturday, July 4, 2026',
       'Sunday, July 5, 2026',
       'Monday, July 6, 2026',
     ]);
-    expect(fileName()).toBe('Paris 2026_Daily_Itinerary.pdf');
-  });
-
-  it('starts each day after the first on a new page', () => {
-    downloadDailyItinerary(trip, [flight], [hotel], [museum], undefined, travellers);
-
-    expect(days().map((day) => day.pageBreak)).toEqual([undefined, 'before', 'before']);
-  });
-
-  it('repeats a stay on every day it covers, including the days in between', () => {
-    downloadDailyItinerary(trip, [], [hotel], [], undefined, travellers);
-
-    // Check-in on the 4th, a night on the 5th with neither end on that day,
-    // and check-out on the 6th.
-    expect(days()).toHaveLength(3);
-    expect(days().filter((day) => day.block.includes('Hotel Bristol'))).toHaveLength(3);
   });
 
   it('shows an activity only on the day it starts', () => {
-    downloadDailyItinerary(trip, [], [], [museum], undefined, travellers);
+    downloadItinerary(trip, [], [], [museum], undefined, travellers);
 
-    expect(days().map((day) => day.text)).toEqual(['Sunday, July 5, 2026']);
-    expect(days()[0].rows).toBe(1);
+    expect(daysWith('Musee d Orsay')).toEqual(['Sunday, July 5, 2026']);
   });
 
   it('shows an overnight journey on both the day it leaves and the day it lands', () => {
@@ -304,16 +292,21 @@ describe('downloadDailyItinerary', () => {
       arrivalTime: '2026-07-06T07:00:00',
     } as unknown as Transportation;
 
-    downloadDailyItinerary(trip, [overnight], [], [], undefined, travellers);
+    downloadItinerary(trip, [overnight], [], [], undefined, travellers);
 
-    expect(days().map((day) => day.text)).toEqual(['Sunday, July 5, 2026', 'Monday, July 6, 2026']);
+    expect(daysWith('EA100')).toEqual(['Sunday, July 5, 2026', 'Monday, July 6, 2026']);
   });
 
-  it('produces only the trip heading when nothing falls inside the trip', () => {
-    downloadDailyItinerary(trip, [], [], [], undefined);
+  it('still lists the days of a trip with nothing planned', () => {
+    downloadItinerary(trip, [], [], [], undefined);
 
-    expect(days()).toHaveLength(0);
-    expect(items()[0]).toMatchObject({ text: 'DAILY ITINERARY' });
+    expect(items()[0]).toMatchObject({ text: 'ITINERARY' });
+    expect(days().map((day) => day.aside)).toEqual([
+      'Day 1  ·  Nothing planned',
+      'Day 2  ·  Nothing planned',
+      'Day 3  ·  Nothing planned',
+      'Day 4  ·  Nothing planned',
+    ]);
     expect(download).toHaveBeenCalledTimes(1);
   });
 });
