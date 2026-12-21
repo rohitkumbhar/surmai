@@ -8,7 +8,7 @@ import type { CreateTripForm, NewTrip } from '@src/types/trips.ts';
  * quick form.
  */
 export const toNewTrip = (values: CreateTripForm, ownerId: string): NewTrip => {
-  const { name, description, dateRange, participants, destinations, budgetAmount, budgetCurrency } = values;
+  const { name, description, dateRange, participants, destinations, budgetAmount, budgetCurrency, travellers } = values;
   const startDate = dayjs(dayjs(dateRange[0]).startOf('day')).tz(dayjs.tz.guess());
   const endDate = dayjs(dayjs(dateRange[1]).endOf('day')).tz(dayjs.tz.guess());
 
@@ -33,5 +33,6 @@ export const toNewTrip = (values: CreateTripForm, ownerId: string): NewTrip => {
       };
     }),
     budget: budgetAmount && budgetCurrency ? { value: budgetAmount, currency: budgetCurrency } : undefined,
+    travellers: travellers || [],
   } as NewTrip;
 };
