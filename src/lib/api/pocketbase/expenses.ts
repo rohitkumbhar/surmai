@@ -3,7 +3,7 @@ import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { newRecordId } from '@src/lib/offline/outbox.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
 import { queueCreate, queueDelete, queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
-import { convertSavedToBrowserDate } from '@src/lib/time.ts';
+import { ALL_YEARS, convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { ExpenseSummary } from '@src/types/expenses.ts';
 import type { Attachment, CreateExpense, Expense } from '@src/types/trips.ts';
@@ -29,6 +29,15 @@ export const listExpenses = async (tripId?: string): Promise<Expense[]> => {
   });
 };
 
+// Which trip each expense of a year (or of every year, with 'all') belongs to, for the
+// Travel Board's cost per trip. The amounts come from the server's summary, converted.
+export const listExpenseTripsByYear = async (year: string): Promise<{ id: string; trip: string }[]> => {
+  const options = { fields: 'id,trip', sort: 'occurredOn' };
+  return year === ALL_YEARS
+    ? expenses.getFullList(options)
+    : expenses.getFullList({ ...options, filter: startDateInYearFilter('trip.startDate', year) });
+};
+
 // The server converts and totals expenses, so every view shows the same numbers.
 export const fetchTripExpenseSummary = (tripId: string): Promise<ExpenseSummary> => {
   return pb.send(`/api/surmai/trip/${tripId}/expenses/summary`, { method: 'GET' });
@@ -39,12 +48,14 @@ export const getTripExpenseSummary = (tripId: string): Promise<ExpenseSummary> =
   return readTripPart(tripId, 'expenseSummary', () => fetchTripExpenseSummary(tripId)) as Promise<ExpenseSummary>;
 };
 
-// The expenses of the trips that start in a year, in the user's currency.
+// The expenses of the trips that start in a year (or in every year, with 'all'), in the
+// user's currency.
 export const getExpenseSummaryForYear = (year: string): Promise<ExpenseSummary> => {
-  return pb.send('/api/surmai/expenses/summary', {
-    method: 'GET',
-    query: { tripStartFrom: `${year}-01-01`, tripStartTo: `${Number(year) + 1}-01-01` },
-  });
+  const query =
+    year === ALL_YEARS
+      ? { tripStartFrom: '1900-01-01', tripStartTo: '2200-01-01' }
+      : { tripStartFrom: `${year}-01-01`, tripStartTo: `${Number(year) + 1}-01-01` };
+  return pb.send('/api/surmai/expenses/summary', { method: 'GET', query });
 };
 
 // The id is chosen here, so that an expense saved again from the outbox after

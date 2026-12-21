@@ -116,6 +116,7 @@ export {
   listExpenses,
   getTripExpenseSummary,
   getExpenseSummaryForYear,
+  listExpenseTripsByYear,
   createExpense,
   updateExpense,
   deleteExpense,

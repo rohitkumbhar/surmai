@@ -62,6 +62,9 @@ export const travelMinutes = (
   return dayjs(arrivalTime).diff(dayjs(departureTime), 'minute');
 };
 
+/** Stands for every year, where a year is asked for: the Travel Board's All time. */
+export const ALL_YEARS = 'all';
+
 // Trip dates are saved in UTC from the browser's midnight, so the year has to start and
 // end at the browser's midnight too, or 1 January falls into the previous year east of UTC.
 const yearRange = (year: string): [Dayjs, Dayjs] => {

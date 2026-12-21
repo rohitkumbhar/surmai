@@ -4,14 +4,28 @@ import { useMemo } from 'react';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser';
 import {
+  listAllTrips,
   listTripsByYear,
   listTransportationsByYear,
   listLodgingsByYear,
   listActivitiesByYear,
   getExpenseSummaryForYear,
+  listExpenseTripsByYear,
 } from '@src/lib/api';
 import { useOutbox } from '@src/lib/offline/outbox.ts';
-import { countNights, travelMinutes } from '@src/lib/time';
+import { ALL_YEARS, countNights, travelMinutes } from '@src/lib/time';
+import {
+  costPerTrip,
+  countriesOf,
+  daysAway,
+  daysPerMonth,
+  flightRoutes,
+  modesOf,
+  newCountries,
+  perYear,
+  placesOf,
+  staysOf,
+} from '@src/pages/TravelBoard/boardStats.ts';
 
 import type { ExpenseSummary } from '@src/types/expenses';
 import type { Trip, Transportation, Lodging, Activity, Place } from '@src/types/trips';
@@ -50,8 +64,56 @@ export const useTravelBoardStatistics = (year: string | null) => {
     enabled: !!year,
   });
 
+  // Every trip: the years to choose from, and what came before a year
+  const { data: allTrips } = useQuery<Trip[]>({ queryKey: ['all_trips_meta'], queryFn: listAllTrips, enabled: !!year });
+
+  // Which trip each expense belongs to, for the cost of each trip
+  const { data: expenseTrips } = useQuery({
+    queryKey: ['expense_trips', year],
+    queryFn: () => listExpenseTripsByYear(year!),
+    enabled: !!year,
+  });
+
   // The server's totals leave out expense changes not yet synced from here
   const { outbox } = useOutbox();
+
+  // What the Travel Board draws beyond the totals: the map, the months, the
+  // countries, the ways of travel and the trips, for a year or for all time
+  const board = useMemo(() => {
+    if (!trips || !year) return null;
+    const all = year === ALL_YEARS;
+    const yearNumber = Number(year);
+    const within = all ? undefined : { from: dayjs(`${year}-01-01`), to: dayjs(`${yearNumber + 1}-01-01`) };
+    const days = daysAway(trips, within);
+    const countries = countriesOf(trips);
+    const earlier = all ? [] : (allTrips || []).filter((trip) => dayjs(trip.startDate).year() < yearNumber);
+    const previousYearTrips = all
+      ? undefined
+      : (allTrips || []).filter((trip) => dayjs(trip.startDate).year() === yearNumber - 1).length;
+    const costs = costPerTrip(expenseTrips || [], expenseSummary?.converted || {});
+    const tripRows = [...trips]
+      .sort((a, b) => dayjs(b.startDate).valueOf() - dayjs(a.startDate).valueOf())
+      .map((trip) => ({ trip, days: daysAway([trip]).size, cost: costs.get(trip.id) }));
+    const longestTrip = tripRows.reduce((most, row) => Math.max(most, row.days), 0);
+
+    return {
+      all,
+      daysAway: days.size,
+      months: all ? undefined : daysPerMonth(days, yearNumber),
+      years: all ? perYear(trips) : undefined,
+      countries,
+      newCountries: all ? undefined : newCountries(countries, earlier),
+      previousYearTrips,
+      flights: flightRoutes(transportations || []),
+      modes: modesOf(transportations || []),
+      stays: staysOf(lodgings || []),
+      places: placesOf(trips),
+      tripRows,
+      longestTrip,
+      byCategory: [...(expenseSummary?.byCategory || [])].sort((a, b) => b.total - a.total),
+      firstTrip: [...trips].sort((a, b) => dayjs(a.startDate).valueOf() - dayjs(b.startDate).valueOf())[0],
+    };
+  }, [trips, year, allTrips, expenseTrips, expenseSummary, transportations, lodgings]);
 
   const stats = useMemo(() => {
     if (!trips) return null;
@@ -174,6 +236,7 @@ export const useTravelBoardStatistics = (year: string | null) => {
 
   return {
     stats,
+    board,
     isLoading: tripsPending || transPending || lodgingsPending || expensesPending || activitiesPending,
   };
 };

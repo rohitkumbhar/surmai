@@ -43,3 +43,44 @@ export const countryOptions = (locale?: string) =>
   COUNTRY_CODES.map((code) => ({ code, name: countryName(code, locale) }))
     .sort((a, b) => a.name.localeCompare(b.name, locale))
     .map(({ code, name }) => ({ value: code, label: `${countryFlag(code)} ${name}` }));
+
+// Names the places and airport datasets use that differ from the browser's English name
+const ALIASES: Record<string, string> = {
+  'united states of america': 'US',
+  usa: 'US',
+  'united kingdom of great britain and northern ireland': 'GB',
+  uk: 'GB',
+  'czech republic': 'CZ',
+  russia: 'RU',
+  'south korea': 'KR',
+  'korea, republic of': 'KR',
+  'north korea': 'KP',
+  'viet nam': 'VN',
+  vietnam: 'VN',
+  turkey: 'TR',
+  türkiye: 'TR',
+  'ivory coast': 'CI',
+  "cote d'ivoire": 'CI',
+  'cape verde': 'CV',
+  swaziland: 'SZ',
+  macedonia: 'MK',
+  burma: 'MM',
+  'the netherlands': 'NL',
+  holland: 'NL',
+  'hong kong sar china': 'HK',
+  'macao sar china': 'MO',
+  'palestinian territories': 'PS',
+  'vatican city': 'VA',
+};
+
+let byName: Map<string, string> | undefined;
+
+/** The ISO code of a country named in English, as the places and airport datasets name them. */
+export const countryCodeFor = (name: string | undefined) => {
+  if (!name) return undefined;
+  const key = name.trim().toLowerCase();
+  if (!byName) {
+    byName = new Map(COUNTRY_CODES.map((code) => [countryName(code, 'en').toLowerCase(), code]));
+  }
+  return ALIASES[key] || byName.get(key);
+};

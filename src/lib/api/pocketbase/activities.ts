@@ -2,7 +2,7 @@ import { deleteAttachment } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
 import { queueDelete, writeOrQueue } from '@src/lib/offline/writes.ts';
-import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
+import { ALL_YEARS, convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { Activity, CreateActivity } from '@src/types/trips.ts';
 
@@ -31,12 +31,12 @@ export const listActivities = async (tripId?: string): Promise<Activity[]> => {
   });
 };
 
+// The entries of the trips that start in a year, or of every trip with 'all'
 export const listActivitiesByYear = async (year: string): Promise<Activity[]> => {
-  const filter = startDateInYearFilter('trip.startDate', year);
-  const results = await activities.getList(1, 1000, {
-    filter,
-    sort: 'startDate',
-  });
+  const results =
+    year === ALL_YEARS
+      ? { items: await activities.getFullList({ sort: 'startDate' }) }
+      : await activities.getList(1, 1000, { filter: startDateInYearFilter('trip.startDate', year), sort: 'startDate' });
 
   // @ts-expect-error type is correct
   return results.items.map((entry) => {

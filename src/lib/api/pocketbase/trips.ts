@@ -5,7 +5,7 @@ import { dayEnd, dayStart, dayString, toStoredDay } from '@src/lib/localTime.ts'
 import { asReadOnly, readTripPart, readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrip, getSavedTripList, removeSavedTrip } from '@src/lib/offline/savedData.ts';
 import { queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
-import { startDateInYearFilter } from '@src/lib/time.ts';
+import { ALL_YEARS, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { User } from '@src/types/auth.ts';
 import type {
@@ -130,6 +130,7 @@ export const listAllTrips = async (): Promise<Trip[]> => {
 };
 
 export const listTripsByYear = async (year: string): Promise<Trip[]> => {
+  if (year === ALL_YEARS) return listAllTrips();
   const filter = startDateInYearFilter('startDate', year);
   const list = await trips.getFullList<Trip>({
     sort: '-startDay,-startDate',
