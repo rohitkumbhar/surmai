@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { fromStored, minutesBetween, toStored } from '@src/lib/localTime.ts';
+
 import type { User } from '@src/types/auth.ts';
 import type { Dayjs } from 'dayjs';
 
@@ -53,8 +55,9 @@ export const travelMinutes = (
   originTimezone?: string,
   destinationTimezone?: string
 ) => {
-  if (originTimezone && destinationTimezone) {
-    return dayjs.tz(arrivalTime, destinationTimezone).diff(dayjs.tz(departureTime, originTimezone), 'minute');
+  const minutes = minutesBetween(departureTime, originTimezone, arrivalTime, destinationTimezone);
+  if (minutes !== undefined) {
+    return minutes;
   }
   return dayjs(arrivalTime).diff(dayjs(departureTime), 'minute');
 };
@@ -109,13 +112,12 @@ export const fakeAsUtcString = (date: string | undefined): string => {
     return '';
   }
 
-  return dayjs(date, 'UTC').format('YYYY-MM-DDTHH:mm:ss[Z]');
+  return toStored(date);
 };
 
 export const convertSavedToBrowserDate = (dateString: string | undefined) => {
   if (!dateString) {
     return undefined;
   }
-  const d = dayjs.tz(dateString, 'UTC');
-  return d.format('YYYY-MM-DDTHH:mm:ss');
+  return fromStored(dateString);
 };
