@@ -629,6 +629,7 @@
   "places_loading_info": "This action will load approximately 150000 places into your database and will take a long time.",
   "plan_a_trip": "Plan a trip",
   "plan_a_trip_desc": "Start from the dates and where you are going",
+  "plan_next_trip": "Plan your next trip",
   "preferred_language": "Preferred language",
   "preferred_language_desc": "Choose your preferred language for the interface",
   "prepare_export": "Prepare Export",

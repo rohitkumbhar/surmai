@@ -161,7 +161,7 @@ export const MyTrips = () => {
         <div className={classes.rowText}>
           <Text fw={600} size="sm">
             {upcomingTrips.length === 0
-              ? t('upcoming_trip_no_content', 'No upcoming trips.')
+              ? t('plan_next_trip', 'Plan your next trip')
               : t('plan_a_trip', 'Plan a trip')}
           </Text>
           <Text size="xs" c="dimmed">
