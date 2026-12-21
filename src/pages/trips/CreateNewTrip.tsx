@@ -1,7 +1,6 @@
 import { Accordion, Button, Container, Group, rem, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconInfoSquare } from '@tabler/icons-react';
-import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -11,9 +10,10 @@ import { Header } from '@src/components/nav/Header.tsx';
 import { EditTripBasicForm } from '@src/components/trip/basic/EditTripBasicForm.tsx';
 import { basicInfoFormValidation } from '@src/components/trip/basic/validation.ts';
 import { createTrip } from '@src/lib/api';
+import { toNewTrip } from '@src/lib/newTrip.ts';
 import { showErrorNotification } from '@src/lib/notifications.tsx';
 
-import type { CreateTripForm, NewTrip } from '@src/types/trips.ts';
+import type { CreateTripForm } from '@src/types/trips.ts';
 
 export const CreateNewTrip = () => {
   const navigate = useNavigate();
@@ -46,33 +46,7 @@ export const CreateNewTrip = () => {
       <form
         onSubmit={form.onSubmit(async (values) => {
           setCreatingTrip(true);
-          const { name, description, dateRange, participants, destinations, budgetAmount, budgetCurrency } = values;
-
-          const startDate = dayjs(dayjs(dateRange[0]).startOf('day')).tz(dayjs.tz.guess());
-          const endDate = dayjs(dayjs(dateRange[1]).endOf('day')).tz(dayjs.tz.guess());
-
-          const data: NewTrip = {
-            name: name,
-            description: description,
-            startDate: startDate.format('YYYY-MM-DDTHH:mm:ssZ'),
-            endDate: endDate.format('YYYY-MM-DDTHH:mm:ssZ'),
-            ownerId: user?.id || '',
-            participants: participants?.map((p) => {
-              return { name: p };
-            }),
-            destinations: destinations?.map((d) => {
-              return {
-                id: d.id,
-                name: d.name,
-                stateName: d.stateName,
-                countryName: d.countryName,
-                latitude: d.latitude,
-                longitude: d.longitude,
-                timezone: d.timezone,
-              };
-            }),
-            budget: budgetAmount && budgetCurrency ? { value: budgetAmount, currency: budgetCurrency } : undefined,
-          };
+          const data = toNewTrip(values, user?.id || '');
 
           createTrip(data)
             .then((trip) => {

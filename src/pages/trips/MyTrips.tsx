@@ -1,70 +1,42 @@
-import { Box, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, Group, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { BeforeYouGoCard } from '@src/components/home/BeforeYouGoCard.tsx';
+import { DestinationsCard } from '@src/components/home/DestinationsCard.tsx';
+import { GetSetUpCard } from '@src/components/home/GetSetUpCard.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { InvitationsCard } from '@src/components/home/InvitationsCard.tsx';
-import { NextTripCard } from '@src/components/home/NextTripCard.tsx';
+import { PlanTripInline } from '@src/components/home/PlanTripInline.tsx';
 import { TravelStatsCard } from '@src/components/home/TravelStatsCard.tsx';
 import { TripNowCard } from '@src/components/home/TripNowCard.tsx';
+import { TripPlanCard } from '@src/components/home/TripPlanCard.tsx';
+import { TripsTable } from '@src/components/home/TripsTable.tsx';
 import { UpNextCard } from '@src/components/home/UpNextCard.tsx';
 import { useHomeData } from '@src/components/home/useHomeData.ts';
+import { YearStrip } from '@src/components/home/YearStrip.tsx';
 import { Header } from '@src/components/nav/Header.tsx';
 import { ImportTripAction } from '@src/components/trip/ImportTripAction.tsx';
-import { TripCard } from '@src/components/trip/TripCard.tsx';
 import { nextEvent, tripTodos } from '@src/lib/agenda.ts';
-import { listInvitations, listTripTravellerProfiles } from '@src/lib/api';
+import { getMyTravellerProfile, listInvitations, listTripTravellerProfiles } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { useTripPhaseLabel } from '@src/lib/hooks/useTripPhaseLabel.ts';
-import { showErrorNotification } from '@src/lib/notifications.tsx';
-import { asReadOnly, NotSavedError } from '@src/lib/offline/readWithFallback.ts';
+import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
 import { useSavedTripIds } from '@src/lib/offline/savedData.ts';
 
 import type { Invitation } from '@src/types/invitations.ts';
-import type { TravellerProfile, Trip } from '@src/types/trips.ts';
-import type { ReactNode } from 'react';
+import type { TravellerProfile } from '@src/types/trips.ts';
 
-// Past trips start folded to one row
+// Past trips start folded to a few rows
 const RECENT_TRIPS = 4;
-
-const Section = ({
-  id,
-  title,
-  description,
-  action,
-  children,
-}: {
-  id: string;
-  title: string;
-  description?: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) => (
-  <section aria-labelledby={id}>
-    <Group justify="space-between" align="flex-end" mb="sm" mt={4}>
-      <div>
-        <Title order={2} id={id} className={classes.sectionTitle}>
-          {title}
-        </Title>
-        {description && (
-          <Text size="xs" c="dimmed">
-            {description}
-          </Text>
-        )}
-      </div>
-      {action}
-    </Group>
-    {children}
-  </section>
-);
+// Up next counts down to the next booking once it is this close
+const UP_NEXT_DAYS = 14;
 
 const greetingKey = () => {
   const hour = dayjs().hour();
@@ -75,8 +47,9 @@ const greetingKey = () => {
 };
 
 /**
- * The home page: what happens next, what to sort out before the next trip,
- * and the trips themselves.
+ * The home page: what happens next, the plan for the next trip with a button
+ * for each gap, and the trips themselves. With no trips at all it starts one
+ * in place.
  */
 export const MyTrips = () => {
   const navigate = useNavigate();
@@ -96,11 +69,18 @@ export const MyTrips = () => {
     enabled: !offline,
   });
 
+  const { data: myProfile, isPending: myProfilePending } = useQuery({
+    queryKey: ['my_traveller_profile', user?.email],
+    queryFn: () => getMyTravellerProfile(user!.email),
+    enabled: !!user?.email && !offline,
+  });
+  const hasOwnProfile = offline || myProfilePending ? undefined : !!myProfile;
+
   const nextTripEntries = entries.find((entry) => entry.trip.id === nextTrip?.id);
   // Until the bookings are in, a missing booking and one not loaded yet look alike
   const nextTripLoaded =
     !!nextTripEntries?.transportations && !!nextTripEntries.lodgings && !!nextTripEntries.activities;
-  const { data: nextTripTravellers } = useQuery<TravellerProfile[]>({
+  const { data: nextTripTravellers = [] } = useQuery<TravellerProfile[]>({
     queryKey: ['listTripTravellerProfiles', nextTrip?.id],
     queryFn: () => listTripTravellerProfiles(nextTrip?.travellers || []),
     enabled: !!nextTrip && (nextTrip.travellers?.length || 0) > 0,
@@ -111,39 +91,18 @@ export const MyTrips = () => {
     throw upcoming.error;
   }
 
-  const logError = (error: unknown) => {
-    showErrorNotification({
-      title: t('error', 'Error'),
-      error: error,
-      message: t('loading_trip_failed', 'Failed to load trip information'),
-    });
-  };
-
   const refetchTrips = async () => {
     await upcoming.refetch();
     await past.refetch();
   };
 
-  const cards = (data: Trip[]) =>
-    data.map((trip) => (
-      <ErrorBoundary key={trip.id} onError={logError} fallback={<p>Uh oh!</p>}>
-        <TripCard
-          trip={offline ? asReadOnly(trip) : trip}
-          savedOffline={savedTripIds?.has(trip.id)}
-          onSave={refetchTrips}
-        />
-      </ErrorBoundary>
-    ));
-
-  const startTrip = (event: { preventDefault: () => void }) => {
-    navigate('/trips/create');
-    event.preventDefault();
-  };
-
   const upNext = nextEvent(agenda);
+  const upNextSoon = upNext && upNext.at.diff(dayjs(), 'day') <= UP_NEXT_DAYS;
   const upcomingTrips = upcoming.data || [];
   const pastTrips = past.data || [];
   const shownPast = showAllPast ? pastTrips : pastTrips.slice(0, RECENT_TRIPS);
+  const tripCount = upcomingTrips.length + pastTrips.length;
+  const loaded = !!upcoming.data && !!past.data;
   const [greetingId, greetingDefault] = greetingKey();
   const firstName = user?.name?.split(' ')[0];
 
@@ -172,68 +131,66 @@ export const MyTrips = () => {
         </div>
         <Group gap="xs">
           {!offline && <ImportTripAction />}
-          <Button disabled={offline} onClick={startTrip} leftSection={<IconPlus size={16} />}>
+          <Button disabled={offline} onClick={() => navigate('/trips/create')} leftSection={<IconPlus size={16} />}>
             {t('start_new_trip', 'New Trip')}
           </Button>
         </Group>
       </Group>
 
-      {notSaved && (
-        <Text mb="md">{t('offline_no_trips', 'Your trips are not saved on this device yet.')}</Text>
-      )}
+      {notSaved && <Text mb="md">{t('offline_no_trips', 'Your trips are not saved on this device yet.')}</Text>}
 
       <div className={classes.layout}>
-        {upNext ? (
-          <div className={classes.next}>
-            <UpNextCard event={upNext} />
-          </div>
-        ) : (
-          nextTrip &&
-          underway.length === 0 && (
-            <div className={classes.next}>
-              <NextTripCard trip={nextTrip} />
-            </div>
-          )
-        )}
-
-        {underway.length > 0 && (
-          <Stack className={classes.now} gap="md">
-            {underway.map((trip) => {
-              const tripEntries = entries.find((entry) => entry.trip.id === trip.id);
-              return tripEntries && <TripNowCard key={trip.id} entries={tripEntries} agenda={agenda} />;
-            })}
-          </Stack>
-        )}
+        <div className={classes.next}>
+          {upNext && (underway.length > 0 || upNextSoon) && <UpNextCard event={upNext} />}
+          {underway.map((trip) => {
+            const tripEntries = entries.find((entry) => entry.trip.id === trip.id);
+            return tripEntries && <TripNowCard key={trip.id} entries={tripEntries} agenda={agenda} />;
+          })}
+          {nextTrip && underway.length === 0 && (
+            <TripPlanCard
+              trip={nextTrip}
+              entries={nextTripEntries}
+              travellers={nextTripTravellers}
+              hasOwnProfile={hasOwnProfile !== false}
+              refetch={refetchTrips}
+            />
+          )}
+          {loaded && upcomingTrips.length === 0 && !offline && <PlanTripInline />}
+          {loaded && tripCount > 0 && <YearStrip trips={[...upcomingTrips, ...pastTrips]} />}
+        </div>
 
         <div className={classes.side}>
           {invitations.length > 0 && <InvitationsCard invitations={invitations} />}
-          {nextTrip && nextTripLoaded && nextTripEntries && (
+          {nextTrip && underway.length > 0 && nextTripLoaded && nextTripEntries && (
             <BeforeYouGoCard trip={nextTrip} todos={tripTodos(nextTripEntries, nextTripTravellers)} />
           )}
+          {nextTrip && underway.length === 0 && <DestinationsCard trip={nextTrip} />}
+          {loaded && tripCount <= 1 && <GetSetUpCard hasOwnProfile={hasOwnProfile} />}
           <TravelStatsCard />
         </div>
 
         <div className={classes.trips}>
-          <Section
+          <TripsTable
             id="upcoming-trips"
             title={t('upcoming_trips', 'Upcoming Trips')}
             description={t('upcoming_trips_under', 'All future trips ordered by start date')}
-          >
-            {upcoming.isPending && <Loader type="dots" />}
-            {upcoming.data && upcomingTrips.length === 0 && (
-              <Text size="sm" c="dimmed">
-                {t('upcoming_trip_no_content', 'No upcoming trips.')}
-              </Text>
-            )}
-            {upcomingTrips.length > 0 && <div className={classes.tripGrid}>{cards(upcomingTrips)}</div>}
-          </Section>
+            trips={upcomingTrips}
+            pending={upcoming.isPending}
+            entries={entries}
+            savedTripIds={savedTripIds}
+            emptyText={t('upcoming_trip_no_content', 'No upcoming trips.')}
+          />
         </div>
 
         <div className={classes.recent}>
-          <Section
+          <TripsTable
             id="past-trips"
             title={t('past_trips', 'Past Trips')}
             description={t('past_trips_under', 'In the last 12 months')}
+            trips={shownPast}
+            pending={past.isPending}
+            savedTripIds={savedTripIds}
+            emptyText={t('past_trip_no_content', 'No trips in the past year.')}
             action={
               pastTrips.length > RECENT_TRIPS && (
                 <Button variant="subtle" size="compact-sm" onClick={() => setShowAllPast(!showAllPast)}>
@@ -243,15 +200,7 @@ export const MyTrips = () => {
                 </Button>
               )
             }
-          >
-            {past.isPending && <Loader type="dots" />}
-            {past.data && pastTrips.length === 0 && (
-              <Text size="sm" c="dimmed">
-                {t('past_trip_no_content', 'No trips in the past year.')}
-              </Text>
-            )}
-            {shownPast.length > 0 && <div className={classes.tripGrid}>{cards(shownPast)}</div>}
-          </Section>
+          />
         </div>
       </div>
     </Box>

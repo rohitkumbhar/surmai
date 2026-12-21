@@ -1,16 +1,31 @@
-import { Card, Text } from '@mantine/core';
+import { Button, Card, Text } from '@mantine/core';
 import { IconBed, IconCircleCheck, IconId, IconPlaneDeparture, IconRoute } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import classes from '@src/components/home/Home.module.css';
+import { addLink, entryLink } from '@src/lib/tripLinks.ts';
 
 import type { TodoItem } from '@src/lib/agenda.ts';
 import type { Trip } from '@src/types/trips.ts';
 import type { ReactNode } from 'react';
 
-const Row = ({ icon, warn, title, detail }: { icon: ReactNode; warn?: boolean; title: string; detail?: string }) => (
+const Row = ({
+  icon,
+  warn,
+  title,
+  detail,
+  fix,
+}: {
+  icon: ReactNode;
+  warn?: boolean;
+  title: string;
+  detail?: string;
+  /** Where to go to sort it out, with the button's text */
+  fix?: { to: string; label: string };
+}) => (
   <div className={classes.row}>
     <div className={`${classes.icon} ${warn ? classes.warn : ''}`}>{icon}</div>
     <div className={classes.rowText}>
@@ -23,12 +38,19 @@ const Row = ({ icon, warn, title, detail }: { icon: ReactNode; warn?: boolean; t
         </Text>
       )}
     </div>
+    {fix && (
+      <Button component={Link} to={fix.to} size="compact-sm" variant="default">
+        {fix.label}
+      </Button>
+    )}
   </div>
 );
 
 /** What is still to sort out before a trip, worked out from what is saved. */
 export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[] }) => {
   const { t } = useTranslation();
+  const { offline } = useSurmaiContext();
+  const canEdit = trip.canUpdate !== false && !offline;
 
   const rows = todos.map((todo, index) => {
     switch (todo.kind) {
@@ -43,6 +65,7 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
               date: todo.expiry.format('ll'),
             })}
             detail={t('todo_passport_expired_detail', 'Before this trip ends')}
+            fix={{ to: '/travellers', label: t('todo_fix_update', 'Update') }}
           />
         );
       case 'passport_expiring':
@@ -56,6 +79,7 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
               date: todo.expiry.format('ll'),
             })}
             detail={t('todo_passport_expiring_detail', 'Within 6 months of coming back, which some countries refuse')}
+            fix={{ to: '/travellers', label: t('todo_fix_update', 'Update') }}
           />
         );
       case 'nights_without_lodging':
@@ -70,6 +94,18 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
                 ? todo.from.format('ddd, ll')
                 : `${todo.from.format('ddd, ll')} – ${todo.to.format('ddd, ll')}`
             }
+            fix={
+              canEdit
+                ? {
+                    to: addLink(trip, 'lodging', {
+                      type: 'hotel',
+                      from: todo.from.format('YYYY-MM-DD'),
+                      to: todo.to.add(1, 'day').format('YYYY-MM-DD'),
+                    }),
+                    label: t('todo_fix_add_stay', 'Add stay'),
+                  }
+                : undefined
+            }
           />
         );
       case 'missing_confirmation':
@@ -83,6 +119,11 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
                 `${todo.transportation.origin} → ${todo.transportation.destination}`,
             })}
             detail={dayjs(todo.transportation.departureTime).format('ddd, ll')}
+            fix={
+              canEdit
+                ? { to: entryLink(trip, todo.transportation.id), label: t('todo_fix_add_code', 'Add code') }
+                : undefined
+            }
           />
         );
       case 'no_transportation':
@@ -92,6 +133,17 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
             icon={<IconRoute size={18} stroke={1.6} />}
             title={t('todo_no_transportation', 'No travel booked yet')}
             detail={t('todo_no_transportation_detail', 'Add flights, trains or a car to get there')}
+            fix={
+              canEdit
+                ? {
+                    to: addLink(trip, 'transportation', {
+                      type: 'flight',
+                      from: dayjs(trip.startDate).format('YYYY-MM-DD'),
+                    }),
+                    label: t('todo_fix_add_flight', 'Add flight'),
+                  }
+                : undefined
+            }
           />
         );
     }
