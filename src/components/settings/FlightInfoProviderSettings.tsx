@@ -1,4 +1,4 @@
-import { Button, Group, PasswordInput, Select, Skeleton } from '@mantine/core';
+import { Button, Group, PasswordInput, Select, Skeleton, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDeviceFloppy } from '@tabler/icons-react';
@@ -50,6 +50,7 @@ export const FlightInfoProviderSettings = () => {
       provider: flightInfo.provider,
       apiKey: flightInfo.apiKey,
     });
+    setApiKeyRequired(flightInfo.provider === 'flightaware');
 
     if (flightInfo.enabled) {
       openForm();
@@ -149,6 +150,17 @@ export const FlightInfoProviderSettings = () => {
             {...form.getInputProps('apiKey')}
           />
         </Group>
+        <Text size="sm" c="dimmed" mt="sm" data-testid="flight-status-note">
+          {apiKeyRequired
+            ? t(
+                'flight_status_flightaware_note',
+                'FlightAware also gives the status of a flight on the day it flies: on time or late, gate and terminal. While someone has the trip open, Surmai asks at most once every 10 minutes for each flight, and each lookup uses your FlightAware API calls.'
+              )
+            : t(
+                'flight_status_adsbdb_note',
+                'adsbdb.com has routes only, so flights show no gate or delay on the day they fly. FlightAware does.'
+              )}
+        </Text>
       </SettingCard>
     </form>
   );
