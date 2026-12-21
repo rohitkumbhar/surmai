@@ -4,6 +4,7 @@ import { IconEdit, IconFile } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
+import { OtherIds } from '@src/components/traveller/OtherIds.tsx';
 import { PassportLine } from '@src/components/traveller/PassportLine.tsx';
 import classes from '@src/components/traveller/Traveller.module.css';
 import { getAttachmentUrl } from '@src/lib/api/index.ts';
@@ -78,16 +79,7 @@ export const TravellerProfileModal = ({ profile, opened, onClose, onEdit }: Prop
             <Divider />
             <Stack gap="xs">
               <Text className={classes.label}>{t('other_ids', 'Other IDs')}</Text>
-              <Stack gap="xs">
-                {profile.additionalFields.map((field, idx) => (
-                  <Group key={idx} gap="sm">
-                    <Text size="sm" fw={500}>
-                      {field.label}:
-                    </Text>
-                    <Text size="sm">{field.value}</Text>
-                  </Group>
-                ))}
-              </Stack>
+              <OtherIds fields={profile.additionalFields} />
             </Stack>
           </>
         )}

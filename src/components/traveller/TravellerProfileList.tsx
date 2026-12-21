@@ -1,17 +1,20 @@
-import { Button, Modal, Skeleton, Text } from '@mantine/core';
+import { Anchor, Avatar, Button, Card, CloseButton, Modal, NavLink, Skeleton, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { openConfirmModal } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { IconPlus } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronLeft, IconChevronRight, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { Header } from '@src/components/nav/Header.tsx';
 import classes from '@src/components/traveller/Traveller.module.css';
+import { TravellerDetail } from '@src/components/traveller/TravellerDetail.tsx';
 import { TravellerProfileForm } from '@src/components/traveller/TravellerProfileForm.tsx';
-import { TravellerRow } from '@src/components/traveller/TravellerRow.tsx';
 import {
   createTravellerProfile,
   deleteTravellerProfile,
@@ -19,19 +22,43 @@ import {
   updateTravellerProfile,
   uploadTravellerAttachments,
 } from '@src/lib/api/index.ts';
+import { countryFlag, countryName } from '@src/lib/countries.ts';
+import { maskPassportNumber, passportStatus, travelPassport, travellerMatches } from '@src/lib/passports.ts';
 
 import type { NewTravellerProfile, TravellerPassport, TravellerProfile } from '@src/types/trips.ts';
+import type { TFunction } from 'i18next';
+
+/** A traveler's passport in a few characters, for the list: flag, number end, and when it runs out if soon. */
+const passportSummary = (t: TFunction, profile: TravellerProfile) => {
+  const passports = profile.passports || [];
+  const passport = travelPassport(passports) || passports[0];
+  if (!passport) return t('no_passport', 'No passport');
+  const status = passportStatus(passport);
+  return [
+    `${countryFlag(passport.issuingCountry)} ${passport.number ? maskPassportNumber(passport.number) : ''}`.trim(),
+    status === 'expired' &&
+      t('passport_expired_on', 'Expired {{date}}', { date: dayjs(passport.expiryDate).format('ll') }),
+    status === 'expiring' &&
+      t('passport_expires_on', 'Expires {{date}}', { date: dayjs(passport.expiryDate).format('ll') }),
+    passports.length > 1 && t('passport_count', '{{count}} passports', { count: passports.length }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+};
 
 /**
- * Everyone you travel with, yourself first: a row each, with their passports
- * under them. Opens the full form to add or change a traveler, and adds or
- * changes a single passport from its row.
+ * Everyone you travel with, yourself first, listed beside the one open, as
+ * in the site settings. The list can be searched; the open traveler is the
+ * page's hash, so each has a link. A phone shows the list first.
  */
 export const TravellerProfileList = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
   const [opened, { open, close }] = useDisclosure(false);
   const [editingProfile, setEditingProfile] = useState<TravellerProfile | null>(null);
+  const [query, setQuery] = useState('');
   const { user: currentUser } = useCurrentUser();
   const { isMobile, offline } = useSurmaiContext();
 
@@ -47,6 +74,14 @@ export const TravellerProfileList = () => {
   const sorted = [...(profiles || [])].sort(
     (a, b) => Number(isYou(b)) - Number(isYou(a)) || a.legalName.localeCompare(b.legalName)
   );
+  const shown = sorted.filter((profile) =>
+    travellerMatches(profile, query, (code) => countryName(code, i18n.language))
+  );
+
+  const requested = sorted.find((profile) => profile.id === hash.slice(1));
+  // A wide screen always has a traveler open; a phone starts at the list
+  const selected = requested || (isMobile ? undefined : sorted[0]);
+  const show = (profile: TravellerProfile | undefined) => navigate({ hash: profile ? profile.id : '' });
 
   const refresh = () =>
     Promise.all([
@@ -65,7 +100,7 @@ export const TravellerProfileList = () => {
       }
       return profile;
     },
-    onSuccess: () =>
+    onSuccess: (profile) =>
       refresh().then(() => {
         notifications.show({
           title: t('success', 'Success'),
@@ -73,6 +108,7 @@ export const TravellerProfileList = () => {
           color: 'green',
         });
         close();
+        show(profile);
       }),
     onError: failed,
   });
@@ -99,13 +135,14 @@ export const TravellerProfileList = () => {
   const deleteMutation = useMutation({
     mutationFn: deleteTravellerProfile,
     onSuccess: () =>
-      refresh().then(() =>
+      refresh().then(() => {
         notifications.show({
           title: t('success', 'Success'),
           message: t('profile_deleted', 'Traveler profile deleted successfully'),
           color: 'green',
-        })
-      ),
+        });
+        show(undefined);
+      }),
     onError: failed,
   });
 
@@ -131,63 +168,182 @@ export const TravellerProfileList = () => {
     open();
   };
 
-  return (
-    <section className={classes.panel} aria-labelledby="travellers-title">
-      <header className={classes.panelHead}>
-        <h2 id="travellers-title" className={classes.panelTitle}>
-          {t('travellers', 'Travelers')}
-        </h2>
+  const header = (
+    <Header>
+      <Text size={'md'} fw={650}>
+        {t('manage_traveller_profiles', 'Traveler Profiles')}
+      </Text>
+    </Header>
+  );
+
+  const list = (
+    <Card withBorder p={0} className={isMobile ? undefined : classes.sidebar}>
+      <div className={classes.sidebarHead}>
+        <h2 className={classes.panelTitle}>{t('travellers', 'Travelers')}</h2>
         {profiles && <span className={classes.count}>{profiles.length}</span>}
         <span className={classes.grow} />
-        <Button size="compact-sm" leftSection={<IconPlus size={14} />} onClick={() => startEdit(null)} disabled={offline}>
+        <Button
+          size="compact-sm"
+          leftSection={<IconPlus size={14} />}
+          onClick={() => startEdit(null)}
+          disabled={offline}
+        >
           {t('add_traveller', 'Add traveler')}
         </Button>
-      </header>
-
-      {isLoading && <Skeleton height={64} m="sm" />}
-      {!isLoading && sorted.length === 0 && (
-        <div className={classes.empty}>
-          {t(
-            'no_travellers_yet',
-            'No travelers yet. Add yourself and the people you travel with, with their passports, to assign them to trips and be warned before a passport runs out.'
-          )}
-        </div>
-      )}
-      {sorted.map((profile) => (
-        <TravellerRow
-          key={profile.id}
-          profile={profile}
-          isYou={isYou(profile)}
-          canEdit={canEdit(profile)}
-          canDelete={profile.ownerId === currentUser?.id}
-          onEdit={() => startEdit(profile)}
-          onDelete={() => confirmDelete(profile)}
-          onSavePassports={(passports) => savePassports(profile, passports)}
-        />
-      ))}
-
-      <Modal
-        opened={opened}
-        onClose={close}
-        title={
-          editingProfile
-            ? t('edit_traveller', 'Edit {{name}}', { name: editingProfile.legalName })
-            : t('add_traveller', 'Add traveler')
+      </div>
+      <TextInput
+        mx={6}
+        size="sm"
+        type="search"
+        aria-label={t('search_travellers', 'Search travelers')}
+        placeholder={t('search_travellers_placeholder', 'Name, email or ID number')}
+        leftSection={<IconSearch size={15} stroke={1.6} />}
+        rightSection={
+          query ? (
+            <CloseButton size="sm" aria-label={t('clear_search', 'Clear search')} onClick={() => setQuery('')} />
+          ) : undefined
         }
-        size="lg"
-        fullScreen={isMobile}
-      >
-        <TravellerProfileForm
-          initialValues={editingProfile || undefined}
-          onSubmit={(data, files) =>
-            editingProfile
-              ? updateMutation.mutate({ id: editingProfile.id, data, files })
-              : createMutation.mutate({ data, files })
-          }
-          onCancel={close}
-          isOwner={!editingProfile || editingProfile.ownerId === currentUser?.id}
-        />
-      </Modal>
-    </section>
+        value={query}
+        onChange={(event) => setQuery(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          // Enter opens the first traveler found
+          if (event.key === 'Enter' && shown[0]) show(shown[0]);
+          if (event.key === 'Escape') setQuery('');
+        }}
+      />
+      <nav aria-label={t('travellers', 'Travelers')} className={classes.navList}>
+        {isLoading && <Skeleton height={44} m={6} />}
+        {!isLoading && sorted.length === 0 && (
+          <div className={classes.empty}>
+            {t(
+              'no_travellers_yet',
+              'No travelers yet. Add yourself and the people you travel with, with their passports, to assign them to trips and be warned before a passport runs out.'
+            )}
+          </div>
+        )}
+        {!isLoading && sorted.length > 0 && shown.length === 0 && (
+          <div className={classes.empty} role="status">
+            {t('no_traveller_matches', 'No traveler matches “{{query}}”.', { query })}
+          </div>
+        )}
+        {shown.map((profile) => {
+          const passport = travelPassport(profile.passports);
+          const status = passport ? passportStatus(passport) : undefined;
+          const active = profile.id === selected?.id;
+          return (
+            <NavLink
+              key={profile.id}
+              component={Link}
+              to={{ hash: profile.id }}
+              replace={!isMobile}
+              className={classes.link}
+              active={active}
+              aria-current={active ? 'page' : undefined}
+              leftSection={<Avatar size={28} radius="xl" name={profile.legalName} color="initials" aria-hidden />}
+              label={isYou(profile) ? `${profile.legalName} · ${t('you', 'You')}` : profile.legalName}
+              description={passportSummary(t, profile)}
+              rightSection={
+                status === 'expired' || status === 'expiring' ? (
+                  <IconAlertTriangle
+                    size={16}
+                    stroke={1.8}
+                    className={status === 'expired' ? classes.danger : classes.warn}
+                    aria-label={
+                      status === 'expired'
+                        ? t('passport_expired', 'Passport expired')
+                        : t('passport_expiring', 'Passport expires soon')
+                    }
+                  />
+                ) : isMobile ? (
+                  <IconChevronRight size={16} stroke={1.5} />
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </nav>
+    </Card>
+  );
+
+  const detail = selected && (
+    <TravellerDetail
+      key={selected.id}
+      profile={selected}
+      isYou={isYou(selected)}
+      canEdit={canEdit(selected)}
+      canDelete={selected.ownerId === currentUser?.id}
+      onEdit={() => startEdit(selected)}
+      onDelete={() => confirmDelete(selected)}
+      onSavePassports={(passports) => savePassports(selected, passports)}
+    />
+  );
+
+  const privacy = (
+    <Text size="sm" c="dimmed" mb="sm">
+      {t(
+        'traveller_profiles_privacy',
+        'Passports and ID numbers stay on this server. A profile is seen only by the person who made it, the people they let manage it, and the traveler.'
+      )}
+    </Text>
+  );
+
+  const form = (
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={
+        editingProfile
+          ? t('edit_traveller', 'Edit {{name}}', { name: editingProfile.legalName })
+          : t('add_traveller', 'Add traveler')
+      }
+      size="lg"
+      fullScreen={isMobile}
+    >
+      <TravellerProfileForm
+        initialValues={editingProfile || undefined}
+        onSubmit={(data, files) =>
+          editingProfile
+            ? updateMutation.mutate({ id: editingProfile.id, data, files })
+            : createMutation.mutate({ data, files })
+        }
+        onCancel={close}
+        isOwner={!editingProfile || editingProfile.ownerId === currentUser?.id}
+      />
+    </Modal>
+  );
+
+  if (isMobile) {
+    return (
+      <div>
+        {header}
+        {detail ? (
+          <>
+            <Anchor component={Link} to={{ hash: '' }} size="sm" fw={600} className={classes.back}>
+              <IconChevronLeft size={16} />
+              {t('manage_traveller_profiles', 'Traveler Profiles')}
+            </Anchor>
+            {detail}
+          </>
+        ) : (
+          <>
+            {privacy}
+            {list}
+          </>
+        )}
+        {form}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {header}
+      {privacy}
+      <div className={classes.layout}>
+        {list}
+        <div className={classes.content}>{detail}</div>
+      </div>
+      {form}
+    </div>
   );
 };

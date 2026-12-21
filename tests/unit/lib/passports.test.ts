@@ -2,7 +2,13 @@ import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 
 import { countryFlag, countryName, countryOptions } from '@src/lib/countries';
-import { maskPassportNumber, newPassportId, passportStatus, travelPassport } from '@src/lib/passports';
+import {
+  maskPassportNumber,
+  newPassportId,
+  passportStatus,
+  travelPassport,
+  travellerMatches,
+} from '@src/lib/passports';
 
 describe('passportStatus', () => {
   const today = dayjs('2026-12-21T10:00:00');
@@ -63,5 +69,27 @@ describe('countries', () => {
     expect(options.length).toBeGreaterThan(240);
     expect(options.find((option) => option.value === 'PT')?.label).toBe('🇵🇹 Portugal');
     expect(options[0].label.endsWith('Afghanistan')).toBe(true);
+  });
+});
+
+describe('travellerMatches', () => {
+  const ada = {
+    legalName: 'Ada Lovelace',
+    email: 'ada@example.com',
+    passports: [{ id: 'p1', number: 'GB1234567', issuingCountry: 'GB' }],
+    additionalFields: [{ key: 'known_traveller_number', label: 'Known Traveler Number (KTN)', value: '7384785' }],
+  };
+  const names = (code: string) => ({ GB: 'United Kingdom' })[code] || code;
+
+  it('finds a traveler by name, email, passport number, country or another ID', () => {
+    for (const query of ['ada', 'LOVELACE', 'example.com', 'gb12345', 'united kingdom', '7384785', 'ada king']) {
+      expect(travellerMatches(ada, query, names)).toBe(true);
+    }
+  });
+
+  it('needs every word to match, and ignores accents', () => {
+    expect(travellerMatches(ada, 'ada grace', names)).toBe(false);
+    expect(travellerMatches({ legalName: 'José Álvarez' }, 'jose alvarez')).toBe(true);
+    expect(travellerMatches(ada, '   ')).toBe(true);
   });
 });

@@ -12,7 +12,10 @@ export type PassportStatus = 'expired' | 'expiring' | 'valid' | 'unknown';
  * Whether a passport is still good on a day: expired, running out within six
  * months of it (which some countries refuse), valid, or unknown without a date.
  */
-export const passportStatus = (passport: Pick<TravellerPassport, 'expiryDate'>, on: Dayjs = dayjs()): PassportStatus => {
+export const passportStatus = (
+  passport: Pick<TravellerPassport, 'expiryDate'>,
+  on: Dayjs = dayjs()
+): PassportStatus => {
   if (!passport.expiryDate) return 'unknown';
   const expiry = dayjs(passport.expiryDate).endOf('day');
   if (!expiry.isValid()) return 'unknown';
@@ -32,12 +35,46 @@ export const travelPassport = (passports: TravellerPassport[] | undefined) =>
     .sort((a, b) => dayjs(b.expiryDate).valueOf() - dayjs(a.expiryDate).valueOf())[0];
 
 /** The last four characters of a passport number, the rest hidden. */
-export const maskPassportNumber = (number: string) =>
-  number.length <= 4 ? number : `•••• ${number.slice(-4)}`;
+export const maskPassportNumber = (number: string) => (number.length <= 4 ? number : `•••• ${number.slice(-4)}`);
 
 /** A new passport's id, made in the browser like the ids of the records it is saved on. */
 export const newPassportId = () => {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const random = crypto.getRandomValues(new Uint8Array(15));
   return Array.from(random, (byte) => alphabet[byte % alphabet.length]).join('');
+};
+
+/**
+ * Whether a traveler matches what was typed in the search: their name, email,
+ * a passport's number or country, or another ID number. Case and accents are
+ * ignored, and every word typed has to match.
+ */
+export const travellerMatches = (
+  profile: {
+    legalName?: string;
+    email?: string;
+    passports?: TravellerPassport[];
+    additionalFields?: { label?: string; value?: string }[];
+  },
+  query: string,
+  countryNameOf: (code: string) => string = (code) => code
+) => {
+  const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fold(
+    [
+      profile.legalName,
+      profile.email,
+      ...(profile.passports || []).flatMap((passport) => [
+        passport.number,
+        passport.issuingCountry && countryNameOf(passport.issuingCountry),
+        passport.nationality && countryNameOf(passport.nationality),
+      ]),
+      ...(profile.additionalFields || []).flatMap((field) => [field.label, field.value]),
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
+  return words.every((word) => haystack.includes(word));
 };
