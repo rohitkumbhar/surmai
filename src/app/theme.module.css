@@ -115,6 +115,11 @@
   font-weight: 650;
 }
 
+/* And their titles, in shade 6 on the alert's own tint, take the badges' darker mix to reach 4.5:1 */
+:root[data-mantine-color-scheme='light'] .alert[data-variant='light'] .alertTitle {
+  color: color-mix(in srgb, var(--alert-color) 58%, #000);
+}
+
 /* A ring, not only a border colour, shows which field has the focus */
 .input:focus,
 .input:focus-within {
