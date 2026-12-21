@@ -36,6 +36,18 @@ func timezoneOf(raw json.RawMessage) *time.Location {
 	return time.UTC
 }
 
+// zoneAt is the time zone of one end of a flight: the booking's own zone
+// field, which Surmai fills in as it is saved, else the zone of the airport
+// saved with it, else UTC.
+func zoneAt(transportation *core.Record, field string, airport json.RawMessage) *time.Location {
+	if name := transportation.GetString(field); name != "" {
+		if location, err := time.LoadLocation(name); err == nil {
+			return location
+		}
+	}
+	return timezoneOf(airport)
+}
+
 // dateOf is the calendar date of a saved time. Times on trips are saved as the
 // local time at the place, marked UTC, so the UTC date is the local date.
 func dateOf(value time.Time) time.Time {
@@ -92,7 +104,9 @@ func GetFlightStatus(e *core.RequestEvent, now func() time.Time) error {
 	departure := transportation.GetDateTime("departureTime").Time()
 	arrival := transportation.GetDateTime("arrivalTime").Time()
 	if departure.IsZero() ||
-		!flightDay(departure, arrival, timezoneOf(metadata.Origin), timezoneOf(metadata.Destination), now()) {
+		!flightDay(departure, arrival,
+			zoneAt(transportation, "departureTimezone", metadata.Origin),
+			zoneAt(transportation, "arrivalTimezone", metadata.Destination), now()) {
 		return e.NoContent(http.StatusNoContent)
 	}
 
