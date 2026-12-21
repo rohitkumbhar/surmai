@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { fromStored, minutesBetween, toStored } from '@src/lib/localTime.ts';
+
 import type { User } from '@src/types/auth.ts';
 import type { Dayjs } from 'dayjs';
 
@@ -53,8 +55,9 @@ export const travelMinutes = (
   originTimezone?: string,
   destinationTimezone?: string
 ) => {
-  if (originTimezone && destinationTimezone) {
-    return dayjs.tz(arrivalTime, destinationTimezone).diff(dayjs.tz(departureTime, originTimezone), 'minute');
+  const minutes = minutesBetween(departureTime, originTimezone, arrivalTime, destinationTimezone);
+  if (minutes !== undefined) {
+    return minutes;
   }
   return dayjs(arrivalTime).diff(dayjs(departureTime), 'minute');
 };
@@ -66,10 +69,17 @@ export const yearRange = (year: string): [Dayjs, Dayjs] => {
   return [start, start.add(1, 'year')];
 };
 
+// Trips that start in a year, by their first day, the same everywhere. A trip whose days
+// the server has not worked out yet is matched by its saved start, as before.
 export const startDateInYearFilter = (field: string, year: string) => {
   const [start, end] = yearRange(year);
   const format = (date: Dayjs) => date.toISOString().replace('T', ' ');
-  return `${field} >= "${format(start)}" && ${field} < "${format(end)}"`;
+  const dayField = field.replace(/startDate$/, 'startDay');
+  const next = String(Number(year) + 1);
+  return (
+    `(${dayField} != "" && ${dayField} >= "${year}-01-01 00:00:00.000Z" && ${dayField} < "${next}-01-01 00:00:00.000Z")` +
+    ` || (${dayField} = "" && ${field} >= "${format(start)}" && ${field} < "${format(end)}")`
+  );
 };
 
 export const formatDate = (_locale: string, input: string) => {
@@ -109,13 +119,12 @@ export const fakeAsUtcString = (date: string | undefined): string => {
     return '';
   }
 
-  return dayjs(date, 'UTC').format('YYYY-MM-DDTHH:mm:ss[Z]');
+  return toStored(date);
 };
 
 export const convertSavedToBrowserDate = (dateString: string | undefined) => {
   if (!dateString) {
     return undefined;
   }
-  const d = dayjs.tz(dateString, 'UTC');
-  return d.format('YYYY-MM-DDTHH:mm:ss');
+  return fromStored(dateString);
 };

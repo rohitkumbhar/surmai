@@ -1,6 +1,9 @@
 package assistant
 
 import (
+	"backend/localtime"
+	"backend/timezones"
+	"backend/tripdates"
 	bt "backend/types"
 	"database/sql"
 	"encoding/json"
@@ -69,17 +72,21 @@ type BookingPlan struct {
 
 // Timestamp flags, for values the page should point out.
 const (
-	FlagNone        = ""
-	FlagOffset      = "offset"
-	FlagUnparseable = "unparseable"
-	FlagMissing     = "missing"
-	FlagDateOnly    = "date_only"
+	FlagNone   = ""
+	FlagOffset = "offset"
+	// FlagZoneMismatch is an offset the booking's own time zone is not at on
+	// that date: the model may have read the email wrong.
+	FlagZoneMismatch = "zone_mismatch"
+	FlagUnparseable  = "unparseable"
+	FlagMissing      = "missing"
+	FlagDateOnly     = "date_only"
 )
 
 // TimestampTrace follows one timestamp from the model's answer to the stored
 // value. Surmai stores a booking's local wall-clock time as if it were UTC
-// (see src/lib/time.ts), so a value the model gives with a UTC offset is moved
-// by that offset when it is stored.
+// (see backend/localtime), so the time is kept as the email has it: a value
+// the model gives with a UTC offset keeps its clock time, and the offset is
+// only checked against the booking's time zone.
 type TimestampTrace struct {
 	Field      string `json:"field"`
 	StoredAs   string `json:"storedAs"`
@@ -90,6 +97,10 @@ type TimestampTrace struct {
 	Offset     string `json:"offset"`
 	Flag       string `json:"flag"`
 	Message    string `json:"message"`
+
+	// The model's offset in seconds, when it gave one other than UTC
+	offsetSeconds int
+	hasOffset     bool
 }
 
 var utcSuffix = regexp.MustCompile(`(?i)(z|[+-]00:?00)$`)
@@ -119,19 +130,25 @@ func traceTimestamp(field, storedAs, modelValue string) (TimestampTrace, types.D
 
 	t := parsed.Time()
 	trace.Parsed = t.Format(time.RFC3339)
-	trace.ShownAs = t.UTC().Format("2006-01-02 15:04")
 
 	_, offsetSeconds := t.Zone()
 	switch {
 	case offsetSeconds != 0:
+		// Keep the clock time the email gives. Applying the offset would
+		// store it as an instant and show it shifted by the offset.
+		parsed, _ = types.ParseDateTime(localtime.Stored(t))
 		trace.Offset = t.Format("-07:00")
 		trace.Flag = FlagOffset
+		trace.offsetSeconds = offsetSeconds
+		trace.hasOffset = true
 		trace.Message = fmt.Sprintf(
-			"The model gave a UTC offset of %s. Surmai stores local times as if they were UTC, so the offset is applied when the value is stored: Surmai will show %s instead of the %s in the email.",
-			trace.Offset, trace.ShownAs, t.Format("2006-01-02 15:04"))
+			"The model gave a UTC offset of %s. Surmai keeps the local time as written, %s.",
+			trace.Offset, t.Format("2006-01-02 15:04"))
 	case utcSuffix.MatchString(strings.TrimSpace(modelValue)):
 		trace.Offset = "Z"
 	}
+	trace.Stored = parsed.String()
+	trace.ShownAs = parsed.Time().UTC().Format("2006-01-02 15:04")
 
 	if trace.Flag == FlagNone && !strings.Contains(modelValue, ":") {
 		trace.Flag = FlagDateOnly
@@ -162,7 +179,13 @@ type TripCandidate struct {
 	Why       string `json:"why"`
 }
 
-const tripMatchFilter = "startDate <= {:startTimestamp} && endDate >= {:endTimestamp} && (ownerId = {:userId} || collaborators.id ?= {:userId})"
+// A booking's times are local times, and a trip's days are local days, so a
+// trip spans a booking that starts on or after its first day and ends on or
+// before its last. A trip whose days were never worked out falls back to its
+// legacy dates.
+const tripMatchFilter = "((startDay != '' && startDay <= {:startTimestamp} && endDay >= {:endDay}) || " +
+	"(startDay = '' && startDate <= {:startTimestamp} && endDate >= {:endTimestamp})) && " +
+	"(ownerId = {:userId} || collaborators.id ?= {:userId})"
 
 func findMatchingTrip(app Reader, user *core.Record, startTimestamp types.DateTime, endTimestamp types.DateTime) (*bt.Trip, error) {
 	trip := bt.Trip{}
@@ -170,6 +193,7 @@ func findMatchingTrip(app Reader, user *core.Record, startTimestamp types.DateTi
 		dbx.Params{
 			"startTimestamp": startTimestamp,
 			"endTimestamp":   endTimestamp,
+			"endDay":         dayOf(endTimestamp),
 			"userId":         user.Id,
 		})
 
@@ -240,9 +264,21 @@ func isNoRows(err error) bool {
 	return errors.Is(err, sql.ErrNoRows)
 }
 
+// dayOf gives the stored form of a local time's day.
+func dayOf(dt types.DateTime) string {
+	if dt.IsZero() {
+		return ""
+	}
+	return tripdates.Day(localtime.Wall(dt.Time())).Format(types.DefaultDateLayout)
+}
+
 func tripCandidate(record *core.Record, start, end types.DateTime) TripCandidate {
 	tripStart := record.GetDateTime("startDate")
 	tripEnd := record.GetDateTime("endDate")
+	if first, last := record.GetDateTime("startDay"), record.GetDateTime("endDay"); !first.IsZero() && !last.IsZero() {
+		// Compare days with days: the trip covers all of its last day
+		tripStart, tripEnd = first, last.Add(24*time.Hour-time.Millisecond)
+	}
 	candidate := TripCandidate{
 		Id:        record.Id,
 		Name:      record.GetString("name"),
@@ -338,6 +374,44 @@ func planEntity(app Reader, plan *BookingPlan, collection string, fields map[str
 		entity.Set(key, value)
 	}
 	plan.entity = entity
+	checkOffsets(app, plan, entity)
+}
+
+// zoneFields gives the zone field each booking time is in.
+var zoneFields = map[string]string{
+	"departureTime": "departureTimezone",
+	"arrivalTime":   "arrivalTimezone",
+	"startDate":     "timezone",
+	"endDate":       "timezone",
+}
+
+// checkOffsets compares each offset the model gave with the booking's time
+// zone, as the save hook will work it out from the airport, place or trip.
+// It only explains: the clock time is kept either way.
+func checkOffsets(app Reader, plan *BookingPlan, entity *core.Record) {
+	resolver := &timezones.Resolver{App: app}
+	zones := resolver.Resolve(entity)
+	for i := range plan.Timestamps {
+		trace := &plan.Timestamps[i]
+		if !trace.hasOffset {
+			continue
+		}
+		zone := zones[zoneFields[trace.StoredAs]].Name
+		stored, _ := types.ParseDateTime(trace.Stored)
+		instant, known := localtime.Instant(stored.Time(), zone)
+		if !known {
+			trace.Message += " Nothing about the booking's place gives its time zone, so the offset could not be checked."
+			continue
+		}
+		if _, offset := instant.Zone(); offset != trace.offsetSeconds {
+			trace.Flag = FlagZoneMismatch
+			trace.Message = fmt.Sprintf(
+				"The model gave a UTC offset of %s, but %s is at %s then. Surmai keeps the local time as written, %s: check it against the email.",
+				trace.Offset, zone, instant.Format("-07:00"), stored.Time().UTC().Format("2006-01-02 15:04"))
+			continue
+		}
+		trace.Message += fmt.Sprintf(" The offset matches %s.", zone)
+	}
 }
 
 // SaveBookingPlan saves a plan's records in one transaction: the attachments,

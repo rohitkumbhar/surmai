@@ -69,11 +69,12 @@ func seed(t testing.TB, app core.App) {
 	})
 
 	testutil.CreateTrip(t, app, users[ownerId], map[string]any{
-		"id":            tripId,
-		"name":          "Paris in June",
-		"description":   "A week in Paris",
-		"startDate":     "2096-06-01 08:00:00.000Z",
-		"endDate":       "2096-06-05 20:00:00.000Z",
+		"id":          tripId,
+		"name":        "Paris in June",
+		"description": "A week in Paris",
+		// what the web app saved in Paris: local midnight and end of day
+		"startDate":     "2096-05-31 22:00:00.000Z",
+		"endDate":       "2096-06-05 21:59:59.999Z",
 		"collaborators": []string{collaboratorId},
 		"travellers":    []string{profileId},
 		"destinations":  []map[string]any{{"id": "1", "name": "Paris", "countryName": "France", "latitude": "48.85", "longitude": "2.35"}},

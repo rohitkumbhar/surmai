@@ -435,6 +435,9 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(sugarss@5.0.2(postcss@8.5.32))(terser@5.51.4))
+      workbox-window:
+        specifier: 7.4.1
+        version: 7.4.1
 
 packages:
 

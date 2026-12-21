@@ -152,8 +152,16 @@ const flagBadge = (t: TFunction, trace: TimestampTrace) => {
   switch (trace.flag) {
     case 'offset':
       return (
-        <Badge color="orange" variant="light">
+        <Badge color="gray" variant="light">
           {t('assistant_test_flag_offset', 'UTC offset {{offset}}', { offset: trace.offset })}
+        </Badge>
+      );
+    case 'zone_mismatch':
+      return (
+        <Badge color="orange" variant="light">
+          {t('assistant_test_flag_zone_mismatch', 'UTC offset {{offset}} does not match the place', {
+            offset: trace.offset,
+          })}
         </Badge>
       );
     case 'unparseable':
@@ -204,7 +212,7 @@ const TimestampTable = ({ timestamps }: { timestamps: TimestampTrace[] }) => {
             <Table.Tr
               key={trace.field}
               bg={
-                trace.flag === 'offset'
+                trace.flag === 'zone_mismatch'
                   ? 'var(--mantine-color-orange-light)'
                   : trace.flag === 'unparseable' || trace.flag === 'missing'
                     ? 'var(--mantine-color-red-light)'
@@ -237,7 +245,12 @@ const TimestampTable = ({ timestamps }: { timestamps: TimestampTrace[] }) => {
       {timestamps
         .filter((trace) => trace.message)
         .map((trace) => (
-          <Text key={trace.field} size="sm" mt="xs" c={trace.flag === 'date_only' ? 'dimmed' : 'orange'}>
+          <Text
+            key={trace.field}
+            size="sm"
+            mt="xs"
+            c={trace.flag === 'date_only' || trace.flag === 'offset' ? 'dimmed' : 'orange'}
+          >
             <b>{trace.field}:</b> {trace.message}
           </Text>
         ))}
@@ -267,7 +280,7 @@ const BookingCard = ({ booking, index }: { booking: BookingPlan; index: number }
           <Text size="xs" c="dimmed" mb="xs">
             {t(
               'assistant_test_dates_desc',
-              'Surmai stores local times as if they were UTC, so a value with a UTC offset is moved by that offset when it is stored. If a time marked UTC still differs from the email, the model converted it to UTC itself.'
+              "Surmai stores the local time the email gives, written as if it were UTC, whatever UTC offset the model adds. An offset is only checked against the time zone of the booking's place. If a time still differs from the email, the model converted it itself."
             )}
           </Text>
           <TimestampTable timestamps={booking.timestamps} />

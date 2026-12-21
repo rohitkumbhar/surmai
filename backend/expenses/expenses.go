@@ -9,6 +9,7 @@ package expenses
 
 import (
 	"backend/access"
+	"backend/tripdates"
 	"encoding/json"
 	"math"
 	"sort"
@@ -246,9 +247,19 @@ func ForTrip(app core.App, user *core.Record, trip *core.Record) (Summary, error
 // ForTripsStarting summarizes the expenses the user may see on trips that start
 // from from up to, not including, to. They are totalled in the user's currency.
 func ForTripsStarting(app core.App, user *core.Record, from, to time.Time) (Summary, error) {
+	// from and to are midnights of the first days in and after the range,
+	// in UTC from newer apps and in the browser's zone from older ones, so
+	// both are read as days, the way trip dates are.
+	fromDay, _, _ := tripdates.Infer(from, time.Time{})
+	toDay, _, _ := tripdates.Infer(to, time.Time{})
+	layout := "2006-01-02 15:04:05.000Z"
 	records, err := access.Find(app, user, "trip_expenses", access.Query{
-		Filter: "trip.startDate >= {:from} && trip.startDate < {:to}",
-		Params: dbx.Params{"from": from.UTC().Format("2006-01-02 15:04:05.000Z"), "to": to.UTC().Format("2006-01-02 15:04:05.000Z")},
+		Filter: "(trip.startDay >= {:fromDay} && trip.startDay < {:toDay}) || " +
+			"(trip.startDay = '' && trip.startDate >= {:from} && trip.startDate < {:to})",
+		Params: dbx.Params{
+			"fromDay": fromDay.Format(layout), "toDay": toDay.Format(layout),
+			"from": from.UTC().Format(layout), "to": to.UTC().Format(layout),
+		},
 	})
 	if err != nil {
 		return Summary{}, err

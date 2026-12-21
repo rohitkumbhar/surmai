@@ -9,8 +9,11 @@ import (
 	"encoding/base64"
 	"io"
 	"os"
+	"strings"
 	"testing"
+	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
 )
@@ -602,5 +605,74 @@ func TestImportReusesAnExpenseSharedByTwoEntries(t *testing.T) {
 		if got := records[0].GetString("expenseId"); got != expenses[0].Id {
 			t.Errorf("%s expenseId = %q, want %q", collection, got, expenses[0].Id)
 		}
+	}
+}
+
+// An archive exported before trips kept days has only the dates the web app
+// saved. A trip created in New York, whose end the create form saved to the
+// second, keeps its last day when imported.
+func TestImportAnOldArchiveFromNewYork(t *testing.T) {
+	source := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, source, "owner@example.com")
+	ny, _ := time.LoadLocation("America/New_York")
+	trip := testutil.CreateTrip(t, source, owner, map[string]any{
+		"startDate": time.Date(2026, 6, 1, 0, 0, 0, 0, ny).UTC(),
+		"endDate":   time.Date(2026, 6, 5, 23, 59, 59, 0, ny).UTC(),
+	})
+	if _, err := source.DB().Update("trips", dbx.Params{"startDay": "", "endDay": "", "daysSource": ""},
+		dbx.HashExp{"id": trip.Id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	trip, _ = source.FindRecordById("trips", trip.Id)
+	archive := exportArchive(t, source, trip, owner)
+
+	target := testutil.NewApp(t)
+	recipient := testutil.CreateUser(t, target, "recipient@example.com")
+	newTripId, err := tripzip.ImportZip(target, archive, recipient.Id)
+	if err != nil {
+		t.Fatalf("import failed: %v", err)
+	}
+	imported, _ := target.FindRecordById("trips", newTripId)
+	if got := imported.GetString("startDay"); got != "2026-06-01 00:00:00.000Z" {
+		t.Errorf("startDay = %q", got)
+	}
+	if got := imported.GetString("endDay"); got != "2026-06-05 00:00:00.000Z" {
+		t.Errorf("endDay = %q, the trip gained or lost a day", got)
+	}
+	if !imported.GetDateTime("startDate").Equal(trip.GetDateTime("startDate")) ||
+		!imported.GetDateTime("endDate").Equal(trip.GetDateTime("endDate")) {
+		t.Error("the archive's dates were changed")
+	}
+}
+
+// Days and zones someone picked travel with the archive.
+func TestExportKeepsDaysAndZones(t *testing.T) {
+	source := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, source, "owner@example.com")
+	trip := testutil.CreateTrip(t, source, owner, map[string]any{
+		"startDay": "2026-06-01 00:00:00.000Z", "endDay": "2026-06-05 00:00:00.000Z",
+	})
+	testutil.CreateRecord(t, source, "activities", map[string]any{
+		"trip": trip.Id, "name": "Concert", "address": "Wigmore Hall",
+		"startDate": "2026-06-02 19:30:00.000Z", "timezone": "Europe/London",
+	})
+	trip, _ = source.FindRecordById("trips", trip.Id)
+	archive := exportArchive(t, source, trip, owner)
+
+	target := testutil.NewApp(t)
+	recipient := testutil.CreateUser(t, target, "recipient@example.com")
+	newTripId, err := tripzip.ImportZip(target, archive, recipient.Id)
+	if err != nil {
+		t.Fatalf("import failed: %v", err)
+	}
+	imported, _ := target.FindRecordById("trips", newTripId)
+	if imported.GetString("startDay") != "2026-06-01 00:00:00.000Z" || imported.GetString("endDay") != "2026-06-05 00:00:00.000Z" ||
+		imported.GetString("daysSource") != "picked" {
+		t.Errorf("days = %s to %s from %s", imported.GetString("startDay"), imported.GetString("endDay"), imported.GetString("daysSource"))
+	}
+	activities := findByTrip(t, target, "activities", newTripId)
+	if len(activities) != 1 || activities[0].GetString("timezone") != "Europe/London" ||
+		!strings.Contains(activities[0].GetString("timezoneSource"), `"picked"`) {
+		t.Errorf("activity zone = %q from %s", activities[0].GetString("timezone"), activities[0].GetString("timezoneSource"))
 	}
 }

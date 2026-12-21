@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"backend/expenses"
+	"backend/tripdates"
 	"context"
 	"errors"
 	"fmt"
@@ -164,13 +165,16 @@ func matches(trip TripSummary, query string) bool {
 }
 
 func (c *caller) summarize(trip *core.Record, loc *time.Location, now time.Time) TripSummary {
-	start, end := trip.GetDateTime("startDate"), trip.GetDateTime("endDate")
+	// The trip's days are the same wherever it is opened; only today
+	// depends on where the user is.
+	first, last, _ := tripdates.Days(trip, loc)
+	today := now.In(loc).Format(dateLayout)
 
 	status := "ongoing"
 	switch {
-	case !start.IsZero() && start.Time().After(now):
+	case !first.IsZero() && first.Format(dateLayout) > today:
 		status = "upcoming"
-	case !end.IsZero() && endOfDay(end.Time(), loc).Before(now):
+	case !last.IsZero() && last.Format(dateLayout) < today:
 		status = "past"
 	}
 
@@ -184,8 +188,8 @@ func (c *caller) summarize(trip *core.Record, loc *time.Location, now time.Time)
 	return TripSummary{
 		Id:           trip.Id,
 		Name:         trip.GetString("name"),
-		StartDate:    tripDate(start, loc),
-		EndDate:      tripDate(end, loc),
+		StartDate:    dayString(first),
+		EndDate:      dayString(last),
 		Status:       status,
 		Destinations: destinationNames(trip),
 		Role:         role,
@@ -193,9 +197,11 @@ func (c *caller) summarize(trip *core.Record, loc *time.Location, now time.Time)
 	}
 }
 
-func endOfDay(t time.Time, loc *time.Location) time.Time {
-	local := t.In(loc)
-	return time.Date(local.Year(), local.Month(), local.Day(), 23, 59, 59, 0, loc)
+func dayString(day time.Time) string {
+	if day.IsZero() {
+		return ""
+	}
+	return day.Format(dateLayout)
 }
 
 func destinationNames(trip *core.Record) []string {

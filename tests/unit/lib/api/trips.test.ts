@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bodyOf, createMockPocketBase, fullListCall } from '@tests/unit/helpers/pocketbase';
@@ -37,8 +38,10 @@ describe('listUpcomingTrips', () => {
     await api.listUpcomingTrips();
 
     const options = fullListCall(trips().getFullList);
-    expect(options.sort).toBe('startDate');
-    expect(options.filter).toMatch(/^endDate >= "\d{4}-\d{2}-\d{2}"$/);
+    expect(options.sort).toBe('startDay,startDate');
+    expect(options.filter).toMatch(
+      /^\(endDay != "" && endDay >= "(\d{4}-\d{2}-\d{2})"\) \|\| \(endDay = "" && endDate >= "\1"\)$/
+    );
   });
 });
 
@@ -47,8 +50,10 @@ describe('listPastTrips', () => {
     await api.listPastTrips();
 
     const options = fullListCall(trips().getFullList);
-    expect(options.sort).toBe('-endDate');
-    expect(options.filter).toMatch(/^endDate < "\d{4}-\d{2}-\d{2}"$/);
+    expect(options.sort).toBe('-endDay,-endDate');
+    expect(options.filter).toMatch(
+      /^\(endDay != "" && endDay < "(\d{4}-\d{2}-\d{2})"\) \|\| \(endDay = "" && endDate < "\1"\)$/
+    );
   });
 });
 
@@ -57,6 +62,45 @@ describe('updateTrip', () => {
     await api.updateTrip('t1', { name: 'Renamed' } as never);
 
     expect(trips().update).toHaveBeenCalledWith('t1', { name: 'Renamed' });
+  });
+
+  it('sends the days along with the dates', async () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    await api.updateTrip('t1', {
+      startDate: new Date(2027, 3, 10, 0, 0, 0),
+      endDate: new Date(2027, 3, 14, 23, 59, 59, 999),
+    } as never);
+
+    expect(trips().update).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({ startDay: '2027-04-10T00:00:00Z', endDay: '2027-04-14T00:00:00Z' })
+    );
+    vi.unstubAllEnvs();
+  });
+});
+
+describe('withLocalDates', () => {
+  it('shows a trip on its days in every browser', () => {
+    const trip = {
+      id: 't1',
+      // saved by an older app in Paris
+      startDate: '2027-04-09 22:00:00.000Z',
+      endDate: '2027-04-14 21:59:59.999Z',
+      startDay: '2027-04-10 00:00:00.000Z',
+      endDay: '2027-04-14 00:00:00.000Z',
+    } as never;
+    for (const zone of ['America/New_York', 'Asia/Tokyo', 'Pacific/Honolulu', 'Europe/Paris']) {
+      vi.stubEnv('TZ', zone);
+      const local = api.withLocalDates(trip) as { startDate: string; endDate: string };
+      expect(dayjs(local.startDate).format('YYYY-MM-DD HH:mm')).toBe('2027-04-10 00:00');
+      expect(dayjs(local.endDate).format('YYYY-MM-DD')).toBe('2027-04-14');
+    }
+    vi.unstubAllEnvs();
+  });
+
+  it('reads a trip without days as it was saved', () => {
+    const trip = { id: 't1', startDate: '2027-04-09 22:00:00.000Z', endDate: '2027-04-14 21:59:59.999Z' } as never;
+    expect(api.withLocalDates(trip)).toBe(trip);
   });
 });
 

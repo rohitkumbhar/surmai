@@ -47,6 +47,9 @@ type Transportation struct {
 	Cost                 *Cost           `json:"cost"`
 	Departure            types.DateTime  `json:"departure"`
 	Arrival              types.DateTime  `json:"arrival"`
+	DepartureTimezone    string          `json:"departureTimezone,omitempty"`
+	ArrivalTimezone      string          `json:"arrivalTimezone,omitempty"`
+	TimezoneSource       map[string]any  `json:"timezoneSource,omitempty"`
 	Attachments          []*UploadedFile `json:"attachments"`
 	AttachmentReferences []string        `json:"attachmentReferences"`
 	Metadata             map[string]any  `json:"metadata"`
@@ -64,6 +67,8 @@ type Lodging struct {
 	Cost                 *Cost           `json:"cost"`
 	StartDate            types.DateTime  `json:"startDate"`
 	EndDate              types.DateTime  `json:"endDate"`
+	Timezone             string          `json:"timezone,omitempty"`
+	TimezoneSource       map[string]any  `json:"timezoneSource,omitempty"`
 	Attachments          []*UploadedFile `json:"attachments"`
 	AttachmentReferences []string        `json:"attachmentReferences"`
 	Metadata             map[string]any  `json:"metadata"`
@@ -81,6 +86,8 @@ type Activity struct {
 	Cost                 *Cost           `json:"cost"`
 	StartDate            types.DateTime  `json:"startDate"`
 	EndDate              types.DateTime  `json:"endDate"`
+	Timezone             string          `json:"timezone,omitempty"`
+	TimezoneSource       map[string]any  `json:"timezoneSource,omitempty"`
 	Attachments          []*UploadedFile `json:"attachments"`
 	AttachmentReferences []string        `json:"attachmentReferences"`
 	Metadata             map[string]any  `json:"metadata"`
@@ -112,6 +119,9 @@ type Trip struct {
 	Description        string         `json:"description"`
 	StartDate          types.DateTime `json:"startDate"`
 	EndDate            types.DateTime `json:"endDate"`
+	StartDay           types.DateTime `json:"startDay,omitzero"`
+	EndDay             types.DateTime `json:"endDay,omitzero"`
+	DaysSource         string         `json:"daysSource,omitempty"`
 	Destinations       []Destination  `json:"destinations"`
 	Participants       []Participant  `json:"participants"`
 	CoverImage         *UploadedFile  `json:"coverImage"`

@@ -6,6 +6,8 @@ import (
 	"backend/mcpserver"
 	"backend/middleware"
 	R "backend/routes"
+	"backend/timezones"
+	"backend/tripdates"
 	"backend/types"
 	"os"
 
@@ -165,6 +167,8 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordCreate("users").BindFunc(hooks.CreateNotificationsForNewUser)
 	app.OnRecordUpdate("users").BindFunc(hooks.AssignTravellerProfileOnUserVerified)
 	mcpserver.BindHooks(app)
+	timezones.BindHooks(app, surmai.TimezoneFinder)
+	tripdates.BindHooks(app)
 	app.OnCollectionAfterUpdateSuccess("users").BindFunc(hooks.VerifySuperuserAccounts)
 
 	app.OnRecordCreate("announcements").BindFunc(hooks.CreateNotificationsForAnnouncement)

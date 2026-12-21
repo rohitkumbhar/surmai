@@ -287,15 +287,15 @@ func TestDryRunAssistantEmailShowsWhatWouldBeImported(t *testing.T) {
 		t.Errorf("candidates = %+v", booking.Trip.Candidates)
 	}
 
-	// The offset is applied when stored, so 18:00 in New York shows as 22:00.
+	// The clock time in the email is kept, offset or not (issue 347).
 	departure, arrival := booking.Timestamps[0], booking.Timestamps[1]
 	if departure.Field != "departure_date" || departure.StoredAs != "departureTime" {
 		t.Errorf("departure trace = %+v", departure)
 	}
 	if departure.ModelValue != "2026-06-01T18:00:00-04:00" ||
 		departure.Parsed != "2026-06-01T18:00:00-04:00" ||
-		departure.Stored != "2026-06-01 22:00:00.000Z" ||
-		departure.ShownAs != "2026-06-01 22:00" ||
+		departure.Stored != "2026-06-01 18:00:00.000Z" ||
+		departure.ShownAs != "2026-06-01 18:00" ||
 		departure.Offset != "-04:00" ||
 		departure.Flag != "offset" {
 		t.Errorf("departure trace = %+v", departure)
