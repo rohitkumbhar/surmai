@@ -413,6 +413,16 @@
   @media (max-width: $mantine-breakpoint-sm) {
     flex-wrap: wrap;
 
+    /* the name takes the first line; the countdown and button share the next */
+    & > .rowText {
+      flex-basis: calc(100% - 46px - var(--mantine-spacing-sm));
+    }
+
+    & > .planCount {
+      text-align: start;
+      margin-inline-start: calc(46px + var(--mantine-spacing-sm));
+    }
+
     & > :last-child {
       margin-inline-start: auto;
     }
