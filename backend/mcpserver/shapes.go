@@ -161,14 +161,6 @@ func localDate(dt types.DateTime) string {
 	return localtime.Day(dt)
 }
 
-// tripDate gives a trip's start or end as a date in the user's time zone.
-func tripDate(dt types.DateTime, loc *time.Location) string {
-	if dt.IsZero() {
-		return ""
-	}
-	return dt.Time().In(loc).Format(dateLayout)
-}
-
 // plainText turns the rich text of notes into plain text.
 func plainText(html string) string {
 	if strings.TrimSpace(html) == "" {

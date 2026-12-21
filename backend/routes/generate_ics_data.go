@@ -2,6 +2,7 @@ package routes
 
 import (
 	"backend/localtime"
+	"backend/tripdates"
 	"backend/trips"
 	bt "backend/types"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 	ics "github.com/arran4/golang-ical"
 	"github.com/samber/lo"
 )
@@ -27,6 +29,10 @@ func GenerateIcsData(e *core.RequestEvent) error {
 		StartDate:    tripRecord.GetDateTime("startDate"),
 		EndDate:      tripRecord.GetDateTime("endDate"),
 		Destinations: trips.Destinations(e.App, tripRecord),
+	}
+	if first, last, ok := tripdates.Days(tripRecord, nil); ok {
+		trip.StartDay, _ = types.ParseDateTime(first)
+		trip.EndDay, _ = types.ParseDateTime(last)
 	}
 
 	// Get transportations, lodgings, and activities
@@ -282,15 +288,10 @@ func addFullDatTripEvent(e *core.RequestEvent, cal *ics.Calendar, trip *bt.Trip)
 	tripEvent.SetCreatedTime(time.Now())
 	tripEvent.SetDtStampTime(time.Now())
 	tripEvent.SetModifiedAt(time.Now())
-	// Trip dates are stored as local midnight and end of day in the zone they
-	// were created in. day returns the date of that midnight for zones from
-	// UTC-10 to UTC+13, whoever is exporting.
-	day := func(t time.Time) time.Time {
-		return t.UTC().Add(13 * time.Hour).Truncate(24 * time.Hour)
-	}
-	tripEvent.SetAllDayStartAt(day(trip.StartDate.Time()))
+	// The trip's days are the same for everyone, whoever exports it.
+	tripEvent.SetAllDayStartAt(trip.StartDay.Time())
 	// DTEND of an all-day event is the day after the last one.
-	tripEvent.SetAllDayEndAt(day(trip.EndDate.Time().Add(time.Second)))
+	tripEvent.SetAllDayEndAt(trip.EndDay.Time().AddDate(0, 0, 1))
 	tripEvent.SetSummary(trip.Name)
 	tripEvent.SetDescription(trip.Description)
 

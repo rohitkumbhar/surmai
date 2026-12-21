@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"backend/tripdates"
 	"context"
 	"fmt"
 	"sort"
@@ -67,11 +68,14 @@ func getItinerary(_ context.Context, c *caller, in ItineraryInput) (ItineraryOut
 		return ItineraryOutput{}, err
 	}
 
-	// Stored local times are read as UTC, so the calendar works in UTC. The
-	// trip's own dates are real instants, so its days are those in the user's
-	// time zone.
+	// Stored local times are read as UTC, so the calendar works in UTC, and
+	// so do the trip's days.
 	days := newCalendar(time.UTC)
-	days.spanTrip(trip.GetDateTime("startDate"), trip.GetDateTime("endDate"), zone(c.user))
+	if first, last, ok := tripdates.Days(trip, zone(c.user)); ok {
+		start, _ := types.ParseDateTime(first)
+		end, _ := types.ParseDateTime(last)
+		days.spanTrip(start, end, time.UTC)
+	}
 
 	for _, r := range contents.transportations {
 		addTransportation(days, r)

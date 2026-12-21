@@ -119,6 +119,9 @@ type Trip struct {
 	Description        string         `json:"description"`
 	StartDate          types.DateTime `json:"startDate"`
 	EndDate            types.DateTime `json:"endDate"`
+	StartDay           types.DateTime `json:"startDay,omitzero"`
+	EndDay             types.DateTime `json:"endDay,omitzero"`
+	DaysSource         string         `json:"daysSource,omitempty"`
 	Destinations       []Destination  `json:"destinations"`
 	Participants       []Participant  `json:"participants"`
 	CoverImage         *UploadedFile  `json:"coverImage"`

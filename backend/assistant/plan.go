@@ -1,6 +1,8 @@
 package assistant
 
 import (
+	"backend/localtime"
+	"backend/tripdates"
 	bt "backend/types"
 	"database/sql"
 	"encoding/json"
@@ -162,7 +164,13 @@ type TripCandidate struct {
 	Why       string `json:"why"`
 }
 
-const tripMatchFilter = "startDate <= {:startTimestamp} && endDate >= {:endTimestamp} && (ownerId = {:userId} || collaborators.id ?= {:userId})"
+// A booking's times are local times, and a trip's days are local days, so a
+// trip spans a booking that starts on or after its first day and ends on or
+// before its last. A trip whose days were never worked out falls back to its
+// legacy dates.
+const tripMatchFilter = "((startDay != '' && startDay <= {:startTimestamp} && endDay >= {:endDay}) || " +
+	"(startDay = '' && startDate <= {:startTimestamp} && endDate >= {:endTimestamp})) && " +
+	"(ownerId = {:userId} || collaborators.id ?= {:userId})"
 
 func findMatchingTrip(app Reader, user *core.Record, startTimestamp types.DateTime, endTimestamp types.DateTime) (*bt.Trip, error) {
 	trip := bt.Trip{}
@@ -170,6 +178,7 @@ func findMatchingTrip(app Reader, user *core.Record, startTimestamp types.DateTi
 		dbx.Params{
 			"startTimestamp": startTimestamp,
 			"endTimestamp":   endTimestamp,
+			"endDay":         dayOf(endTimestamp),
 			"userId":         user.Id,
 		})
 
@@ -240,9 +249,21 @@ func isNoRows(err error) bool {
 	return errors.Is(err, sql.ErrNoRows)
 }
 
+// dayOf gives the stored form of a local time's day.
+func dayOf(dt types.DateTime) string {
+	if dt.IsZero() {
+		return ""
+	}
+	return tripdates.Day(localtime.Wall(dt.Time())).Format(types.DefaultDateLayout)
+}
+
 func tripCandidate(record *core.Record, start, end types.DateTime) TripCandidate {
 	tripStart := record.GetDateTime("startDate")
 	tripEnd := record.GetDateTime("endDate")
+	if first, last := record.GetDateTime("startDay"), record.GetDateTime("endDay"); !first.IsZero() && !last.IsZero() {
+		// Compare days with days: the trip covers all of its last day
+		tripStart, tripEnd = first, last.Add(24*time.Hour-time.Millisecond)
+	}
 	candidate := TripCandidate{
 		Id:        record.Id,
 		Name:      record.GetString("name"),

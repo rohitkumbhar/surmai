@@ -51,8 +51,9 @@ func TestCalendarIncludesTheTripAsAnAllDayEvent(t *testing.T) {
 	trip := testutil.CreateTrip(t, app, owner, map[string]any{
 		"name":        "Paris in June",
 		"description": "A week away",
-		"startDate":   "2026-06-01 00:00:00.000Z",
-		"endDate":     "2026-06-10 00:00:00.000Z",
+		// what the web app saved for 1 to 9 June in a browser on UTC
+		"startDate": "2026-06-01 00:00:00.000Z",
+		"endDate":   "2026-06-09 23:59:59.000Z",
 	})
 
 	ics, _ := calendarFor(t, app, trip, owner)

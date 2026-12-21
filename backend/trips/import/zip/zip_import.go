@@ -342,6 +342,13 @@ func importBasicTripInfo(app core.App, trip *bt.Trip, ownerId string, zipReader 
 	record.Set("description", trip.Description)
 	record.Set("startDate", trip.StartDate)
 	record.Set("endDate", trip.EndDate)
+	// An archive from before trips kept days has none, and the days are
+	// worked out from the dates when the trip is saved.
+	if !trip.StartDay.IsZero() && !trip.EndDay.IsZero() {
+		record.Set("startDay", trip.StartDay)
+		record.Set("endDay", trip.EndDay)
+		record.Set("daysSource", trip.DaysSource)
+	}
 	record.Set("destinations", trip.Destinations)
 	record.Set("participants", trip.Participants)
 	record.Set("ownerId", ownerId)
