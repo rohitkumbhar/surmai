@@ -16,6 +16,17 @@
   font-weight: 600;
 }
 
+/* Mantine's light badges put shade 6 text on its own tint, under 4.5:1 in
+   light mode; a darker mix of the same colour reads */
+:root[data-mantine-color-scheme='light'] .badge[data-variant='light'] {
+  color: color-mix(in srgb, var(--badge-color) 58%, #000);
+}
+
+/* The same for light buttons, which take a notch less to reach 4.5:1 */
+:root[data-mantine-color-scheme='light'] .button[data-variant='light'] {
+  color: color-mix(in srgb, var(--button-color) 80%, #000);
+}
+
 .badge {
   font-weight: 650;
   letter-spacing: 0.01em;

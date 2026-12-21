@@ -43,7 +43,7 @@ export const TravelStatsCard = () => {
     <Card withBorder component="section" aria-label={t('year_in_travel', 'Your {{year}} in travel', { year })}>
       <Group justify="space-between" mb="xs" wrap="nowrap">
         <Text className={classes.cardTitle}>{t('year_in_travel', 'Your {{year}} in travel', { year })}</Text>
-        <Anchor component={Link} to={`/travel-board?year=${year}`} size="sm" fw={600}>
+        <Anchor component={Link} to={`/travel-board?year=${year}`} size="sm" fw={600} className={classes.cardLink}>
           {t('travel_board', 'Travel Board')} →
         </Anchor>
       </Group>

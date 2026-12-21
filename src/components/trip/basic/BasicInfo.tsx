@@ -119,7 +119,7 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
                       target="_blank"
                       rel="noopener noreferrer"
                       variant="subtle"
-                      size="sm"
+                      size="md"
                       aria-label={t('open_in_maps', 'Open in maps')}
                     >
                       <IconMapPin size={14} />

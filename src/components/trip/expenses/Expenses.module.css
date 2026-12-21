@@ -207,6 +207,7 @@
 .sort {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 4px;
   font: inherit;
   color: inherit;

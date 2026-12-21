@@ -92,7 +92,7 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
                 className={classes.bar}
                 data-phase={phase}
                 aria-label={`${trip.name}, ${formatTripDates(trip)}`}
-                style={{ left: `${left}%`, width: `max(${right - left}%, 6px)`, top: `${22 + lane[index] * 22}px` }}
+                style={{ left: `${left}%`, width: `max(${right - left}%, 24px)`, top: `${20 + lane[index] * 28}px` }}
               >
                 <span>{trip.name}</span>
               </Link>

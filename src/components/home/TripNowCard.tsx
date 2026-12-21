@@ -36,7 +36,14 @@ export const TripNowCard = ({ entries, agenda }: { entries: TripEntries; agenda:
         <Text className={classes.cardTitle} truncate>
           {t('happening_now', 'Happening now')} · {trip.name}
         </Text>
-        <Anchor component={Link} to={`/trips/${trip.id}#itinerary`} size="sm" fw={600} style={{ flexShrink: 0 }}>
+        <Anchor
+          component={Link}
+          to={`/trips/${trip.id}#itinerary`}
+          size="sm"
+          fw={600}
+          style={{ flexShrink: 0 }}
+          className={classes.cardLink}
+        >
           {t('open_trip', 'Open trip')} →
         </Anchor>
       </Group>

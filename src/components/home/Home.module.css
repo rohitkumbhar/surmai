@@ -626,7 +626,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  min-height: calc(30px + var(--lanes, 1) * 22px);
+  min-height: calc(34px + var(--lanes, 1) * 28px);
   margin: 6px 10px 10px;
 }
 
@@ -660,14 +660,15 @@
 
 .bar {
   position: absolute;
-  height: 18px;
-  border-radius: 9px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 12px;
   padding: 0 6px;
   overflow: visible;
   white-space: nowrap;
   font-size: 11px;
   font-weight: 650;
-  line-height: 18px;
+  line-height: 22px;
   text-decoration: none;
   background: var(--surmai-tint);
   color: var(--surmai-tint-text);
@@ -681,7 +682,7 @@
 
   &[data-phase='underway'] {
     background: light-dark(var(--mantine-color-green-1), color-mix(in srgb, var(--mantine-color-green-4) 20%, var(--surmai-surface)));
-    color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-2));
+    color: light-dark(color-mix(in srgb, var(--mantine-color-green-9) 70%, #000), var(--mantine-color-green-2));
   }
 
   &[data-phase='past'] {
@@ -738,4 +739,11 @@
 .stepOpen {
   color: var(--mantine-color-dimmed);
   display: inline-flex;
+}
+
+/* A link at the top of a card: a 24px target */
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
