@@ -232,6 +232,38 @@ Around the backfill:
 
 Each phase ships on its own and leaves the data readable by the one before it.
 
+### Retiring the legacy trip dates
+
+`trips.startDate` and `endDate` are the only fields this work deprecates. Booking times keep their fields, and the zones
+in booking `metadata` stay, since that is what the place and airport pickers save. The legacy trip dates go over three
+releases, and the API keeps them longer than the database does:
+
+1. **The release with this work: keep both, in step.** The server keeps the days and the legacy dates in step in both
+   directions, as described in "Trip dates".
+2. **The next release: stop needing them.**
+   - Make `startDate` and `endDate` optional; the hook already fills them from the days for a client that sends only
+     days.
+   - The web app sends only days.
+   - Add indexes on `startDay` and `endDay`, which the lists sort and filter by, next to the existing `endDate` index.
+   - Log a warning, with the client, whenever a trip is saved with legacy dates and no days. Surmai has no telemetry,
+     so this is how an instance owner can tell whether older apps, scripts or other tools still write them.
+   - Exports keep the legacy dates, worked out from the days, so older Surmai versions can import new archives.
+3. **A later release, once those warnings have stopped: drop the columns.**
+   - The migration refuses to run while any trip has no days.
+   - It copies the original values into a small hidden table before dropping the columns, so the down migration
+     restores them exactly.
+   - Drop the columns and the `endDate` index.
+   - The API keeps answering with `startDate` and `endDate`, worked out from the days, and keeps accepting them on
+     writes, turning them into days, so older scripts and MCP clients keep working.
+   - Remove every fallback for trips without days: in the trip API, the list and year filters, `tripdates.Days`, the
+     yearly expense summary, the email importer's trip matcher and the calendar export.
+4. **Later still, as its own announced API change:** stop giving and accepting the legacy dates in the API, and delete
+   the hidden copy.
+
+Two things stay for good: importing an old archive reads its `startDate` and `endDate` into days, and the archive
+format keeps reading them. The old helper names `fakeAsUtcString` and `convertSavedToBrowserDate` are code, not data,
+and go in phase 4 when the forms move onto the shared helpers.
+
 ### Keeping the Z
 
 Dropping the `Z` was once an optional sixth phase. It is not planned: keeping it is the consistent choice, and the
