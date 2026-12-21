@@ -3,6 +3,7 @@ package flightaware
 import (
 	"backend/flights"
 	"backend/types"
+	"backend/useragent"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -115,6 +116,7 @@ func (fa FlightAware) GetFlightRoute(flightNumber string, config *flights.Flight
 
 	// Add the API key to the request headers
 	req.Header.Add("x-apikey", config.ApiKey)
+	useragent.Apply(req)
 
 	// Send the request
 	resp, err := client.Do(req)
@@ -239,6 +241,7 @@ func (fa FlightAware) GetFlightStatus(flightNumber string, day time.Time, config
 		return nil, fmt.Errorf("failed to create request: %v", err)
 	}
 	req.Header.Add("x-apikey", config.ApiKey)
+	useragent.Apply(req)
 
 	resp, err := flights.Client(fa.Client).Do(req)
 	if err != nil {

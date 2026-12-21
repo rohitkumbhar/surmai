@@ -14,10 +14,13 @@ import (
 )
 
 // fakeOverpass records the queries it is sent and answers with a fixed response.
+// Like overpass-api.de, it refuses generic client names such as Go's default
+// with 406 Not Acceptable.
 type fakeOverpass struct {
 	*httptest.Server
-	mu      sync.Mutex
-	queries []string
+	mu         sync.Mutex
+	queries    []string
+	userAgents []string
 }
 
 func newFakeOverpass(t testing.TB, status int, body string) *fakeOverpass {
@@ -26,7 +29,12 @@ func newFakeOverpass(t testing.TB, status int, body string) *fakeOverpass {
 		_ = r.ParseForm()
 		fake.mu.Lock()
 		fake.queries = append(fake.queries, r.PostForm.Get("data"))
+		fake.userAgents = append(fake.userAgents, r.UserAgent())
 		fake.mu.Unlock()
+		if agent := r.UserAgent(); agent == "" || strings.HasPrefix(agent, "Go-http-client") {
+			w.WriteHeader(http.StatusNotAcceptable)
+			return
+		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
@@ -98,6 +106,9 @@ func TestExplorePlacesAroundADestination(t *testing.T) {
 	queries := f.overpass.Queries()
 	if len(queries) != 1 {
 		t.Fatalf("overpass was called %d times, want 1", len(queries))
+	}
+	if agent := f.overpass.userAgents[0]; !strings.HasPrefix(agent, "Surmai") {
+		t.Errorf("overpass was sent User-Agent %q, want Surmai's own", agent)
 	}
 	query := queries[0]
 	if !strings.Contains(query, "(around:2000,48.8566,2.3522)") || !strings.Contains(query, "[timeout:25]") {

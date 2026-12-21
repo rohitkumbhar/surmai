@@ -5,6 +5,7 @@ import (
 	"backend/explore"
 	"backend/settings"
 	bt "backend/types"
+	"backend/useragent"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -104,7 +105,7 @@ func queryOverpass(incoming *http.Request, endpoint string, search explore.Searc
 		return nil, err
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.Header.Set("User-Agent", "Surmai (self-hosted travel organizer)")
+	useragent.Apply(request)
 
 	response, err := overpassClient.Do(request)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -166,9 +167,9 @@ func statusResponse(extra string) string {
 }
 
 func TestGetFlightStatus(t *testing.T) {
-	var path, start, end, apiKey string
+	var path, start, end, apiKey, agent string
 	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
-		path, apiKey = r.URL.Path, r.Header.Get("x-apikey")
+		path, apiKey, agent = r.URL.Path, r.Header.Get("x-apikey"), r.UserAgent()
 		start, end = r.URL.Query().Get("start"), r.URL.Query().Get("end")
 		_, _ = w.Write([]byte(statusResponse(`,
 		  "gate_origin": "B12", "terminal_origin": "8", "gate_destination": "C7", "terminal_destination": "3",
@@ -186,6 +187,9 @@ func TestGetFlightStatus(t *testing.T) {
 
 	if path != "/flights/AA100" || apiKey != "secret-key" {
 		t.Errorf("asked %q with key %q", path, apiKey)
+	}
+	if !strings.HasPrefix(agent, "Surmai") {
+		t.Errorf("User-Agent = %q, want Surmai's own", agent)
 	}
 	if start == "" || end == "" {
 		t.Errorf("the lookup is not limited to the day: start %q, end %q", start, end)
