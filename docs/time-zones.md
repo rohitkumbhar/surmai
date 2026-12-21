@@ -70,8 +70,8 @@ Times are read, written or converted in these places:
 - `backend/tripdates`: trip days, and their inference from legacy trip dates.
 - `backend/routes/generate_ics_data.go`: the calendar export, with the booking zone fields and the trip days.
 - `backend/mcpserver`: gives local times as stored, with the booking zone fields, and trip dates as days.
-- `backend/assistant/plan.go`: the email importer drops the UTC offset a model gives and keeps the local time, and
-  matches bookings to trips by their days.
+- `backend/assistant/plan.go`: the email importer keeps the clock time the email gives, whatever UTC offset the model
+  adds, checks that offset against the booking's zone, and matches bookings to trips by their days.
 
 ## What was wrong, and what is left
 
@@ -84,9 +84,15 @@ Fixed on `feature/time-zones`:
    value would be in UTC, not at the local time it stands for. It now converts with `localtime.Instant`.
 3. **The convention was re-implemented in five places**, in two languages, with different names. There is now one
    implementation per side, though the booking forms still call the old helper names (phase 4).
-4. **`fakeAsUtcString` worked by accident:** `dayjs(date, 'UTC')` passed `'UTC'` as a parse format, and a time in the
+4. **The email importer shifted times by the model's UTC offset** ([#347](https://github.com/rohitkumbhar/surmai/issues/347)).
+   The response schema asks for RFC 3339 times, which need an offset, so a model gave one, and the importer stored the
+   instant: 14:30 at -06:00 was shown as 20:30. It now keeps the clock time as written, flags an offset that the
+   booking's zone is not at on that date, and the prompt and schema ask for the local time as written, never converted
+   to UTC. A model that converts to UTC anyway cannot be told apart from a stated `Z`, and bookings imported shifted
+   before this cannot be told apart from others, so they stay as they are.
+5. **`fakeAsUtcString` worked by accident:** `dayjs(date, 'UTC')` passed `'UTC'` as a parse format, and a time in the
    browser's own spring-forward gap was saved an hour later. `toStored` reads the picked fields directly.
-5. **Trip dates depended on the browser's zone.** See "Trip dates".
+6. **Trip dates depended on the browser's zone.** See "Trip dates".
 
 Still to do:
 
@@ -142,8 +148,8 @@ See "Keeping the Z" below.
   `minutesBetween`, which `fakeAsUtcString` and `convertSavedToBrowserDate` now call. The forms move onto them directly
   in phase 4.
 
-The calendar export, the Travel Board and the MCP tools go through these. Still to come: `departureAt` and similar
-instants in the MCP tools (phase 5), and the email importer (phase 4).
+The calendar export, the Travel Board, the MCP tools and the email importer go through these. Still to come:
+`departureAt` and similar instants in the MCP tools (phase 5).
 
 ## Capturing zones for new bookings
 
@@ -153,8 +159,8 @@ instants in the MCP tools (phase 5), and the email importer (phase 4).
   ("Times are in Europe/Paris"). A zone picker lets the user change it, which records `picked`. Whether the owner's
   profile zone is offered as that default is still to be decided: unlike the backfill, which never assumes it, the
   form would show it for the person to confirm.
-- **Email importer:** keep the local time as now. When the model gives an offset, pick the zone from the airport code
-  or address, and confirm that the offset matches it on that date; if neither gives a zone, leave it empty.
+- **Email importer:** done on `feature/time-zones`. It keeps the local time as written and checks a model's offset
+  against the zone the save hook finds from the airport, place or trip; if nothing gives a zone, it stays empty.
 - **Display:** show the zone's abbreviation next to a time when it differs from the trip's main zone, for example
   "08:15 EDT" on a trip to Paris.
 
@@ -224,9 +230,10 @@ Around the backfill:
    Kiritimati (+14). The calendar export, the MCP tools and the Travel Board go through them, which fixed the calendar's
    daylight-saving bug, and saving a time in the browser's own spring-forward gap no longer moves it an hour.
    `fakeAsUtcString` and `convertSavedToBrowserDate` are now thin aliases of `toStored` and `fromStored`; the forms move
-   off them with the form work in phase 4, so the redesign can land first. The email importer is unchanged.
+   off them with the form work in phase 4, so the redesign can land first. The email importer keeps the times the
+   email gives (issue #347).
 3. **Schema and backfill. Done on `feature/time-zones`, except the banner**, which moves to phase 4.
-4. **Capture zones going forward:** the forms, the zone picker, the importer, and showing zones next to times.
+4. **Capture zones going forward:** the forms, the zone picker, and showing zones next to times.
 5. **Use the instants:** flight durations on the Travel Board, `TZID` in the calendar export, `departureAt` in the MCP
    tools, then reminders and a "today" view.
 

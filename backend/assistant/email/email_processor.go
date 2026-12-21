@@ -18,6 +18,12 @@ mentioned earlier. Return the extracted details based on the classification.
 Extract passenger names and emails when available.
 Extract one single most relevant link from the email body, if available.
 
+Give every date and time as the local time at the place where it happens, exactly as written in the email: a flight
+departs at the local time of its departure airport and arrives at the local time of its arrival airport. Never convert
+a time to UTC or to any other time zone. If the email states the UTC offset or time zone of a time, append that offset,
+for example 2026-09-15T14:30:00-06:00; otherwise append Z, for example 2026-09-15T14:30:00Z, which here only means that
+no offset was stated.
+
 For flights, return the flight number, departure and arrival airport codes, departure and arrival dates and times in the ISO 8601 
 format and cost of the flight including currency code in the 3 letter format. 
 

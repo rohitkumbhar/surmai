@@ -1,7 +1,7 @@
 // What the email import assistant would do with one email, as returned by
 // POST /api/surmai/assistant/test. Nothing in it has been saved.
 
-export type TimestampFlag = '' | 'offset' | 'unparseable' | 'missing' | 'date_only';
+export type TimestampFlag = '' | 'offset' | 'zone_mismatch' | 'unparseable' | 'missing' | 'date_only';
 
 export type TimestampTrace = {
   field: string;

@@ -46,7 +46,7 @@ func BindHooks(app core.App, finder Finder) {
 	app.OnRecordAfterUpdateSuccess("trips").BindFunc(func(e *core.RecordEvent) error {
 		if e.Record.Original().GetString("destinations") != e.Record.GetString("destinations") {
 			resolver := &Resolver{App: e.App, Finder: finder}
-			resolver.refreshTrip(e.Record.Id)
+			resolver.refreshTrip(e.App, e.Record.Id)
 		}
 		return e.Next()
 	})
@@ -96,16 +96,16 @@ func placeChanged(record *core.Record) bool {
 
 // refreshTrip works the zones of a trip's bookings out again, after its
 // destinations changed.
-func (r *Resolver) refreshTrip(tripId string) {
+func (r *Resolver) refreshTrip(app core.App, tripId string) {
 	for _, name := range bookingCollections {
-		records, err := r.App.FindAllRecords(name, dbx.HashExp{"trip": tripId})
+		records, err := app.FindAllRecords(name, dbx.HashExp{"trip": tripId})
 		if err != nil {
 			continue
 		}
 		for _, record := range records {
 			if r.Apply(record, false) {
-				if err := persist(r.App, record); err != nil {
-					r.App.Logger().Error("Could not update a booking's time zone", "collection", name, "id", record.Id, "error", err)
+				if err := persist(app, record); err != nil {
+					app.Logger().Error("Could not update a booking's time zone", "collection", name, "id", record.Id, "error", err)
 				}
 			}
 		}

@@ -45,8 +45,8 @@ type EmailFlightInfo struct {
 	ConfirmationCode     string           `json:"confirmation_code" jsonschema:"title=confirmationCode,description=Booking confirmation code,required"`
 	DepartureAirportCode string           `json:"departure_airport_code" jsonschema:"title=departureAirportCode,description=Departure airport IATA code,required"`
 	ArrivalAirportCode   string           `json:"arrival_airport_code" jsonschema:"title=arrivalAirportCode,description=Arrival airport IATA code,required"`
-	DepartureDate        string           `json:"departure_date" jsonschema:"title=departureDate,description=Departure date and time in ISO 8601 format,required,format=date-time"`
-	ArrivalDate          string           `json:"arrival_date" jsonschema:"title=arrivalDate,description=Arrival date and time in ISO 8601 format,required,format=date-time"`
+	DepartureDate        string           `json:"departure_date" jsonschema:"title=departureDate,description=Departure date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
+	ArrivalDate          string           `json:"arrival_date" jsonschema:"title=arrivalDate,description=Arrival date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
 	Passengers           []EmailPassenger `json:"passengers" jsonschema:"title=passengers,description=List of passengers"`
 	Cost                 Cost             `json:"cost" jsonschema:"title=cost,description=Total cost of the flight,required"`
 	Seats                string           `json:"seats" jsonschema:"title=seats,description=Assigned seat numbers,required"`
@@ -59,8 +59,8 @@ type EmailActivityInfo struct {
 	Description      string           `json:"description" jsonschema:"title=description,description=Activity description,required"`
 	ConfirmationCode string           `json:"confirmation_code" jsonschema:"title=confirmationCode,description=Booking confirmation code,required"`
 	Address          string           `json:"address" jsonschema:"title=address,description=Activity location address,required"`
-	StartDate        string           `json:"start_date" jsonschema:"title=startDate,description=Activity start date and time in ISO 8601 format,required,format=date-time"`
-	EndDate          string           `json:"end_date" jsonschema:"title=endDate,description=Activity end date and time in ISO 8601 format,required,format=date-time"`
+	StartDate        string           `json:"start_date" jsonschema:"title=startDate,description=Activity start date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
+	EndDate          string           `json:"end_date" jsonschema:"title=endDate,description=Activity end date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
 	Link             string           `json:"link" jsonschema:"title=link,description=Booking or confirmation link,required"`
 	Participants     []EmailPassenger `json:"participants" jsonschema:"title=participants,description=List of participants"`
 	Cost             Cost             `json:"cost" jsonschema:"title=cost,description=Total cost of the activity,required"`
@@ -71,8 +71,8 @@ type EmailHotelInfo struct {
 	Type             string           `json:"type" jsonschema:"title=type,enum=hotel,enum=home,enum=vacation_rental,enum=camp_site,description=Type of accommodation,required"`
 	ConfirmationCode string           `json:"confirmation_code" jsonschema:"title=confirmationCode,description=Booking confirmation code,required"`
 	Address          string           `json:"address" jsonschema:"title=address,description=Hotel address,required"`
-	CheckInDate      string           `json:"check_in_date" jsonschema:"title=checkInDate,description=Check-in date and time in ISO 8601 format,required,format=date-time"`
-	CheckOutDate     string           `json:"check_out_date" jsonschema:"title=checkOutDate,description=Check-out date and time in ISO 8601 format,required,format=date-time"`
+	CheckInDate      string           `json:"check_in_date" jsonschema:"title=checkInDate,description=Check-in date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
+	CheckOutDate     string           `json:"check_out_date" jsonschema:"title=checkOutDate,description=Check-out date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
 	Link             string           `json:"link" jsonschema:"title=link,description=Booking or confirmation link,required"`
 	Guests           []EmailPassenger `json:"guests" jsonschema:"title=guests,description=List of guests"`
 	Cost             Cost             `json:"cost" jsonschema:"title=cost,description=Total cost of the accommodation,required"`
@@ -83,8 +83,8 @@ type EmailCarRentalInfo struct {
 	RentalCompany   string `json:"rentalCompany" jsonschema:"title=rentalCompany,description=Car rental company name,required"`
 	PickupLocation  string `json:"pickupLocation" jsonschema:"title=pickupLocation,description=Pickup location,required"`
 	DropoffLocation string `json:"dropoffLocation" jsonschema:"title=dropoffLocation,description=Dropoff location,required"`
-	PickupDateTime  string `json:"pickupDateTime" jsonschema:"title=pickupDateTime,description=Pickup date and time in ISO 8601 format,required,format=date-time"`
-	DropoffDateTime string `json:"dropoffDateTime" jsonschema:"title=dropoffDateTime,description=Dropoff date and time in ISO 8601 format,required,format=date-time"`
+	PickupDateTime  string `json:"pickupDateTime" jsonschema:"title=pickupDateTime,description=Pickup date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
+	DropoffDateTime string `json:"dropoffDateTime" jsonschema:"title=dropoffDateTime,description=Dropoff date and time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
 	Cost            Cost   `json:"cost" jsonschema:"title=cost,description=Total cost of the car rental,required"`
 	Link            string `json:"link" jsonschema:"title=link,description=Booking or confirmation link"`
 }
@@ -93,8 +93,8 @@ type EmailParkingInfo struct {
 	ConfirmationCode string `json:"confirmationCode" jsonschema:"title=confirmationCode,description=Parking reservation confirmation code,required"`
 	CompanyName      string `json:"companyName" jsonschema:"title=companyName,description=Parking company name,required"`
 	Address          string `json:"address" jsonschema:"title=address,description=Parking location address,required"`
-	StartTime        string `json:"startTime" jsonschema:"title=startTime,description=Parking start time in ISO 8601 format,required,format=date-time"`
-	EndTime          string `json:"endTime" jsonschema:"title=endTime,description=Parking end time in ISO 8601 format,required,format=date-time"`
+	StartTime        string `json:"startTime" jsonschema:"title=startTime,description=Parking start time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
+	EndTime          string `json:"endTime" jsonschema:"title=endTime,description=Parking end time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
 	Cost             Cost   `json:"cost" jsonschema:"title=cost,description=Total cost of the parking,required"`
 	SpotNumber       string `json:"spotNumber" jsonschema:"title=spotNumber,description=Parking spot number,required"`
 	Link             string `json:"link" jsonschema:"title=link,description=Booking or confirmation link,required"`
@@ -105,8 +105,8 @@ type EmailTransportationInfo struct {
 	ConfirmationCode   string `json:"confirmationCode" jsonschema:"title=confirmationCode,description=Transportation reservation confirmation code,required"`
 	DepartureLocation  string `json:"departureLocation" jsonschema:"title=departureLocation,description=Departure location,required"`
 	ArrivalLocation    string `json:"arrivalLocation" jsonschema:"title=arrivalLocation,description=Arrival location,required"`
-	StartTime          string `json:"startTime" jsonschema:"title=startTime,description=Transportation start time in ISO 8601 format,required,format=date-time"`
-	EndTime            string `json:"endTime" jsonschema:"title=endTime,description=Transportation end time in ISO 8601 format,required,format=date-time"`
+	StartTime          string `json:"startTime" jsonschema:"title=startTime,description=Transportation start time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
+	EndTime            string `json:"endTime" jsonschema:"title=endTime,description=Transportation end time as the local time written in the email in ISO 8601 format. Never converted to UTC,required,format=date-time"`
 	Cost               Cost   `json:"cost" jsonschema:"title=cost,description=Total cost of the transportation,required"`
 	Link               string `json:"link" jsonschema:"title=link,description=Booking or confirmation link,required"`
 }

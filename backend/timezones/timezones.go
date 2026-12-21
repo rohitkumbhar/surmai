@@ -17,6 +17,7 @@ import (
 
 	"backend/localtime"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
@@ -65,9 +66,15 @@ type Finder interface {
 	GetTimezoneName(lng float64, lat float64) string
 }
 
+// Store is what working out a zone reads: the trip and the airport list.
+// core.App has it, and so does the email importer's read-only view.
+type Store interface {
+	FindFirstRecordByFilter(collectionModelOrIdentifier any, filter string, params ...dbx.Params) (*core.Record, error)
+}
+
 // Resolver works out booking zones.
 type Resolver struct {
-	App    core.App
+	App    Store
 	Finder Finder
 
 	airports map[string]string
@@ -241,7 +248,7 @@ func (r *Resolver) airportZone(iata string) string {
 	}
 	zone := ""
 	if r.App != nil {
-		if record, err := r.App.FindFirstRecordByData("airports", "iataCode", iata); err == nil {
+		if record, err := r.App.FindFirstRecordByFilter("airports", "iataCode = {:code}", dbx.Params{"code": iata}); err == nil {
 			zone = record.GetString("timezone")
 		}
 	}
@@ -260,7 +267,7 @@ func (r *Resolver) tripDestinations(tripId string) []destination {
 	if tripId == "" || r.App == nil {
 		return nil
 	}
-	trip, err := r.App.FindRecordById("trips", tripId)
+	trip, err := r.App.FindFirstRecordByFilter("trips", "id = {:id}", dbx.Params{"id": tripId})
 	if err != nil {
 		return nil
 	}
