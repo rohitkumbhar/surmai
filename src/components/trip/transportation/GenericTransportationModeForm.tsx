@@ -68,7 +68,7 @@ export const GenericTransportationModeForm = ({
       destinationAddress: transportation?.metadata?.destinationAddress || '',
       link: transportation?.link,
       travellers: transportation?.travellers || [],
-      notes: transportation?.metadata.notes || '',
+      notes: transportation?.metadata?.notes || '',
     },
     validate: {},
   });

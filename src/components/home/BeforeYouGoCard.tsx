@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/home/Home.module.css';
-import { addLink, entryLink } from '@src/lib/tripLinks.ts';
+import { addLink, entryLink, travellerLink } from '@src/lib/tripLinks.ts';
 
 import type { TodoItem } from '@src/lib/agenda.ts';
 import type { Trip } from '@src/types/trips.ts';
@@ -50,6 +51,7 @@ const Row = ({
 export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[] }) => {
   const { t } = useTranslation();
   const { offline } = useSurmaiContext();
+  const { user } = useCurrentUser();
   const canEdit = trip.canUpdate !== false && !offline;
 
   const rows = todos.map((todo, index) => {
@@ -65,7 +67,7 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
               date: todo.expiry.format('ll'),
             })}
             detail={t('todo_passport_expired_detail', 'Before this trip ends')}
-            fix={{ to: '/travellers', label: t('todo_fix_update', 'Update') }}
+            fix={{ to: travellerLink(todo.traveller, user?.email), label: t('todo_fix_update', 'Update') }}
           />
         );
       case 'passport_expiring':
@@ -79,7 +81,7 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
               date: todo.expiry.format('ll'),
             })}
             detail={t('todo_passport_expiring_detail', 'Within 6 months of coming back, which some countries refuse')}
-            fix={{ to: '/travellers', label: t('todo_fix_update', 'Update') }}
+            fix={{ to: travellerLink(todo.traveller, user?.email), label: t('todo_fix_update', 'Update') }}
           />
         );
       case 'nights_without_lodging':

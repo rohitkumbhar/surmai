@@ -16,12 +16,13 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/home/Home.module.css';
 import { openEditTrip } from '@src/components/trip/basic/tripActions.ts';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { stayOnNight, tripTodos } from '@src/lib/agenda.ts';
 import { tripSwatch } from '@src/lib/tripCover.ts';
-import { addLink } from '@src/lib/tripLinks.ts';
+import { addLink, myTravelInfoLink, travellerLink } from '@src/lib/tripLinks.ts';
 import { formatTripDates, tripDays, tripPhase } from '@src/lib/tripPhase.ts';
 
 import type { TripEntries } from '@src/lib/agenda.ts';
@@ -87,6 +88,7 @@ export const TripPlanCard = ({
 }) => {
   const { t } = useTranslation();
   const { isMobile, offline, placesExplorerEnabled } = useSurmaiContext();
+  const { user } = useCurrentUser();
   const canEdit = trip.canUpdate !== false && !offline;
   const phase = tripPhase(trip);
   const days = tripDays(trip);
@@ -101,6 +103,7 @@ export const TripPlanCard = ({
   const coveredCount = covered.filter(Boolean).length;
   const gap = todos.find((todo) => todo.kind === 'nights_without_lodging');
   const passports = todos.filter((todo) => todo.kind === 'passport_expired' || todo.kind === 'passport_expiring');
+  const passportTravellers = passports.flatMap((todo) => ('traveller' in todo ? [todo.traveller] : []));
 
   const start = day(dayjs(trip.startDate));
   const lodgingRange = gap
@@ -319,7 +322,13 @@ export const TripPlanCard = ({
           }
         >
           {(!hasOwnProfile || passports.length > 0) && (
-            <AddButton to="/travellers">
+            <AddButton
+              to={
+                hasOwnProfile && passportTravellers.length > 0
+                  ? travellerLink(passportTravellers[0], user?.email)
+                  : myTravelInfoLink
+              }
+            >
               {hasOwnProfile ? t('plan_update_profile', 'Update profile') : t('plan_add_profile', 'Add my profile')}
             </AddButton>
           )}

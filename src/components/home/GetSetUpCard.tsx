@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/home/Home.module.css';
+import { myTravelInfoLink } from '@src/lib/tripLinks.ts';
 
 import type { ReactNode } from 'react';
 
@@ -25,7 +26,7 @@ export const GetSetUpCard = ({ hasOwnProfile }: { hasOwnProfile: boolean | undef
       title: t('setup_profile', 'Your traveler profile'),
       detail: t('setup_profile_detail', 'Legal name and passport, so trips warn before a passport runs out'),
       action: (
-        <Button component={Link} to="/travellers" size="compact-sm" variant="default">
+        <Button component={Link} to={myTravelInfoLink} size="compact-sm" variant="default">
           {t('add', 'Add')}
         </Button>
       ),

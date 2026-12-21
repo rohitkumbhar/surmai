@@ -59,6 +59,32 @@ test.describe('My Trips', () => {
     await expect(page.getByText(theirs.name)).toBeHidden();
   });
 
+  test('opens a filled-in form from each button on the next trip', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({ name: `Plan ${unique()}`, startDate: isoDay(30), endDate: isoDay(34) });
+    await signIn(page, user);
+
+    for (const [button, title] of [
+      ['Flight', 'Add new flight'],
+      ['Train', 'Add new train'],
+      ['Car', 'Add new car'],
+      ['Hotel', 'Add Lodging'],
+      ['Activity', 'Add Activity'],
+    ]) {
+      await page.goto('/');
+      await page.getByRole('region', { name: trip.name }).getByRole('link', { name: button, exact: true }).click();
+      await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    }
+  });
+
+  test('sends you to your own travel info to add your traveler profile', async ({ page, user, signIn }) => {
+    await signIn(page, user);
+    await page.goto('/');
+
+    await page.getByRole('region', { name: 'Get set up' }).getByRole('link', { name: 'Add', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile#travel_info$/);
+    await expect(page.getByRole('heading', { name: 'My Travel Info' })).toBeVisible();
+  });
+
   test('offers to start a trip when there are none', async ({ page, user, signIn }) => {
     await signIn(page, user);
     await page.goto('/');
