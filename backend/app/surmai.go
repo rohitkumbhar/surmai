@@ -10,6 +10,7 @@ import (
 	"backend/tripdates"
 	"backend/types"
 	"os"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
@@ -112,6 +113,9 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 				return R.GetFlightRoute(e, surmai.TimezoneFinder)
 			},
 		).Bind(apis.RequireAuth())
+		se.Router.GET("/api/surmai/transportations/{id}/flight-status", func(e *core.RequestEvent) error {
+			return R.GetFlightStatus(e, time.Now)
+		}).Bind(apis.RequireAuth("users"))
 
 		// Public routes
 		se.Router.GET("/site-settings.json", func(e *core.RequestEvent) error {
