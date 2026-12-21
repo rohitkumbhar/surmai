@@ -10,6 +10,8 @@ import { GenericLodgingData } from '@src/components/trip/lodging/GenericLodgingD
 import { GenericLodgingForm } from '@src/components/trip/lodging/GenericLodgingForm.tsx';
 import { AddTypeButtons, SectionEmpty, SectionItem, SectionRows } from '@src/components/trip/Section.tsx';
 import { listLodgings } from '@src/lib/api';
+import { duplicateOf } from '@src/lib/duplicate.ts';
+import { atTime, useAddFromLink } from '@src/lib/hooks/useAddFromLink.ts';
 import { LodgingType } from '@src/types/trips.ts';
 
 import type { Attachment, Expense, Lodging, TravellerProfile, Trip } from '@src/types/trips.ts';
@@ -37,6 +39,8 @@ export const LodgingPanel = ({
   const { isMobile } = useSurmaiContext();
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
   const [newLodgingType, setNewLodgingType] = useState<string>('hotel');
+  // What a new stay starts from: a copy of another, or the nights from a link
+  const [prefill, setPrefill] = useState<Lodging | undefined>(undefined);
 
   const refetchData = () => {
     return refetch().then(() => refetchTrip());
@@ -45,6 +49,19 @@ export const LodgingPanel = ({
   if (isError && !data) {
     throw new Error(error.message);
   }
+
+  const addEntry = (type: string, from?: Lodging) => {
+    setPrefill(from);
+    setNewLodgingType(type);
+    openForm();
+  };
+
+  useAddFromLink('lodging', !isPending, ({ type, from, to }) =>
+    addEntry(type || LodgingType.HOTEL, {
+      startDate: atTime(from, '15:00'),
+      endDate: atTime(to, '11:00'),
+    } as Lodging)
+  );
 
   const addTypes = [
     {
@@ -74,14 +91,7 @@ export const LodgingPanel = ({
       loading={isPending}
       actions={
         trip.canUpdate && (
-          <AddTypeButtons
-            items={addTypes}
-            testId="add-lodging-button"
-            onAdd={(type) => {
-              setNewLodgingType(type);
-              openForm();
-            }}
-          />
+          <AddTypeButtons items={addTypes} testId="add-lodging-button" onAdd={(type) => addEntry(type)} />
         )
       }
     >
@@ -96,6 +106,7 @@ export const LodgingPanel = ({
       >
         <GenericLodgingForm
           type={newLodgingType}
+          lodging={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -122,6 +133,7 @@ export const LodgingPanel = ({
               tripAttachments={tripAttachments}
               expenseMap={expenseMap}
               tripTravellers={tripTravellers}
+              onDuplicate={() => addEntry(lodging.type, duplicateOf(lodging))}
             />
           </div>
         ))}

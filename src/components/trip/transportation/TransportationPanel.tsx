@@ -20,6 +20,8 @@ import { GenericTransportationModeForm } from '@src/components/trip/transportati
 import { ParkingData } from '@src/components/trip/transportation/ParkingData.tsx';
 import { ParkingForm } from '@src/components/trip/transportation/ParkingForm.tsx';
 import { listTransportations } from '@src/lib/api';
+import { duplicateOf } from '@src/lib/duplicate.ts';
+import { atTime, useAddFromLink } from '@src/lib/hooks/useAddFromLink.ts';
 
 import type { Attachment, Expense, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
 
@@ -44,6 +46,8 @@ export const TransportationPanel = ({
   const [parkingFormOpened, { open: openParkingForm, close: closeParkingForm }] = useDisclosure(false);
 
   const [newTransportationType, setNewTransportationType] = useState<string>('flight');
+  // What a new entry starts from: a copy of another, or the dates from a link
+  const [prefill, setPrefill] = useState<Transportation | undefined>(undefined);
   const { isMobile } = useSurmaiContext();
   const tripId = trip.id;
   const { isPending, isError, data, error, refetch } = useQuery<Transportation[]>({
@@ -64,8 +68,9 @@ export const TransportationPanel = ({
     return refetchTrip();
   };
 
-  const addEntry = (type: string) => {
-    if (type === 'car_rental') {
+  const addEntry = (type: string, from?: Transportation) => {
+    setPrefill(from);
+    if (type === 'car_rental' || type === 'rental_car') {
       openRentalForm();
     } else if (type === 'flight') {
       openFlightForm();
@@ -78,6 +83,15 @@ export const TransportationPanel = ({
       openForm();
     }
   };
+
+  useAddFromLink('transportation', !isPending, ({ type, from, to }) =>
+    addEntry(type || 'flight', {
+      departureTime: atTime(from, '09:00'),
+      arrivalTime: atTime(to || from, '12:00'),
+    } as Transportation)
+  );
+
+  const duplicate = (entry: Transportation) => addEntry(entry.type, duplicateOf(entry));
 
   return (
     <SectionItem
@@ -102,6 +116,7 @@ export const TransportationPanel = ({
         }}
       >
         <GenericTransportationModeForm
+          transportation={prefill}
           transportationType={newTransportationType}
           trip={trip}
           expenseMap={expenseMap}
@@ -125,6 +140,7 @@ export const TransportationPanel = ({
         }}
       >
         <FlightForm
+          transportation={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -147,6 +163,7 @@ export const TransportationPanel = ({
         }}
       >
         <CarRentalForm
+          carRental={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -169,6 +186,7 @@ export const TransportationPanel = ({
         }}
       >
         <BikeForm
+          transportation={prefill}
           transportationType={'bike'}
           trip={trip}
           expenseMap={expenseMap}
@@ -194,6 +212,7 @@ export const TransportationPanel = ({
         }}
       >
         <ParkingForm
+          parking={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -223,6 +242,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'rental_car' && (
@@ -233,6 +253,7 @@ export const TransportationPanel = ({
                   rental={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'bus' && (
@@ -243,6 +264,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'boat' && (
@@ -253,6 +275,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'train' && (
@@ -263,6 +286,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'car' && (
@@ -273,6 +297,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'bike' && (
@@ -283,6 +308,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
             </div>
@@ -304,6 +330,7 @@ export const TransportationPanel = ({
                 tripAttachments={tripAttachments}
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
+                onDuplicate={() => duplicate(t)}
               />
             </div>
           );
@@ -322,6 +349,7 @@ export const TransportationPanel = ({
                 tripAttachments={tripAttachments}
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
+                onDuplicate={() => duplicate(t)}
               />
             </div>
           );

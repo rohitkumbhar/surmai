@@ -2,6 +2,7 @@ import { Button, Modal } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconMap2, IconPlus, IconTicket } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
@@ -10,6 +11,8 @@ import { GenericActivityData } from '@src/components/trip/activities/GenericActi
 import { GenericActivityForm } from '@src/components/trip/activities/GenericActivityForm.tsx';
 import { AddTypeButtons, SectionEmpty, SectionItem, SectionRows } from '@src/components/trip/Section.tsx';
 import { listActivities } from '@src/lib/api';
+import { duplicateOf } from '@src/lib/duplicate.ts';
+import { atTime, useAddFromLink } from '@src/lib/hooks/useAddFromLink.ts';
 
 import type { Activity, Attachment, Expense, TravellerProfile, Trip } from '@src/types/trips.ts';
 
@@ -36,6 +39,17 @@ export const ActivitiesPanel = ({
   const { isMobile, placesExplorerEnabled, offline } = useSurmaiContext();
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
   const [explorerOpened, { open: openExplorer, close: closeExplorer }] = useDisclosure(false);
+
+  // What a new activity starts from: a copy of another, or a day from a link
+  const [prefill, setPrefill] = useState<Activity | undefined>(undefined);
+  const addEntry = (from?: Activity) => {
+    setPrefill(from);
+    openForm();
+  };
+
+  useAddFromLink('activity', !isPending, ({ from }) =>
+    addEntry({ startDate: atTime(from, '10:00'), endDate: atTime(from, '12:00') } as Activity)
+  );
 
   const refetchData = () => {
     return refetch().then(() => refetchTrip());
@@ -67,7 +81,7 @@ export const ActivitiesPanel = ({
             )}
             <AddTypeButtons
               items={[{ type: 'activity', label: t('activity_label', 'Activity'), icon: <IconPlus size={15} /> }]}
-              onAdd={openForm}
+              onAdd={() => addEntry()}
             />
           </>
         )
@@ -83,6 +97,7 @@ export const ActivitiesPanel = ({
         }}
       >
         <GenericActivityForm
+          activity={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -113,6 +128,7 @@ export const ActivitiesPanel = ({
               tripAttachments={tripAttachments}
               expenseMap={expenseMap}
               tripTravellers={tripTravellers}
+              onDuplicate={() => addEntry(duplicateOf(activity))}
             />
           </div>
         ))}

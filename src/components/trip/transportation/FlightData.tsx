@@ -24,6 +24,7 @@ export const FlightData = ({
   tripAttachments,
   expenseMap,
   tripTravellers = [],
+  onDuplicate,
 }: {
   trip: Trip;
   transportation: Transportation;
@@ -31,6 +32,8 @@ export const FlightData = ({
   tripAttachments?: Attachment[];
   expenseMap: Map<string, Expense>;
   tripTravellers?: TravellerProfile[];
+  /** Starts a new entry from a copy of this one */
+  onDuplicate?: () => void;
 }) => {
   const { t } = useTranslation();
   const { isMobile } = useSurmaiContext();
@@ -49,6 +52,7 @@ export const FlightData = ({
       trip={trip}
       recordId={transportation.id}
       link={transportation.link}
+      onDuplicate={onDuplicate}
       icon={<IconPlaneInflight size={17} stroke={1.6} />}
       typeLabel={t('transportation_flight', 'Flight')}
       title={

@@ -22,6 +22,7 @@ export const ParkingData = ({
   tripAttachments,
   expenseMap,
   tripTravellers = [],
+  onDuplicate,
 }: {
   trip: Trip;
   parking: Transportation;
@@ -29,6 +30,8 @@ export const ParkingData = ({
   tripAttachments?: Attachment[];
   expenseMap: Map<string, Expense>;
   tripTravellers?: TravellerProfile[];
+  /** Starts a new entry from a copy of this one */
+  onDuplicate?: () => void;
 }) => {
   const { t } = useTranslation();
   const { isMobile } = useSurmaiContext();
@@ -46,6 +49,7 @@ export const ParkingData = ({
       trip={trip}
       recordId={parking.id}
       link={parking.link}
+      onDuplicate={onDuplicate}
       icon={<IconParking size={17} stroke={1.6} />}
       typeLabel={t('transportation_parking', 'Parking')}
       title={<span>{parking.metadata.provider || parking.origin || t('transportation_parking', 'Parking')}</span>}

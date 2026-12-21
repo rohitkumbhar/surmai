@@ -22,6 +22,7 @@ export const CarRentalData = ({
   tripAttachments,
   expenseMap,
   tripTravellers = [],
+  onDuplicate,
 }: {
   trip: Trip;
   rental: Transportation;
@@ -29,6 +30,8 @@ export const CarRentalData = ({
   tripAttachments?: Attachment[];
   expenseMap: Map<string, Expense>;
   tripTravellers?: TravellerProfile[];
+  /** Starts a new entry from a copy of this one */
+  onDuplicate?: () => void;
 }) => {
   const { t } = useTranslation();
   const { isMobile } = useSurmaiContext();
@@ -46,6 +49,7 @@ export const CarRentalData = ({
       trip={trip}
       recordId={rental.id}
       link={rental.link}
+      onDuplicate={onDuplicate}
       icon={<IconCar size={17} stroke={1.6} />}
       typeLabel={t('transportation_rental_car', 'Car Rental')}
       title={<span>{rental.metadata.rentalCompany || t('transportation_rental_car', 'Car Rental')}</span>}

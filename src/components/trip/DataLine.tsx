@@ -1,5 +1,5 @@
 import { ActionIcon, Menu, rem, Text, Tooltip } from '@mantine/core';
-import { IconDots, IconLink, IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconCopy, IconDots, IconLink, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,6 +25,7 @@ export const DataLine = ({
   children,
   onEdit,
   onDelete,
+  onDuplicate,
   trip,
   recordId,
   link = undefined,
@@ -46,6 +47,7 @@ export const DataLine = ({
   children?: ReactNode;
   onEdit?: () => void;
   onDelete?: () => void;
+  onDuplicate?: () => void;
   icon: ReactNode;
   tone?: EntryTone;
   /** What kind of entry it is, for the icon's tooltip and screen readers */
@@ -129,7 +131,7 @@ export const DataLine = ({
             </ActionIcon>
           </Tooltip>
         )}
-        {link && (
+        {(link || (onDuplicate && canChange)) && (
           <Menu position="bottom-end">
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray" aria-label={t('more', 'More')} aria-describedby={titleId}>
@@ -137,15 +139,25 @@ export const DataLine = ({
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Item
-                component="a"
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
-                leftSection={<IconLink style={{ width: rem(16), height: rem(16) }} stroke={1.5} />}
-              >
-                {t('view_link', 'View Link')}
-              </Menu.Item>
+              {onDuplicate && canChange && (
+                <Menu.Item
+                  onClick={onDuplicate}
+                  leftSection={<IconCopy style={{ width: rem(16), height: rem(16) }} stroke={1.5} />}
+                >
+                  {t('duplicate', 'Duplicate')}
+                </Menu.Item>
+              )}
+              {link && (
+                <Menu.Item
+                  component="a"
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  leftSection={<IconLink style={{ width: rem(16), height: rem(16) }} stroke={1.5} />}
+                >
+                  {t('view_link', 'View Link')}
+                </Menu.Item>
+              )}
             </Menu.Dropdown>
           </Menu>
         )}

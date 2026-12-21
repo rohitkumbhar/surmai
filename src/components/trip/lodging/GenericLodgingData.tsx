@@ -26,6 +26,7 @@ export const GenericLodgingData = ({
   tripAttachments,
   expenseMap,
   tripTravellers = [],
+  onDuplicate,
 }: {
   trip: Trip;
   lodging: Lodging;
@@ -33,6 +34,8 @@ export const GenericLodgingData = ({
   tripAttachments?: Attachment[];
   expenseMap: Map<string, Expense>;
   tripTravellers?: TravellerProfile[];
+  /** Starts a new entry from a copy of this one */
+  onDuplicate?: () => void;
 }) => {
   const { t } = useTranslation();
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
@@ -53,6 +56,7 @@ export const GenericLodgingData = ({
       trip={trip}
       recordId={lodging.id}
       link={lodging.link}
+      onDuplicate={onDuplicate}
       icon={<TypeIcon size={17} stroke={1.6} />}
       tone="grape"
       typeLabel={t(`lodging_${lodging.type}`, lodging.type)}

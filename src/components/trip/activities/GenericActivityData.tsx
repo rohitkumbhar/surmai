@@ -25,6 +25,7 @@ export const GenericActivityData = ({
   tripAttachments,
   expenseMap,
   tripTravellers = [],
+  onDuplicate,
 }: {
   trip: Trip;
   activity: Activity;
@@ -32,6 +33,8 @@ export const GenericActivityData = ({
   tripAttachments?: Attachment[];
   expenseMap: Map<string, Expense>;
   tripTravellers?: TravellerProfile[];
+  /** Starts a new entry from a copy of this one */
+  onDuplicate?: () => void;
 }) => {
   const { t } = useTranslation();
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
@@ -50,6 +53,7 @@ export const GenericActivityData = ({
       trip={trip}
       recordId={activity.id}
       link={activity.link}
+      onDuplicate={onDuplicate}
       icon={<IconTicket size={17} stroke={1.6} />}
       tone="teal"
       typeLabel={t('activity_label', 'Activity')}
