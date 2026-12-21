@@ -703,6 +703,7 @@
   "origin_address": "Address of the car port, bus station etc.",
   "origin_place": "Origin Place",
   "other": "Other",
+  "page_of": "Page {{page}} of {{pages}}",
   "parking_address": "Address",
   "parking_address_desc": "Address of the parking location",
   "parking_cost": "Cost",

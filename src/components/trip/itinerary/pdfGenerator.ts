@@ -4,394 +4,341 @@ import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
 
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
-import { compareItineraryLine } from '@src/components/trip/itinerary/helper.ts';
-import { formatDateTime } from '@src/lib/time.ts';
+import {
+  buildActivitiesIndex,
+  buildLodgingIndex,
+  buildTransportationIndex,
+  itineraryDays,
+} from '@src/components/trip/itinerary/helper.ts';
+import { countNights, formatTime } from '@src/lib/time.ts';
+import { formatTripDates, tripDays } from '@src/lib/tripPhase.ts';
 
+import type { ItineraryDay } from '@src/components/trip/itinerary/helper.ts';
 import type { User } from '@src/types/auth.ts';
 import type { Activity, Lodging, Transportation, Trip, ItineraryLine, TravellerProfile } from '@src/types/trips.ts';
-import type { TDocumentDefinitions, Content } from 'pdfmake/interfaces';
+import type { Dayjs } from 'dayjs';
+import type { TDocumentDefinitions, Content, TableCell } from 'pdfmake/interfaces';
 
 // @ts-expect-error pdfmake fonts
 pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : (pdfFonts as any).vfs;
 
-const PRIMARY_COLOR = '#228be6';
-const SECONDARY_COLOR = '#2c3e50';
-const TEXT_COLOR = '#495057';
+/*
+ * The printed itinerary is the Itinerary tab on paper: a heading for each day
+ * and a row for each thing on it, with its time, what kind of thing it is and
+ * its details. It is black on white with hairlines, so it prints well in
+ * greyscale; colour is kept to the small type labels.
+ */
+const INK = '#1f2328';
+const MUTED = '#5b6372';
+const RULE = '#d0d5dc';
+const LINK = '#1c4f8a';
 
-const TRANSPORTATION_COLOR = '#1971c2'; // Mantine Blue 9
-const LODGING_COLOR = '#2f9e44'; // Mantine Green 9
-const ACTIVITY_COLOR = '#e67700'; // Mantine Orange 9
-
-const getTravellerNames = (ids: string[] | undefined, tripTravellers: TravellerProfile[]): string => {
-  if (!ids || ids.length === 0) return '';
-  return tripTravellers
-    .filter((t) => ids.includes(t.id))
-    .map((t) => t.legalName)
-    .join(', ');
+// The same tones as the Itinerary tab, dark enough for paper
+const TONES = {
+  transportation: '#2b4c7e',
+  lodging: '#862e9c',
+  activity: '#087f5b',
 };
 
-const getName = (obj: any): string => {
+// US readers print on Letter, everyone else on A4
+const isLetter = () => i18n.language === 'en-US';
+const MARGIN_X = 44;
+const contentWidth = () => (isLetter() ? 612 : 595.28) - 2 * MARGIN_X;
+
+type Row = {
+  time?: string;
+  type: string;
+  tone: string;
+  title: string;
+  meta: Array<string | undefined | false>;
+  travellers?: string;
+  notes?: string;
+};
+
+const t = (key: string, fallback: string, options?: Record<string, unknown>) =>
+  i18n.t(key, fallback, options || {}) as string;
+
+const getName = (obj: unknown): string => {
   if (!obj) return '';
-  if (typeof obj === 'string') return obj;
-  if (typeof obj === 'object' && obj.name) return obj.name;
+  if (typeof obj === 'string') return obj.trim();
+  if (typeof obj === 'object' && 'name' in obj && obj.name) return String(obj.name);
   return String(obj);
 };
 
-const formatTransportation = (transportation: Transportation, tripTravellers: TravellerProfile[], user: User | undefined): Content => {
-  const metadata = transportation.metadata || {};
-  const isRental = transportation.type === 'rental_car';
+const travellerNames = (ids: string[] | undefined, tripTravellers: TravellerProfile[]) =>
+  ids?.length
+    ? tripTravellers
+        .filter((traveller) => ids.includes(traveller.id))
+        .map((traveller) => traveller.legalName)
+        .join(', ')
+    : '';
 
-  if (isRental) {
-    return {
-      table: {
-        widths: ['*'],
-        body: [
-          [
+const cost = (value?: { value?: number; currency?: string }) =>
+  value?.value ? `${t('cost', 'Cost')} ${formatCost(value as { value: number; currency: string })}` : '';
+
+const sameDay = (date: string | undefined, day: Dayjs) => !!date && dayjs(date).startOf('day').isSame(day, 'day');
+
+/** The rows one entry makes on a day, worded as on the Itinerary tab. */
+const rowsFor = (
+  line: ItineraryLine,
+  day: Dayjs,
+  user: User | undefined,
+  tripTravellers: TravellerProfile[]
+): Row[] => {
+  if (line.itineraryType === 'transportation') {
+    const transportation = line as Transportation;
+    const metadata = transportation.metadata || {};
+    const leaves = sameDay(transportation.departureTime, day);
+    const arrives = sameDay(transportation.arrivalTime, day);
+    const travellers = travellerNames(transportation.travellers, tripTravellers);
+
+    if (transportation.type === 'rental_car') {
+      const company = getName(metadata.rentalCompany) || t('unknown', 'Unknown');
+      const type = t('transportation_rental_car', 'Car Rental');
+      const tone = TONES.transportation;
+      const rows: Row[] = [];
+      if (leaves) {
+        rows.push({
+          time: formatTime(transportation.departureTime, user),
+          type,
+          tone,
+          title: t('pickup_rental_car', 'Pickup rental car from {{ origin }}', { origin: company }),
+          meta: [getName(transportation.origin), metadata.confirmationCode, cost(transportation.cost)],
+          travellers,
+          notes: metadata.notes,
+        });
+      }
+      if (arrives) {
+        rows.push({
+          time: formatTime(transportation.arrivalTime, user),
+          type,
+          tone,
+          title: t('return_rental_car', 'Return rental car to {{ destination }}', { destination: company }),
+          meta: [getName(transportation.destination)],
+          travellers,
+        });
+      }
+      return rows;
+    }
+
+    return [
+      {
+        time: leaves
+          ? formatTime(transportation.departureTime, user)
+          : arrives
+            ? formatTime(transportation.arrivalTime, user)
+            : undefined,
+        type: t(`transportation_${transportation.type}`, transportation.type),
+        tone: TONES.transportation,
+        title: t('transportation_from_to', '{{ origin }} to {{ destination }}', {
+          origin: getName(transportation.origin),
+          destination: getName(transportation.destination),
+        }),
+        meta: [
+          leaves && arrives
+            ? t('itinerary_arrives', 'arrives {{time}}', { time: formatTime(transportation.arrivalTime, user) })
+            : leaves
+              ? t('itinerary_arrives', 'arrives {{time}}', {
+                  time:
+                    dayjs(transportation.arrivalTime).format('ddd ll') +
+                    ' ' +
+                    formatTime(transportation.arrivalTime, user),
+                })
+              : '',
+          leaves ? getName(metadata.provider) : '',
+          metadata.flightNumber,
+          metadata.reservation &&
+            `${t('transportation_confirmation_code', 'Confirmation Code')} ${metadata.reservation}`,
+          metadata.seats && `${t('seats', 'Seats')} ${metadata.seats}`,
+          leaves ? metadata.originAddress : '',
+          arrives ? metadata.destinationAddress : '',
+          leaves ? cost(transportation.cost) : '',
+        ],
+        travellers,
+        notes: leaves ? metadata.notes : undefined,
+      },
+    ];
+  }
+
+  if (line.itineraryType === 'lodging') {
+    const lodging = line as Lodging;
+    const checkIn = sameDay(lodging.startDate, day);
+    const checkOut = !checkIn && sameDay(lodging.endDate, day);
+    const night = day.startOf('day').diff(dayjs(lodging.startDate).startOf('day'), 'day') + 1;
+    const nights = countNights(lodging.startDate, lodging.endDate);
+    return [
+      {
+        time: checkIn
+          ? formatTime(lodging.startDate, user)
+          : checkOut
+            ? formatTime(lodging.endDate, user)
+            : t('itinerary_night', 'Night'),
+        type: t(`lodging_${lodging.type}`, t('expense_category_lodging', 'Lodging')),
+        tone: TONES.lodging,
+        title: checkIn
+          ? t('check_in_at', 'Check-In at {{ name }}', { name: lodging.name?.trim() })
+          : checkOut
+            ? t('check_out_from', 'Check-Out from {{name }}', { name: lodging.name?.trim() })
+            : t('stay_at', 'Stay at {{ name }}', { name: lodging.name?.trim() }),
+        meta: [
+          lodging.address,
+          checkIn && nights > 0 ? t('trip_nights', '{{count}} nights', { count: nights }) : '',
+          !checkIn && !checkOut && nights > 0
+            ? t('itinerary_night_of', 'Night {{night}} of {{nights}}', { night, nights })
+            : '',
+          checkIn && lodging.confirmationCode
+            ? `${t('lodging_confirmation_code', 'Confirmation Code')} ${lodging.confirmationCode}`
+            : '',
+          checkIn ? cost(lodging.cost) : '',
+        ],
+        travellers: checkIn ? travellerNames(lodging.travellers, tripTravellers) : undefined,
+        notes: checkIn ? lodging.metadata?.notes : undefined,
+      },
+    ];
+  }
+
+  const activity = line as Activity;
+  const startsToday = sameDay(activity.startDate, day);
+  const endsToday = sameDay(activity.endDate, day);
+  return [
+    {
+      time: startsToday ? formatTime(activity.startDate, user) : undefined,
+      type: t('activity_label', 'Activity'),
+      tone: TONES.activity,
+      title: activity.name,
+      meta: [
+        activity.metadata?.isDraft ? t('activity_draft', 'Draft') : '',
+        activity.address,
+        endsToday && activity.endDate
+          ? t('itinerary_until', 'until {{time}}', { time: formatTime(activity.endDate, user) })
+          : '',
+        startsToday && activity.confirmationCode
+          ? `${t('transportation_confirmation_code', 'Confirmation Code')} ${activity.confirmationCode}`
+          : '',
+        startsToday ? cost(activity.cost) : '',
+      ],
+      travellers: startsToday ? travellerNames(activity.travellers, tripTravellers) : undefined,
+      notes: startsToday ? [activity.description, activity.metadata?.notes].filter(Boolean).join('\n') : undefined,
+    },
+  ];
+};
+
+// A short detail such as "Cost $410.56" stays on one line; an address may wrap
+const keepTogether = (part: string | undefined | false) =>
+  part && part.length <= 32 ? part.replace(/ /g, '\u00a0') : part || '';
+
+const rowCells = (row: Row): TableCell[] => [
+  { text: row.time || '', bold: true, color: INK, fontSize: 9.5, noWrap: true },
+  {
+    text: row.type.toUpperCase(),
+    color: row.tone,
+    fontSize: 7,
+    bold: true,
+    characterSpacing: 0.4,
+    margin: [0, 1.5, 0, 0],
+  },
+  {
+    stack: [
+      { text: row.title, bold: true, color: INK, fontSize: 10 },
+      ...(row.meta.filter(Boolean).length
+        ? [
             {
-              stack: [
-                {
-                  text: [
-                    {
-                      text: `${i18n.t('transportation_rental_car', 'Car Rental').toUpperCase()}: `,
-                      bold: true,
-                      color: TRANSPORTATION_COLOR,
-                    },
-                    { text: getName(metadata.rentalCompany) || i18n.t('unknown', 'Unknown') },
-                  ],
-                  margin: [0, 0, 0, 4],
-                },
-                {
-                  columns: [
-                    {
-                      text: `${i18n.t('transportation_pickup', 'Pickup')}: ${formatDateTime(transportation.departureTime, user)}`,
-                      fontSize: 10,
-                    },
-                    {
-                      text: `${i18n.t('transportation_drop_off', 'Drop Off')}: ${formatDateTime(transportation.arrivalTime, user)}`,
-                      fontSize: 10,
-                    },
-                  ],
-                  margin: [0, 0, 0, 4],
-                },
-                transportation.origin
-                  ? {
-                      text: `${i18n.t('transportation_pickup_location', 'Pickup Location')}: ${getName(transportation.origin)}`,
-                      fontSize: 9,
-                      color: TEXT_COLOR,
-                      margin: [0, 0, 0, 2],
-                    }
-                  : '',
-                transportation.destination
-                  ? {
-                      text: `${i18n.t('transportation_dropOff_location', 'Drop Off Location')}: ${getName(transportation.destination)}`,
-                      fontSize: 9,
-                      color: TEXT_COLOR,
-                      margin: [0, 0, 0, 2],
-                    }
-                  : '',
-                metadata.reservation
-                  ? {
-                      text: `${i18n.t('transportation_confirmation_code', 'Confirmation Code')}: ${metadata.reservation}`,
-                      fontSize: 9,
-                      color: TEXT_COLOR,
-                      margin: [0, 0, 0, 2],
-                    }
-                  : '',
-                transportation.cost?.value
-                  ? {
-                      text: `${i18n.t('cost', 'Cost')}: ${formatCost(transportation.cost)}`,
-                      fontSize: 9,
-                      color: TEXT_COLOR,
-                    }
-                  : '',
-                getTravellerNames(transportation.travellers, tripTravellers)
-                  ? {
-                      text: `${i18n.t('travellers', 'Travelers')}: ${getTravellerNames(transportation.travellers, tripTravellers)}`,
-                      fontSize: 9,
-                      color: TEXT_COLOR,
-                      margin: [0, 2, 0, 0],
-                    }
-                  : '',
-                transportation.metadata?.notes
-                  ? {
-                      text: `${i18n.t('notes', 'Notes')}: ${transportation.metadata.notes}`,
-                      fontSize: 9,
-                      color: TEXT_COLOR
-                    }
-                  : '',
-              ],
-              margin: [10, 8, 10, 8],
+              text: row.meta.filter(Boolean).map(keepTogether).join('  ·  '),
+              color: MUTED,
+              fontSize: 8.5,
+              margin: [0, 1, 0, 0],
             },
-          ],
-        ],
-      },
-      layout: {
-        hLineWidth: () => 1,
-        vLineWidth: () => 1,
-        hLineColor: () => '#e9ecef',
-        vLineColor: () => '#e9ecef',
-      },
-      margin: [0, 8, 0, 8],
-    };
-  }
+          ]
+        : []),
+      ...(row.travellers ? [{ text: row.travellers, color: MUTED, fontSize: 8.5, margin: [0, 1, 0, 0] }] : []),
+      ...(row.notes ? [{ text: row.notes, color: INK, fontSize: 8.5, italics: true, margin: [0, 2, 0, 0] }] : []),
+    ] as Content[],
+  },
+];
+
+/** One day: its heading, kept with its first row, then a row for each thing on it. */
+const dayTable = (
+  trip: Trip,
+  { day, lines }: ItineraryDay,
+  user: User | undefined,
+  tripTravellers: TravellerProfile[],
+  pageBreak?: 'before'
+) => {
+  const tripStart = dayjs(trip.startDate).startOf('day');
+  const tripEnd = dayjs(trip.endDate).startOf('day');
+  const inTrip = !day.isBefore(tripStart) && !day.isAfter(tripEnd);
+  const rows = lines.flatMap((line) => rowsFor(line, day, user, tripTravellers));
+  const aside = [
+    inTrip ? t('trip_day_n', 'Day {{day}}', { day: day.diff(tripStart, 'day') + 1 }) : '',
+    rows.length === 0 ? t('itinerary_nothing_planned', 'Nothing planned') : '',
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+
+  const heading: TableCell[] = [
+    {
+      colSpan: 3,
+      columns: [
+        { text: day.format('dddd, LL'), bold: true, fontSize: 11.5, color: INK, width: '*' },
+        { text: aside, fontSize: 8.5, color: MUTED, alignment: 'right', width: 'auto', margin: [0, 2, 0, 0] },
+      ],
+    },
+    {},
+    {},
+  ];
 
   return {
     table: {
-      widths: ['*'],
-      body: [
-        [
-          {
-            stack: [
-              {
-                text: [
-                  {
-                    text: `${i18n.t('transportation_' + transportation.type, transportation.type).toUpperCase()}: `,
-                    bold: true,
-                    color: TRANSPORTATION_COLOR,
-                  },
-                  { text: `${getName(transportation.origin)} -> ${getName(transportation.destination)}` },
-                ],
-                margin: [0, 0, 0, 4],
-              },
-              {
-                columns: [
-                  {
-                    text: `${i18n.t('transportation_departure_time', 'Departure')}: ${formatDateTime(transportation.departureTime, user)}`,
-                    fontSize: 10,
-                  },
-                  {
-                    text: `${i18n.t('transportation_arrival_time', 'Arrival')}: ${formatDateTime(transportation.arrivalTime, user)}`,
-                    fontSize: 10,
-                  },
-                ],
-                margin: [0, 0, 0, 4],
-              },
-              {
-                columns: [
-                  metadata.provider
-                    ? {
-                        text: `${i18n.t('transportation_provider', 'Provider')}: ${getName(metadata.provider)}`,
-                        fontSize: 9,
-                        color: TEXT_COLOR,
-                      }
-                    : '',
-                  metadata.flightNumber
-                    ? {
-                        text: `${i18n.t('transportation_flight', 'Flight')}: ${metadata.flightNumber}`,
-                        fontSize: 9,
-                        color: TEXT_COLOR,
-                      }
-                    : '',
-                  metadata.reservation
-                    ? {
-                        text: `${i18n.t('transportation_reservation', 'Reservation')}: ${metadata.reservation}`,
-                        fontSize: 9,
-                        color: TEXT_COLOR,
-                      }
-                    : '',
-                  transportation.cost?.value
-                    ? {
-                        text: `${i18n.t('cost', 'Cost')}: ${formatCost(transportation.cost)}`,
-                        fontSize: 9,
-                        color: TEXT_COLOR,
-                      }
-                    : '',
-                ],
-              },
-              getTravellerNames(transportation.travellers, tripTravellers)
-                ? {
-                    text: `${i18n.t('travellers', 'Travelers')}: ${getTravellerNames(transportation.travellers, tripTravellers)}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR,
-                    margin: [0, 2, 0, 0],
-                  }
-                : '',
-              transportation.metadata?.notes
-                ? {
-                    text: `${transportation.metadata.notes}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR
-                  }
-                : '',
-            ],
-            margin: [10, 8, 10, 8],
-          },
-        ],
-      ],
+      widths: [46, 64, '*'],
+      headerRows: 1,
+      keepWithHeaderRows: rows.length ? 1 : 0,
+      dontBreakRows: true,
+      body: [heading, ...rows.map(rowCells)],
     },
     layout: {
-      hLineWidth: () => 1,
-      vLineWidth: () => 1,
-      hLineColor: () => '#e9ecef',
-      vLineColor: () => '#e9ecef',
+      hLineWidth: (i: number, node: { table: { body: unknown[] } }) =>
+        i === 1 ? 0.8 : i === 0 || i === node.table.body.length ? 0 : 0.4,
+      hLineColor: (i: number) => (i === 1 ? INK : RULE),
+      vLineWidth: () => 0,
+      paddingLeft: (i: number) => (i === 0 ? 0 : 6),
+      paddingRight: (i: number, node: { table: { widths?: unknown[] } }) =>
+        i === (node.table.widths?.length || 1) - 1 ? 0 : 6,
+      paddingTop: (i: number) => (i === 0 ? 0 : 5),
+      paddingBottom: (i: number) => (i === 0 ? 3 : 5),
     },
-    margin: [0, 8, 0, 8],
-  };
+    margin: [0, 16, 0, 0],
+    pageBreak,
+  } as Content;
 };
 
-const formatLodging = (l: Lodging, tripTravellers: TravellerProfile[], user: User | undefined): Content => {
-  return {
-    table: {
-      widths: ['*'],
-      body: [
-        [
-          {
-            stack: [
-              {
-                text: [
-                  {
-                    text: `${i18n.t('expense_category_lodging', 'Lodging').toUpperCase()}: `,
-                    bold: true,
-                    color: LODGING_COLOR,
-                  },
-                  { text: getName(l.name) },
-                ],
-                margin: [0, 0, 0, 4],
-              },
-              l.address
-                ? {
-                    text: `${i18n.t('address', 'Address')}: ${getName(l.address)}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR,
-                    margin: [0, 0, 0, 4],
-                  }
-                : '',
-              {
-                columns: [
-                  {
-                    text: `${i18n.t('lodging_check_in', 'Check-In')}: ${formatDateTime(l.startDate, user)}`,
-                    fontSize: 10,
-                  },
-                  {
-                    text: `${i18n.t('lodging_check_out', 'Check-Out')}: ${formatDateTime(l.endDate, user)}`,
-                    fontSize: 10,
-                  },
-                ],
-                margin: [0, 0, 0, 4],
-              },
-              {
-                columns: [
-                  l.confirmationCode
-                    ? {
-                        text: `${i18n.t('lodging_confirmation_code', 'Confirmation Code')}: ${l.confirmationCode}`,
-                        fontSize: 9,
-                        color: TEXT_COLOR,
-                      }
-                    : '',
-                  l.cost?.value
-                    ? {
-                        text: `${i18n.t('cost', 'Cost')}: ${formatCost(l.cost)}`,
-                        fontSize: 9,
-                        color: TEXT_COLOR,
-                      }
-                    : '',
-                ],
-              },
-              getTravellerNames(l.travellers, tripTravellers)
-                ? {
-                    text: `${i18n.t('travellers', 'Travelers')}: ${getTravellerNames(l.travellers, tripTravellers)}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR,
-                    margin: [0, 2, 0, 0],
-                  }
-                : '',
-              l.metadata?.notes
-                ? {
-                    text: `${l.metadata.notes}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR
-                  }
-                : '',
-            ],
-            margin: [10, 8, 10, 8],
-          },
-        ],
-      ],
+const tripHeader = (trip: Trip, kind: string, tripTravellers: TravellerProfile[]): Content[] => {
+  const nights = Math.max(tripDays(trip).length - 1, 0);
+  const travellers =
+    trip.participants?.map((participant) => getName(participant)).filter(Boolean) ||
+    tripTravellers.map((traveller) => traveller.legalName);
+  return [
+    { text: kind.toUpperCase(), fontSize: 7.5, bold: true, color: MUTED, characterSpacing: 1 },
+    { text: trip.name, fontSize: 20, bold: true, color: INK, margin: [0, 2, 0, 4] },
+    {
+      text: [
+        formatTripDates(trip),
+        nights > 0 ? t('trip_nights', '{{count}} nights', { count: nights }) : '',
+        (trip.destinations || []).map((destination) => getName(destination)).join(', '),
+      ]
+        .filter(Boolean)
+        .join('  ·  '),
+      fontSize: 9.5,
+      color: INK,
     },
-    layout: {
-      hLineWidth: () => 1,
-      vLineWidth: () => 1,
-      hLineColor: () => '#e9ecef',
-      vLineColor: () => '#e9ecef',
+    ...(travellers.length
+      ? [{ text: `${t('trip_travellers', 'Travelers')}: ${travellers.join(', ')}`, fontSize: 9.5, color: MUTED }]
+      : []),
+    ...(trip.description ? [{ text: trip.description, fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 0] }] : []),
+    {
+      canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth(), y2: 0, lineWidth: 0.4, lineColor: RULE }],
+      margin: [0, 10, 0, 0],
     },
-    margin: [0, 8, 0, 8],
-  };
-};
-
-const formatActivity = (a: Activity, tripTravellers: TravellerProfile[], user: User | undefined): Content => {
-  return {
-    table: {
-      widths: ['*'],
-      body: [
-        [
-          {
-            stack: [
-              {
-                text: [
-                  {
-                    text: `${i18n.t('activity_label', 'Activity').toUpperCase()}: `,
-                    bold: true,
-                    color: ACTIVITY_COLOR,
-                  },
-                  { text: getName(a.name) },
-                ],
-                margin: [0, 0, 0, 4],
-              },
-              a.description ? { text: a.description, fontSize: 9, margin: [0, 0, 0, 4] } : '',
-              a.address
-                ? {
-                    text: `${i18n.t('location', 'Location')}: ${getName(a.address)}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR,
-                    margin: [0, 0, 0, 4],
-                  }
-                : '',
-              {
-                columns: [
-                  { text: `${i18n.t('time', 'Time')}: ${formatDateTime(a.startDate, user)}`, fontSize: 10 },
-                  a.cost?.value
-                    ? {
-                        text: `${i18n.t('cost', 'Cost')}: ${formatCost(a.cost)}`,
-                        fontSize: 10,
-                      }
-                    : '',
-                ],
-              },
-              getTravellerNames(a.travellers, tripTravellers)
-                ? {
-                    text: `${i18n.t('travellers', 'Travelers')}: ${getTravellerNames(a.travellers, tripTravellers)}`,
-                    fontSize: 9,
-                    color: TEXT_COLOR,
-                    margin: [0, 2, 0, 0],
-                  }
-                : '',
-            ],
-            margin: [10, 8, 10, 8],
-          },
-        ],
-      ],
-    },
-    layout: {
-      hLineWidth: () => 1,
-      vLineWidth: () => 1,
-      hLineColor: () => '#e9ecef',
-      vLineColor: () => '#e9ecef',
-    },
-    margin: [0, 8, 0, 8],
-  };
-};
-
-const formatItineraryLine = (line: ItineraryLine, tripTravellers: TravellerProfile[], user: User | undefined): Content => {
-  switch (line.itineraryType) {
-    case 'transportation':
-      return formatTransportation(line as Transportation, tripTravellers, user);
-    case 'lodging':
-      return formatLodging(line as Lodging, tripTravellers, user);
-    case 'activity':
-      return formatActivity(line as Activity, tripTravellers, user);
-    default:
-      return '';
-  }
+  ] as Content[];
 };
 
 const htmlToPdfMake = (html: string): Content[] => {
@@ -412,7 +359,7 @@ const htmlToPdfMake = (html: string): Content[] => {
 
         switch (nodeName) {
           case 'p':
-            content.push({ text: parseNodes(element.childNodes), margin: [0, 5, 0, 5] });
+            content.push({ text: parseNodes(element.childNodes), margin: [0, 3, 0, 3] });
             break;
           case 'b':
           case 'strong':
@@ -429,21 +376,45 @@ const htmlToPdfMake = (html: string): Content[] => {
             content.push({
               text: parseNodes(element.childNodes),
               link: element.getAttribute('href') || '',
-              color: PRIMARY_COLOR,
+              color: LINK,
               decoration: 'underline',
             });
             break;
           case 'h1':
-            content.push({ text: parseNodes(element.childNodes), fontSize: 20, bold: true, margin: [0, 10, 0, 5] });
+            content.push({
+              text: parseNodes(element.childNodes),
+              fontSize: 14,
+              bold: true,
+              color: INK,
+              margin: [0, 10, 0, 4],
+            });
             break;
           case 'h2':
-            content.push({ text: parseNodes(element.childNodes), fontSize: 18, bold: true, margin: [0, 8, 0, 4] });
+            content.push({
+              text: parseNodes(element.childNodes),
+              fontSize: 12.5,
+              bold: true,
+              color: INK,
+              margin: [0, 8, 0, 3],
+            });
             break;
           case 'h3':
-            content.push({ text: parseNodes(element.childNodes), fontSize: 16, bold: true, margin: [0, 6, 0, 3] });
+            content.push({
+              text: parseNodes(element.childNodes),
+              fontSize: 11.5,
+              bold: true,
+              color: INK,
+              margin: [0, 6, 0, 2],
+            });
             break;
           case 'h4':
-            content.push({ text: parseNodes(element.childNodes), fontSize: 14, bold: true, margin: [0, 4, 0, 2] });
+            content.push({
+              text: parseNodes(element.childNodes),
+              fontSize: 10.5,
+              bold: true,
+              color: INK,
+              margin: [0, 4, 0, 2],
+            });
             break;
           case 'ul':
             content.push({ ul: parseNodes(element.childNodes).filter((c) => (c as any).text || (c as any).stack) });
@@ -472,7 +443,7 @@ const htmlToPdfMake = (html: string): Content[] => {
                   row.push({
                     stack: parseNodes(cell.childNodes),
                     bold: cell.nodeName.toLowerCase() === 'th',
-                    fillColor: cell.nodeName.toLowerCase() === 'th' ? '#f8f9fa' : undefined,
+                    fillColor: cell.nodeName.toLowerCase() === 'th' ? '#f1f3f5' : undefined,
                   });
                 });
                 if (row.length > 0) {
@@ -483,6 +454,12 @@ const htmlToPdfMake = (html: string): Content[] => {
                 content.push({
                   table: {
                     body: rows,
+                  },
+                  layout: {
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => RULE,
+                    vLineColor: () => RULE,
                   },
                   margin: [0, 5, 0, 5],
                 });
@@ -504,177 +481,104 @@ const htmlToPdfMake = (html: string): Content[] => {
   return parseNodes(doc.body.childNodes);
 };
 
+const document = (trip: Trip, kind: string, content: Content[]): TDocumentDefinitions => ({
+  info: { title: `${trip.name} · ${kind}`, subject: kind, creator: 'Surmai' },
+  pageSize: isLetter() ? 'LETTER' : 'A4',
+  pageMargins: [MARGIN_X, 46, MARGIN_X, 48],
+  header: (currentPage: number) =>
+    currentPage === 1
+      ? null
+      : {
+          columns: [
+            { text: trip.name, bold: true },
+            { text: kind, alignment: 'right' },
+          ],
+          fontSize: 8,
+          color: MUTED,
+          margin: [MARGIN_X, 22, MARGIN_X, 0],
+        },
+  footer: (currentPage: number, pageCount: number) => ({
+    columns: [
+      { text: formatTripDates(trip) },
+      {
+        text: t('page_of', 'Page {{page}} of {{pages}}', { page: currentPage, pages: pageCount }),
+        alignment: 'right',
+      },
+    ],
+    fontSize: 8,
+    color: MUTED,
+    margin: [MARGIN_X, 18, MARGIN_X, 0],
+  }),
+  content,
+  defaultStyle: { color: INK, fontSize: 9.5, lineHeight: 1.2 },
+});
+
+const notes = (trip: Trip, pageBreak?: 'before'): Content[] =>
+  trip.notes
+    ? [
+        {
+          text: t('trip_notes', 'Notes'),
+          fontSize: 11.5,
+          bold: true,
+          color: INK,
+          margin: [0, 18, 0, 4],
+          pageBreak,
+        },
+        {
+          canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth(), y2: 0, lineWidth: 0.8, lineColor: INK }],
+          margin: [0, 0, 0, 6],
+        },
+        ...htmlToPdfMake(trip.notes),
+      ]
+    : [];
+
+const daysOf = (trip: Trip, transportations: Transportation[], lodgings: Lodging[], activities: Activity[]) =>
+  itineraryDays(
+    trip,
+    buildTransportationIndex(transportations),
+    buildLodgingIndex(lodgings),
+    buildActivitiesIndex(activities)
+  );
+
+/** Every day of the trip on as few pages as it takes, the notes at the end. */
 export const downloadFullItinerary = (
   trip: Trip,
   transportations: Transportation[],
   lodgings: Lodging[],
   activities: Activity[],
   user: User | undefined,
-  tripTravellers: TravellerProfile[] = [],
+  tripTravellers: TravellerProfile[] = []
 ) => {
   dayjs.locale(i18n.language);
-  const allEvents: ItineraryLine[] = [
-    ...transportations.map((t) => ({ ...t, itineraryType: 'transportation', day: dayjs(t.departureTime) })),
-    ...lodgings.map((l) => ({ ...l, itineraryType: 'lodging', day: dayjs(l.startDate) })),
-    ...activities.map((a) => ({ ...a, itineraryType: 'activity', day: dayjs(a.startDate) })),
-  ];
-
-  allEvents.sort(compareItineraryLine);
-
+  const kind = t('itinerary_full', 'Full Itinerary');
   const content: Content[] = [
-    { text: trip.name, style: 'header' },
-    { text: trip.description || '', style: 'subheader' },
-    { text: `${dayjs(trip.startDate).format('ll')} - ${dayjs(trip.endDate).format('ll')}`, margin: [0, 0, 0, 10] },
+    ...tripHeader(trip, kind, tripTravellers),
+    ...daysOf(trip, transportations, lodgings, activities).map((day) => dayTable(trip, day, user, tripTravellers)),
+    ...notes(trip),
   ];
 
-  if (trip.destinations && trip.destinations.length > 0) {
-    content.push({ text: i18n.t('destinations', 'Destinations'), style: 'sectionHeader' });
-    content.push({
-      ul: trip.destinations.map((d) => getName(d)),
-      margin: [0, 0, 0, 10],
-    });
-  }
-
-  if (trip.participants && trip.participants.length > 0) {
-    content.push({ text: i18n.t('trip_travellers', 'Travelers'), style: 'sectionHeader' });
-    content.push({
-      text: trip.participants.map((p) => getName(p)).join(', '),
-      margin: [0, 0, 0, 10],
-    });
-  }
-
-  content.push({ text: i18n.t('itinerary_full', 'Full Itinerary'), style: 'sectionHeader' });
-
-  allEvents.forEach((event) => {
-    content.push(formatItineraryLine(event, tripTravellers, user));
-  });
-
-  if (trip.notes) {
-    content.push({ text: i18n.t('trip_notes', 'Notes'), style: 'sectionHeader', pageBreak: 'before' });
-    content.push(...htmlToPdfMake(trip.notes));
-  }
-
-  const docDefinition: TDocumentDefinitions = {
-    content,
-    styles: {
-      header: { fontSize: 24, bold: true, margin: [0, 0, 0, 10], color: PRIMARY_COLOR },
-      subheader: { fontSize: 16, italics: true, margin: [0, 0, 0, 10], color: SECONDARY_COLOR },
-      sectionHeader: { fontSize: 18, bold: true, margin: [0, 15, 0, 10], color: SECONDARY_COLOR },
-    },
-    defaultStyle: {
-      color: TEXT_COLOR,
-      lineHeight: 1.2,
-    },
-  };
-
-  const fileName = `${trip.name}_${i18n.t('itinerary_full', 'Full Itinerary').replace(/ /g, '_')}.pdf`;
-  pdfMake.createPdf(docDefinition).download(fileName);
+  const fileName = `${trip.name}_${kind.replace(/ /g, '_')}.pdf`;
+  pdfMake.createPdf(document(trip, kind, content)).download(fileName);
 };
 
+/** A page for each day that has something on it, to carry or hand out day by day. */
 export const downloadDailyItinerary = (
   trip: Trip,
   transportations: Transportation[],
   lodgings: Lodging[],
   activities: Activity[],
   user: User | undefined,
-  tripTravellers: TravellerProfile[] = [],
+  tripTravellers: TravellerProfile[] = []
 ) => {
   dayjs.locale(i18n.language);
-  const tripStart = dayjs(trip.startDate).startOf('day');
-  const tripEnd = dayjs(trip.endDate).endOf('day');
-
+  const kind = t('itinerary_daily', 'Daily Itinerary');
+  const days = daysOf(trip, transportations, lodgings, activities).filter(({ lines }) => lines.length > 0);
   const content: Content[] = [
-    { text: trip.name, style: 'header' },
-    { text: trip.description || '', style: 'subheader' },
-    { text: `${dayjs(trip.startDate).format('ll')} - ${dayjs(trip.endDate).format('ll')}`, margin: [0, 0, 0, 20] },
-    { text: i18n.t('itinerary_daily', 'Daily Itinerary'), style: 'sectionHeader' },
+    ...tripHeader(trip, kind, tripTravellers),
+    ...days.map((day, index) => dayTable(trip, day, user, tripTravellers, index > 0 ? 'before' : undefined)),
+    ...notes(trip, 'before'),
   ];
 
-  let dayCount = 0;
-  for (let m = dayjs(tripStart); m.isBefore(tripEnd) || m.isSame(tripEnd, 'day'); m = m.add(1, 'day')) {
-    const dailyEvents: ItineraryLine[] = [];
-    const dayStart = m.startOf('day');
-    const dayEnd = m.endOf('day');
-
-    transportations.forEach((t) => {
-      const tStart = dayjs(t.departureTime);
-      const tEnd = dayjs(t.arrivalTime);
-      if (
-        tStart.isSame(dayStart, 'day') ||
-        tEnd.isSame(dayStart, 'day') ||
-        (tStart.isBefore(dayStart) && tEnd.isAfter(dayEnd))
-      ) {
-        dailyEvents.push({ ...t, itineraryType: 'transportation', day: m });
-      }
-    });
-
-    lodgings.forEach((l) => {
-      const lStart = dayjs(l.startDate);
-      const lEnd = dayjs(l.endDate);
-      if (
-        lStart.isSame(dayStart, 'day') ||
-        lEnd.isSame(dayStart, 'day') ||
-        (lStart.isBefore(dayStart) && lEnd.isAfter(dayEnd))
-      ) {
-        dailyEvents.push({ ...l, itineraryType: 'lodging', day: m });
-      }
-    });
-
-    activities.forEach((a) => {
-      const aStart = dayjs(a.startDate);
-      if (aStart.isSame(dayStart, 'day')) {
-        dailyEvents.push({ ...a, itineraryType: 'activity', day: m });
-      }
-    });
-
-    if (dailyEvents.length > 0) {
-      dayCount++;
-      dailyEvents.sort(compareItineraryLine);
-      content.push({
-        table: {
-          widths: ['*'],
-          body: [
-            [
-              {
-                text: `${m.format('dddd, LL')}`,
-                style: 'dayHeader',
-                border: [false, false, false, false],
-              },
-            ],
-          ],
-        },
-        layout: {
-          fillColor: (rowIndex: number) => (rowIndex === 0 ? '#f0f7ff' : null),
-        },
-        margin: [0, 20, 0, 12],
-        pageBreak: dayCount > 1 ? 'before' : undefined,
-      });
-
-      dailyEvents.forEach((event) => {
-        content.push(formatItineraryLine(event, tripTravellers, user));
-      });
-    }
-  }
-
-  if (trip.notes) {
-    content.push({ text: i18n.t('trip_notes', 'Notes'), style: 'sectionHeader', pageBreak: 'before' });
-    content.push(...htmlToPdfMake(trip.notes));
-  }
-
-  const docDefinition: TDocumentDefinitions = {
-    content,
-    styles: {
-      header: { fontSize: 24, bold: true, margin: [0, 0, 0, 10], color: PRIMARY_COLOR },
-      subheader: { fontSize: 16, italics: true, margin: [0, 0, 0, 10], color: SECONDARY_COLOR },
-      sectionHeader: { fontSize: 18, bold: true, margin: [0, 15, 0, 10], color: SECONDARY_COLOR },
-      dayHeader: { fontSize: 16, bold: true, color: PRIMARY_COLOR, margin: [5, 5, 5, 5] },
-    },
-    defaultStyle: {
-      color: TEXT_COLOR,
-      lineHeight: 1.2,
-    },
-  };
-
-  const fileName = `${trip.name}_${i18n.t('itinerary_daily', 'Daily Itinerary').replace(/ /g, '_')}.pdf`;
-  pdfMake.createPdf(docDefinition).download(fileName);
+  const fileName = `${trip.name}_${kind.replace(/ /g, '_')}.pdf`;
+  pdfMake.createPdf(document(trip, kind, content)).download(fileName);
 };

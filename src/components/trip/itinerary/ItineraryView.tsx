@@ -9,7 +9,7 @@ import {
   buildActivitiesIndex,
   buildLodgingIndex,
   buildTransportationIndex,
-  compareItineraryLine,
+  itineraryDays,
 } from '@src/components/trip/itinerary/helper.ts';
 import classes from '@src/components/trip/itinerary/Itinerary.module.css';
 import { LodgingLine } from '@src/components/trip/itinerary/LodgingLine.tsx';
@@ -22,21 +22,6 @@ import type { Activity, ItineraryLine, Lodging, Transportation, TravellerProfile
 import type { Dayjs } from 'dayjs';
 
 const dayId = (day: Dayjs) => `itinerary-day-${day.format('YYYYMMDD')}`;
-
-const getDailyItinerary = (
-  day: string,
-  transportationItinerary: { [key: string]: Array<Transportation> },
-  lodgingsItinerary: { [key: string]: Array<Lodging> },
-  activitiesItinerary: { [key: string]: Array<Activity> }
-): Array<ItineraryLine> => {
-  const d = dayjs(day);
-  const daily = [
-    ...(transportationItinerary[day] || []).map((e) => ({ ...e, itineraryType: 'transportation', day: d })),
-    ...(lodgingsItinerary[day] || []).map((e) => ({ ...e, itineraryType: 'lodging', day: d })),
-    ...(activitiesItinerary[day] || []).map((e) => ({ ...e, itineraryType: 'activity', day: d })),
-  ];
-  return daily.sort(compareItineraryLine);
-};
 
 /**
  * The whole trip, day by day, opening at today while it is under way. The
@@ -75,33 +60,11 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
   const today = dayjs().startOf('day');
 
   // Every day of the trip, and any day outside it that has something on it
-  const days = useMemo(() => {
-    const keys = [
-      ...Object.keys(transportations || {}),
-      ...Object.keys(lodgings || {}),
-      ...Object.keys(activities || {}),
-    ].map((key) => dayjs(key).startOf('day'));
-    const first = keys.reduce((min, day) => (day.isBefore(min) ? day : min), tripStart);
-    const last = keys.reduce((max, day) => (day.isAfter(max) ? day : max), tripEnd);
-    const list: { day: Dayjs; lines: ItineraryLine[] }[] = [];
-    for (let day = first; !day.isAfter(last) && list.length < 400; day = day.add(1, 'day')) {
-      const lines = getDailyItinerary(day.toISOString(), transportations || {}, lodgings || {}, activities || {});
-      // A rental car shows on the days it is picked up and returned only
-      const shown = lines.filter((line) => {
-        if (line.itineraryType !== 'transportation' || (line as Transportation).type !== 'rental_car') return true;
-        const rental = line as Transportation;
-        return dayjs(rental.departureTime).isSame(day, 'day') || dayjs(rental.arrivalTime).isSame(day, 'day');
-      });
-      // Where the night is spent comes last, after the day's plans
-      const midStay = (line: ItineraryLine) =>
-        line.itineraryType === 'lodging' &&
-        !dayjs((line as Lodging).startDate).isSame(day, 'day') &&
-        !dayjs((line as Lodging).endDate).isSame(day, 'day');
-      list.push({ day, lines: [...shown.filter((line) => !midStay(line)), ...shown.filter(midStay)] });
-    }
-    return list;
+  const days = useMemo(
+    () => itineraryDays(trip, transportations || {}, lodgings || {}, activities || {}),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transportations, lodgings, activities, trip.startDate, trip.endDate]);
+    [transportations, lodgings, activities, trip.startDate, trip.endDate]
+  );
 
   const loaded = !!transportations && !!lodgings && !!activities;
   const todayIndex = days.findIndex(({ day }) => day.isSame(today));
