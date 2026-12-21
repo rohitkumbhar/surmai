@@ -145,7 +145,6 @@ export {
   upsertMyTravellerProfile,
   listTravellerProfiles,
   listTripTravellerProfiles,
-  listOtherTravellerProfiles,
   updateTravellerProfile,
   deleteTravellerProfile,
   uploadTravellerAttachments,

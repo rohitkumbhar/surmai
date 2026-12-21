@@ -95,15 +95,6 @@ export const listTripTravellerProfiles = async (travellerIds: string[]): Promise
   );
 };
 
-export const listOtherTravellerProfiles = async (excludeEmail: string): Promise<TravellerProfile[]> => {
-  return (
-    await collection.getFullList<TravellerProfile>({
-      sort: '-created',
-      filter: `email != "${excludeEmail}"`,
-    })
-  ).map(normalizeManagers);
-};
-
 export const updateTravellerProfile = (id: string, data: Partial<TravellerProfile>) => {
   return collection.update(id, data);
 };

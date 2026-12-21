@@ -1,0 +1,244 @@
+/* The traveler profiles page: one panel of travelers, each with its passports */
+.panel {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 42px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--surmai-border);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}
+
+.count {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.grow {
+  flex: 1;
+}
+
+.empty {
+  padding: var(--mantine-spacing-md) 14px;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+/* One traveler: who, how to reach them, actions; their documents underneath */
+.traveller {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'avatar main actions'
+    '. documents documents';
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 6px;
+  padding: 10px 8px 12px 14px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.avatar {
+  grid-area: avatar;
+  margin-top: 2px;
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.meta {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.delete:hover {
+  color: var(--mantine-color-red-7);
+}
+
+.documents {
+  grid-area: documents;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mantine-color-dimmed);
+}
+
+/* One passport: country, number, nationality, issued, expiry, actions */
+.passports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  /* the passport rows fit the space they are in, the page or a dialog */
+  container-type: inline-size;
+}
+
+.passport {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 2px;
+  padding: 6px 6px 6px 10px;
+  font-size: var(--mantine-font-size-sm);
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  @container (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+.country {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.flag {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.number {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+
+  @container (max-width: 720px) {
+    grid-column: 1;
+  }
+}
+
+/* Nationality, issued and expiry: columns on a wide screen, one wrapping line on a phone */
+.facts {
+  display: contents;
+
+  @container (max-width: 720px) {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+  }
+}
+
+.cell {
+  min-width: 0;
+
+  @container (max-width: 720px) {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+
+    &[data-empty] {
+      display: none;
+    }
+  }
+}
+
+.cellLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+  line-height: 1.3;
+}
+
+.passportActions {
+  display: flex;
+  gap: 2px;
+
+  @container (max-width: 720px) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: var(--mantine-font-size-xs);
+
+  & dt {
+    color: var(--mantine-color-dimmed);
+    font-weight: 600;
+  }
+
+  & dd {
+    margin: 0;
+  }
+}
+
+.id {
+  display: flex;
+  gap: 4px;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--mantine-font-size-xs);
+}

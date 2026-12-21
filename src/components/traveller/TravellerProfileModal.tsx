@@ -4,6 +4,8 @@ import { IconEdit, IconFile } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
+import { PassportLine } from '@src/components/traveller/PassportLine.tsx';
+import classes from '@src/components/traveller/Traveller.module.css';
 import { getAttachmentUrl } from '@src/lib/api/index.ts';
 
 import type { TravellerProfile } from '@src/types/trips.ts';
@@ -37,7 +39,7 @@ export const TravellerProfileModal = ({ profile, opened, onClose, onEdit }: Prop
       opened={opened}
       onClose={onClose}
       title={t('traveller_profile', 'Traveler Profile')}
-      size="md"
+      size="lg"
       fullScreen={isMobile}
     >
       <Stack gap="md">
@@ -55,25 +57,27 @@ export const TravellerProfileModal = ({ profile, opened, onClose, onEdit }: Prop
           </Stack>
         </Group>
 
-        {profile.passportId && (
-          <>
-            <Divider />
-            <Stack gap="xs">
-              <Text size="sm" fw={500} c="dimmed">
-                {t('passport_id', 'Passport ID')}
-              </Text>
-              <Text size="sm">{profile.passportId}</Text>
-            </Stack>
-          </>
-        )}
+        <Divider />
+        <Stack gap="xs">
+          <Text className={classes.label}>{t('passports', 'Passports')}</Text>
+          {(profile.passports || []).length > 0 ? (
+            <ul className={classes.passports} aria-label={t('passports', 'Passports')}>
+              {(profile.passports || []).map((passport) => (
+                <PassportLine key={passport.id} passport={passport} />
+              ))}
+            </ul>
+          ) : (
+            <Text size="xs" c="dimmed">
+              {t('no_passport_yet', 'No passport saved yet.')}
+            </Text>
+          )}
+        </Stack>
 
         {profile.additionalFields && profile.additionalFields.length > 0 && (
           <>
             <Divider />
             <Stack gap="xs">
-              <Text size="sm" fw={500} c="dimmed">
-                {t('additional_fields', 'Additional Fields')}
-              </Text>
+              <Text className={classes.label}>{t('other_ids', 'Other IDs')}</Text>
               <Stack gap="xs">
                 {profile.additionalFields.map((field, idx) => (
                   <Group key={idx} gap="sm">

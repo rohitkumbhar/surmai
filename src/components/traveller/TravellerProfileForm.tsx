@@ -3,10 +3,12 @@ import {
   Button,
   FileInput,
   Group,
+  Paper,
   Pill,
   PillGroup,
   rem,
   Select,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
@@ -17,11 +19,15 @@ import { IconPlus, IconTrash, IconUpload } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { PassportFields } from '@src/components/traveller/PassportForm.tsx';
+import classes from '@src/components/traveller/Traveller.module.css';
 import { FormActions } from '@src/components/util/FormActions.tsx';
+import { newPassportId } from '@src/lib/passports.ts';
 
 import type {
   NewTravellerProfile,
   TravellerAdditionalField,
+  TravellerPassport,
   TravellerProfile,
   TravellerProfileManager,
 } from '@src/types/trips.ts';
@@ -49,8 +55,6 @@ export const TravellerProfileForm = ({
   const { t } = useTranslation();
 
   const ADDITIONAL_FIELD_OPTIONS = [
-    { value: 'passport_issue_date', label: t('passport_issue_date', 'Passport Issue Date') },
-    { value: 'passport_expiry_date', label: t('passport_expiry_date', 'Passport Expiry Date') },
     { value: 'tsa_precheck', label: t('tsa_precheck', 'TSA PreCheck ID') },
     { value: 'clear_id', label: t('clear_id', 'CLEAR ID') },
     { value: 'known_traveller_number', label: t('known_traveller_number', 'Known Traveler Number (KTN)') },
@@ -81,6 +85,11 @@ export const TravellerProfileForm = ({
   const FIELD_LABELS: Record<string, string> = Object.fromEntries(
     ADDITIONAL_FIELD_OPTIONS.map((o) => [o.value, o.label])
   );
+  // Passport dates the migration could not read stay here until someone moves them
+  const LEGACY_OPTIONS = [
+    { value: 'passport_issue_date', label: t('passport_issue_date_legacy', 'Passport Issue Date (old)') },
+    { value: 'passport_expiry_date', label: t('passport_expiry_date_legacy', 'Passport Expiry Date (old)') },
+  ];
 
   // Existing managers that will be kept; removals happen before Save
   const [managersToKeep, setManagersToKeep] = useState<TravellerProfileManager[]>(initialValues?.managers || []);
@@ -93,12 +102,15 @@ export const TravellerProfileForm = ({
     initialValues: {
       email: initialValues?.email || '',
       legalName: initialValues?.legalName || '',
-      passportId: initialValues?.passportId || '',
+      passports: initialValues?.passports || ([] as TravellerPassport[]),
       additionalFields: initialValues?.additionalFields || ([] as TravellerAdditionalField[]),
     },
     validate: {
       email: (value) => (hideEmail || /^\S+@\S+$/.test(value) ? null : t('invalid_email', 'Invalid email')),
       legalName: (value) => (value ? null : t('legal_name_required', 'Legal name is required')),
+      passports: {
+        number: (value) => (value?.trim() ? null : t('passport_number_required', 'Enter the passport number')),
+      },
     },
   });
 
@@ -118,7 +130,8 @@ export const TravellerProfileForm = ({
 
   const handleSubmit = (values: typeof form.values) => {
     const filtered = values.additionalFields.filter((f) => f.key && f.value.trim() !== '');
-    const data: any = { ...values, additionalFields: filtered };
+    const passports = values.passports.map((passport) => ({ ...passport, number: passport.number.trim() }));
+    const data: any = { ...values, additionalFields: filtered, passports };
     if (showManagerSection) {
       data.managers = managersToKeep.map((m) => m.id);
       if (newManagerEmails.length > 0) {
@@ -133,36 +146,69 @@ export const TravellerProfileForm = ({
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
       <Stack>
-        {!hideEmail && (
+        <SimpleGrid cols={{ base: 1, sm: hideEmail ? 1 : 2 }} spacing="sm" verticalSpacing="xs">
           <TextInput
-            label={t('traveller_email', 'Email')}
-            placeholder="traveller@example.com"
-            description={t('traveller_email_desc', 'Email address of the traveler')}
+            label={t('traveller_name', 'Official Name')}
+            placeholder="John Doe"
+            description={t('traveller_name_desc', 'Name of travel documents e.g. on the passport')}
             required
-            // the server only lets the owner of an existing profile change its email
-            readOnly={readOnlyEmail || (!!initialValues?.id && !isOwner)}
-            {...form.getInputProps('email')}
+            {...form.getInputProps('legalName')}
           />
-        )}
-        <TextInput
-          label={t('traveller_name', 'Official Name')}
-          placeholder="John Doe"
-          description={t('traveller_name_desc', 'Name of travel documents e.g. on the passport')}
-          required
-          {...form.getInputProps('legalName')}
-        />
-        <TextInput
-          label={t('traveller_passport_id', 'Passport ID')}
-          description={t('traveller_passport_desc', 'Identification number of the passport')}
-          placeholder="ID12345678"
-          {...form.getInputProps('passportId')}
-        />
+          {!hideEmail && (
+            <TextInput
+              label={t('traveller_email', 'Email')}
+              placeholder="traveller@example.com"
+              description={t('traveller_email_desc', 'Email address of the traveler')}
+              required
+              // the server only lets the owner of an existing profile change its email
+              readOnly={readOnlyEmail || (!!initialValues?.id && !isOwner)}
+              {...form.getInputProps('email')}
+            />
+          )}
+        </SimpleGrid>
+
+        <Stack gap="xs" component="fieldset" style={{ border: 0, padding: 0, margin: 0 }}>
+          <Group justify="space-between">
+            <Text component="legend" className={classes.label}>
+              {t('passports', 'Passports')}
+            </Text>
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              leftSection={<IconPlus style={{ width: rem(14), height: rem(14) }} />}
+              onClick={() => form.insertListItem('passports', { id: newPassportId(), number: '' })}
+            >
+              {t('add_passport', 'Add passport')}
+            </Button>
+          </Group>
+          {form.values.passports.length === 0 && (
+            <Text size="xs" c="dimmed">
+              {t('no_passport_yet', 'No passport saved yet.')}
+            </Text>
+          )}
+          {form.values.passports.map((passport, index) => (
+            <Paper key={passport.id} withBorder radius="md" p="sm">
+              <Group justify="space-between" mb={4}>
+                <Text size="xs" fw={650} c="dimmed">
+                  {t('passport_n', 'Passport {{n}}', { n: index + 1 })}
+                </Text>
+                <ActionIcon
+                  color="gray"
+                  variant="subtle"
+                  aria-label={t('remove_passport_n', 'Remove passport {{n}}', { n: index + 1 })}
+                  onClick={() => form.removeListItem('passports', index)}
+                >
+                  <IconTrash style={{ width: rem(16), height: rem(16) }} />
+                </ActionIcon>
+              </Group>
+              <PassportFields form={form} path={`passports.${index}`} />
+            </Paper>
+          ))}
+        </Stack>
 
         {showManagerSection && (
           <Stack gap="xs">
-            <Text size="sm" fw={500}>
-              {t('managers', 'Managers')}
-            </Text>
+            <Text className={classes.label}>{t('managers', 'Managers')}</Text>
             {managersToKeep.length > 0 && (
               <PillGroup>
                 {managersToKeep.map((manager) => (
@@ -188,9 +234,7 @@ export const TravellerProfileForm = ({
 
         <Stack gap="xs">
           <Group justify="space-between">
-            <Text size="sm" fw={500}>
-              {t('traveller_additional_fields', 'Additional ID Fields')}
-            </Text>
+            <Text className={classes.label}>{t('other_ids', 'Other IDs')}</Text>
             <Button
               variant="subtle"
               size="xs"
@@ -207,7 +251,10 @@ export const TravellerProfileForm = ({
                 style={{ flex: 1 }}
                 label={index === 0 ? t('field_type', 'Field type') : undefined}
                 placeholder={t('select_field_type', 'Select type')}
-                data={ADDITIONAL_FIELD_OPTIONS.filter((o) => o.value === field.key || !usedKeys.includes(o.value))}
+                data={[
+                  ...ADDITIONAL_FIELD_OPTIONS,
+                  ...LEGACY_OPTIONS.filter((option) => option.value === field.key),
+                ].filter((o) => o.value === field.key || !usedKeys.includes(o.value))}
                 value={field.key || null}
                 onChange={(val) => handleFieldKeyChange(index, val)}
               />

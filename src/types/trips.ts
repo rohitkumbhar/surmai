@@ -302,10 +302,20 @@ export type TravellerProfileManager = {
   name?: string;
 };
 
+/** One passport a traveler holds. Dates are YYYY-MM-DD; countries are ISO 3166-1 alpha-2 codes. */
+export type TravellerPassport = {
+  id: string;
+  number: string;
+  issuingCountry?: string;
+  nationality?: string;
+  issueDate?: string;
+  expiryDate?: string;
+};
+
 export type TravellerProfile = Entity & {
   email: string;
   legalName: string;
-  passportId?: string;
+  passports?: TravellerPassport[];
   ownerId?: string;
   managers?: TravellerProfileManager[];
   attachments?: string[];
