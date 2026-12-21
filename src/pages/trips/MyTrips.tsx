@@ -2,7 +2,7 @@ import { Box, Button, Group, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -13,7 +13,6 @@ import { DestinationsCard } from '@src/components/home/DestinationsCard.tsx';
 import { GetSetUpCard } from '@src/components/home/GetSetUpCard.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { InvitationsCard } from '@src/components/home/InvitationsCard.tsx';
-import { PlanTripInline } from '@src/components/home/PlanTripInline.tsx';
 import { TravelStatsCard } from '@src/components/home/TravelStatsCard.tsx';
 import { TripNowCard } from '@src/components/home/TripNowCard.tsx';
 import { TripPlanCard } from '@src/components/home/TripPlanCard.tsx';
@@ -32,6 +31,12 @@ import { useSavedTripIds } from '@src/lib/offline/savedData.ts';
 
 import type { Invitation } from '@src/types/invitations.ts';
 import type { TravellerProfile } from '@src/types/trips.ts';
+
+// Only shown without upcoming trips, and it brings the date picker and the
+// place search with it, so it loads when needed rather than with the app
+const PlanTripInline = lazy(() =>
+  import('@src/components/home/PlanTripInline.tsx').then((module) => ({ default: module.PlanTripInline }))
+);
 
 // Past trips start folded to a few rows
 const RECENT_TRIPS = 4;
@@ -155,7 +160,11 @@ export const MyTrips = () => {
               refetch={refetchTrips}
             />
           )}
-          {loaded && upcomingTrips.length === 0 && !offline && <PlanTripInline />}
+          {loaded && upcomingTrips.length === 0 && !offline && (
+            <Suspense fallback={null}>
+              <PlanTripInline />
+            </Suspense>
+          )}
           {loaded && tripCount > 0 && <YearStrip trips={[...upcomingTrips, ...pastTrips]} />}
         </div>
 
