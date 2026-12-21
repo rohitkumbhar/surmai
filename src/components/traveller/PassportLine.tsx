@@ -97,7 +97,6 @@ export const PassportLine = ({
               <ActionIcon
                 variant="subtle"
                 color="gray"
-                size="sm"
                 aria-label={t('show_number', 'Show number')}
                 aria-pressed={shown}
                 aria-describedby={labelId}
@@ -112,7 +111,6 @@ export const PassportLine = ({
                   <ActionIcon
                     variant="subtle"
                     color={copied ? 'teal' : 'gray'}
-                    size="sm"
                     aria-label={t('copy_number', 'Copy number')}
                     aria-describedby={labelId}
                     onClick={copy}

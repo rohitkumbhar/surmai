@@ -280,6 +280,8 @@ export const TravellerProfileForm = ({
         <FileInput
           label={t('traveller_attachments', 'Attachments')}
           placeholder={t('upload_attachments', 'Upload passport copies, etc.')}
+          // the placeholder of a file input is text, not ::placeholder, so give it the dimmed colour
+          styles={{ placeholder: { color: 'var(--mantine-color-dimmed)' } }}
           multiple
           leftSection={<IconUpload style={{ width: rem(18), height: rem(18) }} stroke={1.5} />}
           onChange={setFiles}
