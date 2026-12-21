@@ -113,7 +113,8 @@ export class CreateNewTripPage {
    */
   async clickCreateTripButton(): Promise<string> {
     await this.page.getByRole('button', { name: 'Create Trip' }).click();
-    await this.page.waitForURL(/\/trips\/[^/]+$/);
+    // The form is at /trips/create, which would match too
+    await this.page.waitForURL(/\/trips\/(?!create$)[^/]+$/);
     return this.page.url().split('/').pop() || '';
   }
 }
