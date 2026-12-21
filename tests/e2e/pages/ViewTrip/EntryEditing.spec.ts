@@ -4,13 +4,9 @@ import { ViewTripPage } from '@tests/e2e/pages/ViewTrip/ViewTripPage';
 
 import type { Page } from '@playwright/test';
 
-/**
- * Opens the Edit or Delete item on an entry's own menu. The trigger is an
- * icon button whose only accessible name is on the svg inside it.
- */
+/** Clicks Edit or Delete on the first entry: each row has both buttons. */
 const entryMenu = async (page: Page, item: 'Edit' | 'Delete') => {
-  await page.getByRole('img', { name: 'Menu' }).first().click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await page.getByRole('article').getByRole('button', { name: item, exact: true }).first().click();
 };
 
 const confirmDeletion = async (page: Page) => {

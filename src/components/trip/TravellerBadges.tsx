@@ -1,4 +1,4 @@
-import { Badge, Divider, Group } from '@mantine/core';
+import { Badge, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useState } from 'react';
 
@@ -28,24 +28,19 @@ export const TravellerBadges = ({
 
   return (
     <>
-      <Divider />
-      <Group gap="xs" px="xs" pb="xs" mt={'sm'}>
-        {travellers.map((traveller) => (
-          <Badge
-            key={traveller.id}
-            variant="outline"
-            radius={'xs'}
-            size="sm"
-            style={{ cursor: 'pointer' }}
-            onClick={() => {
-              setSelectedProfile(traveller);
-              openModal();
-            }}
-          >
+      {travellers.map((traveller) => (
+        <UnstyledButton
+          key={traveller.id}
+          onClick={() => {
+            setSelectedProfile(traveller);
+            openModal();
+          }}
+        >
+          <Badge variant="light" size="lg" tt="none" fw={600} style={{ cursor: 'pointer' }}>
             {traveller.legalName}
           </Badge>
-        ))}
-      </Group>
+        </UnstyledButton>
+      ))}
 
       {selectedProfile && <TravellerProfileModal profile={selectedProfile} opened={modalOpened} onClose={closeModal} />}
     </>

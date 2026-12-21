@@ -68,8 +68,14 @@ export class ViewTripPage {
     }
   }
 
+  /** The add button for one kind of entry, in its section's header */
+  addButton(type: string) {
+    return this.page.getByRole('group', { name: 'Add' }).getByRole('button', { name: `Add ${type}`, exact: true });
+  }
+
   /**
-   * Open an accordion section in the Organization tab
+   * Open an accordion section in the Organization tab. They all open with the
+   * page; this opens one again if a test folded it.
    */
   async openAccordionSection(sectionName: 'Basic Information' | 'Transportation' | 'Lodging' | 'Activities') {
     // First make sure we're on the Organization tab
@@ -103,12 +109,8 @@ export class ViewTripPage {
   }) {
     await this.openAccordionSection('Transportation');
 
-    // Click the Add Transportation button
-    const transportationMenu = this.page.getByTestId('add-transportation-button');
-    await transportationMenu.scrollIntoViewIfNeeded();
-    await transportationMenu.click();
-
-    await this.page.getByRole('menuitem', { name: 'Car Rental' }).click();
+    // Each kind of transportation has its own add button
+    await this.addButton('Car Rental').click();
     await this.page.getByLabel('Rental Company').fill(carRentalData.rentalCompany);
     await this.page.getByLabel('Pickup Location').fill(carRentalData.pickupLocation);
 
@@ -142,13 +144,8 @@ export class ViewTripPage {
     // Open the transportation section
     await this.openAccordionSection('Transportation');
 
-    // Click the Add Transportation button
-    const transportationMenu = this.page.getByTestId('add-transportation-button');
-    await transportationMenu.scrollIntoViewIfNeeded();
-    await transportationMenu.click();
-
-    // Select the transportation type
-    await this.page.getByRole('menuitem', { name: transportationData.type }).click();
+    // Each kind of transportation has its own add button
+    await this.addButton(transportationData.type).click();
 
     if (transportationData.type === 'Flight') {
       await this.page.getByLabel('From').fill(transportationData.startLocation);
@@ -213,9 +210,8 @@ export class ViewTripPage {
     // Open the lodging section
     await this.openAccordionSection('Lodging');
 
-    // Click the Add Lodging button
-    await this.page.getByTestId('add-lodging-button').click();
-    await this.page.getByRole('menuitem', { name: lodgingData.type }).click();
+    // Each kind of lodging has its own add button
+    await this.addButton(lodgingData.type).click();
 
     // Fill in the name
     await this.page.getByLabel('Name').fill(lodgingData.name);

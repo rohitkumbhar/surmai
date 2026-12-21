@@ -81,7 +81,12 @@ export const JumpTo = () => {
         icon: <IconEPassport size={16} />,
         to: '/travellers',
       },
-      { id: 'invitations', label: t('invitations', 'Invitations'), icon: <IconPinInvoke size={16} />, to: '/invitations' },
+      {
+        id: 'invitations',
+        label: t('invitations', 'Invitations'),
+        icon: <IconPinInvoke size={16} />,
+        to: '/invitations',
+      },
       { id: 'profile', label: t('profile', 'Profile'), icon: <IconUser size={16} />, to: '/profile' },
       ...(isAdmin()
         ? [{ id: 'settings', label: t('settings', 'Settings'), icon: <IconSettings size={16} />, to: '/settings' }]

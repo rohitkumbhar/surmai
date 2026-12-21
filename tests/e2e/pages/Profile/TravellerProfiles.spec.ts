@@ -99,8 +99,8 @@ test.describe('Traveller profiles', () => {
     const trip = await createTrip({ travellers: [profile.id as string] });
 
     await signIn(page, user);
+    // Basic Information opens with the page
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole('button', { name: /Basic Information/i }).click();
 
     await expect(page.getByRole('region', { name: /Basic Information/ }).getByText('Alan Turing')).toBeVisible();
   });

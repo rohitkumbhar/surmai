@@ -1,4 +1,4 @@
-import { Anchor, Badge, CloseButton, Divider, Group, Text } from '@mantine/core';
+import { Anchor, Badge, CloseButton, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { openConfirmModal, openContextModal } from '@mantine/modals';
 import {
@@ -45,18 +45,19 @@ export const Attachments = ({
     return <IconFile size={15} />;
   };
 
+  // Inline, so the files sit on the same line as the travelers under a row
   return (
     <>
-      <Divider />
       {attachments && attachments.length > 0 && (
-        <Group py={'sm'}>
+        <>
           {(attachments || []).map((entry: Attachment) => {
             return (
               <Badge
                 key={entry.id}
-                variant={'transparent'}
+                variant={'default'}
                 tt={'none'}
-                radius={0}
+                size="lg"
+                fw={500}
                 leftSection={getFileTypeIcon(entry.name)}
                 rightSection={
                   !offline && <CloseButton
@@ -124,7 +125,7 @@ export const Attachments = ({
               </Badge>
             );
           })}
-        </Group>
+        </>
       )}
     </>
   );

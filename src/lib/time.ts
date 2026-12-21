@@ -128,3 +128,27 @@ export const convertSavedToBrowserDate = (dateString: string | undefined) => {
   }
   return fromStored(dateString);
 };
+
+/**
+ * When an entry happens, for a row: the day (or days) on one line and the
+ * times on the next, as "Tue, Dec 22, 2026" / "2:35 PM – 5:50 PM".
+ */
+export const formatSpan = (start?: string, end?: string, user?: User) => {
+  if (!start || !dayjs(start).isValid()) {
+    return { when: undefined, whenMeta: undefined };
+  }
+  const from = dayjs(start);
+  const time = getFormatTimeString(user);
+  if (!end || !dayjs(end).isValid()) {
+    return { when: from.format('ddd, ll'), whenMeta: from.format(time) };
+  }
+  const to = dayjs(end);
+  if (from.isSame(to, 'day')) {
+    return { when: from.format('ddd, ll'), whenMeta: `${from.format(time)} – ${to.format(time)}` };
+  }
+  const sameYear = from.isSame(to, 'year');
+  return {
+    when: `${from.format(sameYear ? 'ddd, MMM D' : 'ddd, ll')} → ${to.format('ddd, ll')}`,
+    whenMeta: `${from.format(time)} → ${to.format(time)}`,
+  };
+};

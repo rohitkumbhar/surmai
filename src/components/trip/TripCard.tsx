@@ -10,25 +10,10 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import classes from '@src/components/trip/TripCard.module.css';
 import { getAttachmentUrl, uploadTripCoverImage } from '@src/lib/api';
 import { useTripPhaseLabel } from '@src/lib/hooks/useTripPhaseLabel.ts';
+import { placeholderGradient } from '@src/lib/tripCover.ts';
 import { formatTripDates } from '@src/lib/tripPhase.ts';
 
 import type { Trip } from '@src/types/trips.ts';
-
-// Earthy pairs that sit well under white text in light and dark
-const gradients = [
-  ['#d4a373', '#b5653c'],
-  ['#7b9484', '#4a6354'],
-  ['#8792a9', '#41506c'],
-  ['#66b7b0', '#1d7d78'],
-  ['#b9a5a5', '#765252'],
-  ['#c8a26a', '#7d5b2a'],
-];
-
-const placeholderGradient = (seed: string) => {
-  const sum = [...seed].reduce((total, char) => total + char.charCodeAt(0), 0);
-  const [from, to] = gradients[sum % gradients.length];
-  return `linear-gradient(135deg, ${from}, ${to})`;
-};
 
 export const TripCoverImage = ({ trip, onSave }: { trip: Trip; onSave: () => void }) => {
   const { hovered, ref } = useHover();

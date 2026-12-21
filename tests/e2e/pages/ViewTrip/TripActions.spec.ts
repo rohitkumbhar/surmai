@@ -5,12 +5,17 @@ import { ViewTripPage } from '@tests/e2e/pages/ViewTrip/ViewTripPage';
 import type { Page } from '@playwright/test';
 
 /**
- * The Actions menu sits in the Basic Information panel of the Organization
- * tab, which starts collapsed.
+ * The trip's actions are in the band at the top: Edit Trip is a button,
+ * exports are on the Export menu and the rest on the More menu.
  */
 const openActions = async (page: Page, item: string) => {
-  await new ViewTripPage(page).openAccordionSection('Basic Information');
-  await page.getByRole('button', { name: 'Actions' }).click();
+  if (item === 'Edit') {
+    await page.getByRole('button', { name: 'Edit Trip' }).click();
+    return;
+  }
+  const exports = ['Export Trip', 'Add To Calendar', 'Download Daily Itinerary (PDF)', 'Download Full Itinerary (PDF)'];
+  const menu = exports.includes(item) ? 'Export' : 'More trip actions';
+  await page.getByRole('button', { name: menu, exact: true }).click();
   await page.getByRole('menuitem', { name: item }).click();
 };
 
@@ -217,9 +222,7 @@ test.describe('Export and import', () => {
     await signIn(page, user);
     await page.goto(`/trips/${trip.id}`);
 
-    await new ViewTripPage(page).openAccordionSection('Basic Information');
-    await page.getByRole('button', { name: 'Actions' }).click();
-    await page.getByRole('menuitem', { name: 'Export Trip' }).click();
+    await openActions(page, 'Export Trip');
     await page.getByRole('button', { name: 'Prepare Export' }).click();
 
     const download = page.waitForEvent('download');

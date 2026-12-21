@@ -1,0 +1,115 @@
+.item {
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding-inline-end: var(--mantine-spacing-sm);
+  border-bottom: 1px solid transparent;
+
+  [data-active] > & {
+    border-bottom-color: var(--surmai-border);
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    flex-wrap: wrap;
+    padding-inline-end: var(--mantine-spacing-xs);
+  }
+}
+
+.control {
+  flex: 1;
+  min-width: 0;
+  padding-block: 8px;
+  padding-inline-start: var(--mantine-spacing-sm);
+  background: transparent;
+
+  &:hover {
+    background: transparent;
+  }
+
+  :global(.mantine-Accordion-label) {
+    padding-block: 2px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  :global(.mantine-Accordion-label) {
+    align-items: center;
+  }
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--mantine-color-dimmed);
+}
+
+.content {
+  padding: 0;
+}
+
+.title {
+  font-weight: 700;
+  font-size: var(--mantine-font-size-md);
+}
+
+.count {
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.addTypes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.addType {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--surmai-border);
+}
+
+.rows > * + * {
+  border-top: 1px solid var(--surmai-border);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 10px 14px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* A labelled group of rows inside a section, such as Rentals */
+.groupLabel {
+  padding: 8px 14px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+  border-top: 1px solid var(--surmai-border);
+}

@@ -1,4 +1,4 @@
-import { Avatar, Card, Group, Modal, rem, Stack, Text } from '@mantine/core';
+import { Avatar, Modal, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { t } from 'i18next';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { TravellerProfileForm } from '@src/components/traveller/TravellerProfileForm.tsx';
 import { TravellerProfileModal } from '@src/components/traveller/TravellerProfileModal.tsx';
+import classes from '@src/components/trip/basic/Chip.module.css';
 import { updateTravellerProfile, uploadTravellerAttachments } from '@src/lib/api/index.ts';
 
 import type { NewTravellerProfile, TravellerProfile } from '@src/types/trips.ts';
@@ -55,21 +56,16 @@ export const TravellerCard = ({ profile }: { profile: TravellerProfile }) => {
 
   return (
     <>
-      <Card withBorder padding="sm" radius="md" style={{ width: rem(300), cursor: 'pointer' }} onClick={openView}>
-        <Group wrap="nowrap">
-          <Avatar color="blue" radius="xl">
-            {getInitials(profile.legalName)}
-          </Avatar>
-          <Stack gap={0} style={{ flex: 1 }}>
-            <Text size="sm" fw={500}>
-              {profile.legalName}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {profile.email}
-            </Text>
-          </Stack>
-        </Group>
-      </Card>
+      <UnstyledButton className={classes.chip} onClick={openView}>
+        <Avatar color="initials" name={profile.legalName} radius="xl" size={24}>
+          {getInitials(profile.legalName)}
+        </Avatar>
+        <span className={classes.chipText}>
+          <Text size="sm" fw={600} span>
+            {profile.legalName}
+          </Text>
+        </span>
+      </UnstyledButton>
 
       <TravellerProfileModal
         profile={profile}

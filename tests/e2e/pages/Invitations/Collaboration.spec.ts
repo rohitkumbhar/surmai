@@ -104,9 +104,7 @@ test.describe('Working on a shared trip', () => {
     await share(page, trip.id, user, invitee, apiAs, signIn);
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole('button', { name: /Basic Information/i }).click();
-    await page.getByRole('button', { name: 'Actions' }).click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Edit Trip' }).click();
 
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Renamed by the collaborator');
@@ -135,10 +133,9 @@ test.describe('Working on a shared trip', () => {
     // Back to the owner, who opens the collaborator list and removes them.
     await signIn(page, user);
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole('button', { name: /Basic Information/i }).click();
 
-    // The collaborators are chips in the panel itself; the Collaborators item
-    // on the Actions menu only opens the invitation form.
+    // The collaborators are chips in Basic Information, which opens with the
+    // page; Share in the trip band only opens the invitation form.
     await expect(page.getByText(invitee.email)).toBeVisible();
     await page.getByRole('button', { name: 'Delete Collaborator' }).first().click();
     const confirmation = page.getByRole('dialog').filter({ hasText: 'This action cannot be undone' });

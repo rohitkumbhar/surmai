@@ -18,7 +18,9 @@
 
 .badge {
   font-weight: 650;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
+  /* Sentence case reads faster than capitals in a dense row */
+  text-transform: none;
 }
 
 .title {

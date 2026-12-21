@@ -1,11 +1,14 @@
-import { Card, Container, Flex, LoadingOverlay, Modal, Stack, Text, Title } from '@mantine/core';
+import { Modal } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { IconPlane } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { AddTransportationMenu } from '@src/components/trip/transportation/AddTransportationMenu.tsx';
+import classes from '@src/components/trip/Section.module.css';
+import { AddTypeButtons, SectionEmpty, SectionItem, SectionRows } from '@src/components/trip/Section.tsx';
+import { transportationAddTypes } from '@src/components/trip/transportation/addTypes.ts';
 import { BikeData } from '@src/components/trip/transportation/BikeData.tsx';
 import { BikeForm } from '@src/components/trip/transportation/BikeForm.tsx';
 import { CarRentalData } from '@src/components/trip/transportation/CarRentalData.tsx';
@@ -48,10 +51,6 @@ export const TransportationPanel = ({
     queryFn: () => listTransportations(tripId || ''),
   });
 
-  if (isPending) {
-    return <LoadingOverlay visible={true} zIndex={1000} overlayProps={{ radius: 'sm', blur: 2 }} />;
-  }
-
   if (isError && !data) {
     throw new Error(error.message);
   }
@@ -65,8 +64,34 @@ export const TransportationPanel = ({
     return refetchTrip();
   };
 
+  const addEntry = (type: string) => {
+    if (type === 'car_rental') {
+      openRentalForm();
+    } else if (type === 'flight') {
+      openFlightForm();
+    } else if (type === 'bike') {
+      openBikeForm();
+    } else if (type === 'parking') {
+      openParkingForm();
+    } else {
+      setNewTransportationType(type);
+      openForm();
+    }
+  };
+
   return (
-    <Container p={'xs'} size="xl">
+    <SectionItem
+      value="transportation"
+      icon={<IconPlane size={18} stroke={1.6} />}
+      title={t('transportation_section_name', 'Transportation')}
+      count={data?.length}
+      loading={isPending}
+      actions={
+        trip.canUpdate && (
+          <AddTypeButtons items={transportationAddTypes(t)} onAdd={addEntry} testId="add-transportation-button" />
+        )
+      }
+    >
       <Modal
         opened={formOpened}
         fullScreen={isMobile}
@@ -138,7 +163,7 @@ export const TransportationPanel = ({
         opened={bikeFormOpened}
         size="xl"
         fullScreen={isMobile}
-        title={t('transportation_edit_bike', 'Edit Bike `Transportation')}
+        title={t('transportation_add_bike', 'Add bike ride')}
         onClose={() => {
           closeBikeForm();
         }}
@@ -181,33 +206,12 @@ export const TransportationPanel = ({
         />
       </Modal>
 
-      {trip.canUpdate && (
-        <Flex mih={50} gap="md" justify="flex-end" align="center" direction="row" wrap="wrap">
-          <AddTransportationMenu
-            onClick={(type) => {
-              if (type === 'car_rental') {
-                openRentalForm();
-              } else if (type === 'flight') {
-                openFlightForm();
-              } else if (type === 'bike') {
-                openBikeForm();
-              } else if (type === 'parking') {
-                openParkingForm();
-              } else {
-                setNewTransportationType(type);
-                openForm();
-              }
-            }}
-          />
-        </Flex>
+      {(data || []).length === 0 && (
+        <SectionEmpty>
+          {t('transportation_none', 'No travel booked yet. Add a flight, train, car or anything else above.')}
+        </SectionEmpty>
       )}
-      <Stack mt={'sm'}>
-        <Title order={5}>{t('transportation_travel_timeline', 'Travel Timeline')}</Title>
-        {tickets.length === 0 && (
-          <Card withBorder>
-            <Text c={'dimmed'}>{t('transportation_no_tickets', 'No Tickets')}</Text>
-          </Card>
-        )}
+      <SectionRows>
         {tickets.map((t: Transportation) => {
           return (
             <div key={t.id} id={`trip-entry-${t.id}`}>
@@ -284,15 +288,12 @@ export const TransportationPanel = ({
             </div>
           );
         })}
-      </Stack>
+      </SectionRows>
 
-      <Stack mt={'sm'}>
-        <Title order={5}>{t('transportation_travel_rentals', 'Rentals')}</Title>
-        {rentalAgreements.length === 0 && (
-          <Card withBorder>
-            <Text c={'dimmed'}>{t('transportation_no_rentals', 'No Rentals')}</Text>
-          </Card>
-        )}
+      {rentalAgreements.length > 0 && (
+        <div className={classes.groupLabel}>{t('transportation_travel_rentals', 'Rentals')}</div>
+      )}
+      <SectionRows>
         {rentalAgreements.map((t: Transportation) => {
           return (
             <div key={t.id} id={`trip-entry-${t.id}`}>
@@ -307,15 +308,10 @@ export const TransportationPanel = ({
             </div>
           );
         })}
-      </Stack>
+      </SectionRows>
 
-      <Stack mt={'sm'}>
-        <Title order={5}>{t('transportation_parking', 'Parking')}</Title>
-        {parkingEntries.length === 0 && (
-          <Card withBorder>
-            <Text c={'dimmed'}>{t('transportation_no_parking', 'No Parking')}</Text>
-          </Card>
-        )}
+      {parkingEntries.length > 0 && <div className={classes.groupLabel}>{t('transportation_parking', 'Parking')}</div>}
+      <SectionRows>
         {parkingEntries.map((t: Transportation) => {
           return (
             <div key={t.id} id={`trip-entry-${t.id}`}>
@@ -330,7 +326,7 @@ export const TransportationPanel = ({
             </div>
           );
         })}
-      </Stack>
-    </Container>
+      </SectionRows>
+    </SectionItem>
   );
 };

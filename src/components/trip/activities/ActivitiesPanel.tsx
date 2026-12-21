@@ -1,14 +1,14 @@
-import { Button, Card, Container, Flex, LoadingOverlay, Modal, Stack, Text, Title } from '@mantine/core';
+import { Button, Modal } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconMap2 } from '@tabler/icons-react';
+import { IconMap2, IconPlus, IconTicket } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { ActivityExplorerModal } from '@src/components/trip/activities/ActivityExplorerModal.tsx';
-import { AddActivitiesMenu } from '@src/components/trip/activities/AddActivitiesMenu.tsx';
 import { GenericActivityData } from '@src/components/trip/activities/GenericActivityData.tsx';
 import { GenericActivityForm } from '@src/components/trip/activities/GenericActivityForm.tsx';
+import { AddTypeButtons, SectionEmpty, SectionItem, SectionRows } from '@src/components/trip/Section.tsx';
 import { listActivities } from '@src/lib/api';
 
 import type { Activity, Attachment, Expense, TravellerProfile, Trip } from '@src/types/trips.ts';
@@ -41,16 +41,38 @@ export const ActivitiesPanel = ({
     return refetch().then(() => refetchTrip());
   };
 
-  if (isPending) {
-    return <LoadingOverlay visible={true} zIndex={1000} overlayProps={{ radius: 'sm', blur: 2 }} />;
-  }
-
   if (isError && !data) {
     throw new Error(error.message);
   }
 
   return (
-    <Container py={'xs'} size="xl">
+    <SectionItem
+      value="activities"
+      icon={<IconTicket size={18} stroke={1.6} />}
+      title={t('activity_section_name', 'Activities')}
+      count={data?.length}
+      loading={isPending}
+      actions={
+        trip.canUpdate && (
+          <>
+            {placesExplorerEnabled && !offline && (
+              <Button
+                size="compact-sm"
+                variant="subtle"
+                leftSection={<IconMap2 size={15} stroke={1.6} />}
+                onClick={openExplorer}
+              >
+                {t('activity_explore', 'Explore things to do')}
+              </Button>
+            )}
+            <AddTypeButtons
+              items={[{ type: 'activity', label: t('activity_label', 'Activity'), icon: <IconPlus size={15} /> }]}
+              onAdd={openForm}
+            />
+          </>
+        )
+      }
+    >
       <Modal
         opened={formOpened}
         fullScreen={isMobile}
@@ -78,44 +100,23 @@ export const ActivitiesPanel = ({
         <ActivityExplorerModal trip={trip} opened={explorerOpened} onClose={closeExplorer} onSuccess={refetchData} />
       )}
 
-      {trip.canUpdate && (
-        <Flex mih={50} gap="md" justify="flex-end" align="center" direction="row" wrap="wrap">
-          {placesExplorerEnabled && !offline && (
-            <Button variant="light" leftSection={<IconMap2 size={18} stroke={1.5} />} onClick={openExplorer}>
-              {t('activity_explore', 'Explore things to do')}
-            </Button>
-          )}
-          <AddActivitiesMenu
-            onClick={() => {
-              openForm();
-            }}
-          />
-        </Flex>
+      {data?.length === 0 && (
+        <SectionEmpty>{t('activity_none', 'Nothing planned yet. Add an activity above.')}</SectionEmpty>
       )}
-      {
-        <Stack mt={'sm'}>
-          <Title order={5}>{t('activities', 'Activities')}</Title>
-          {data.length === 0 && (
-            <Card withBorder>
-              <Text c={'dimmed'}>{t('activity_no_data', 'No Activities')}</Text>
-            </Card>
-          )}
-          {data.map((t: Activity) => {
-            return (
-              <div key={t.id} id={`trip-entry-${t.id}`}>
-                <GenericActivityData
-                  refetch={refetchData}
-                  trip={trip}
-                  activity={t}
-                  tripAttachments={tripAttachments}
-                  expenseMap={expenseMap}
-                  tripTravellers={tripTravellers}
-                />
-              </div>
-            );
-          })}
-        </Stack>
-      }
-    </Container>
+      <SectionRows>
+        {(data || []).map((activity: Activity) => (
+          <div key={activity.id} id={`trip-entry-${activity.id}`}>
+            <GenericActivityData
+              refetch={refetchData}
+              trip={trip}
+              activity={activity}
+              tripAttachments={tripAttachments}
+              expenseMap={expenseMap}
+              tripTravellers={tripTravellers}
+            />
+          </div>
+        ))}
+      </SectionRows>
+    </SectionItem>
   );
 };
