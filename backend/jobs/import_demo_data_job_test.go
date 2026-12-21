@@ -4,6 +4,9 @@ import (
 	"backend/jobs"
 	"backend/testutil"
 	"testing"
+	"time"
+
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 func TestImportDemoDataReplacesEverything(t *testing.T) {
@@ -21,7 +24,7 @@ func TestImportDemoDataReplacesEverything(t *testing.T) {
 		AdminEmail:   testutil.AdminEmail,
 		DemoEmail:    "demo@surmai.app",
 		DemoPassword: "demo-password-123",
-		DemoTripPath: "../datasets/demo_trip.zip",
+		DemoTripsDir: "../datasets",
 	}
 	job.Execute()
 
@@ -70,7 +73,7 @@ func TestImportDemoDataWithoutTheArchive(t *testing.T) {
 		AdminEmail:   testutil.AdminEmail,
 		DemoEmail:    "demo@surmai.app",
 		DemoPassword: "demo-password-123",
-		DemoTripPath: t.TempDir() + "/not-here.zip",
+		DemoTripsDir: t.TempDir(),
 	}
 	job.Execute() // must not panic
 
@@ -99,11 +102,79 @@ func TestImportDemoDataKeepsTheAdminUser(t *testing.T) {
 		AdminEmail:   testutil.AdminEmail,
 		DemoEmail:    "demo@surmai.app",
 		DemoPassword: "demo-password-123",
-		DemoTripPath: "../datasets/demo_trip.zip",
+		DemoTripsDir: "../datasets",
 	}
 	job.Execute()
 
 	if _, err := app.FindRecordById("users", admin.Id); err != nil {
 		t.Errorf("the admin user was deleted: %v", err)
+	}
+}
+
+// The demo has trips behind it and ahead of it whenever it is reset, with
+// everything on each trip moved along with the trip.
+func TestImportDemoDataKeepsTripsAroundToday(t *testing.T) {
+	app := testutil.NewApp(t)
+	now := time.Date(2031, 3, 14, 15, 0, 0, 0, time.UTC)
+
+	job := &jobs.ImportDemoDataJob{
+		App:          app,
+		AdminEmail:   testutil.AdminEmail,
+		DemoEmail:    "demo@surmai.app",
+		DemoPassword: "demo-password-123",
+		DemoTripsDir: "../datasets",
+		Now:          func() time.Time { return now },
+	}
+	job.Execute()
+
+	trips, err := app.FindAllRecords("trips")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trips) != len(jobs.DemoTrips) {
+		t.Fatalf("imported %d trips, want %d", len(trips), len(jobs.DemoTrips))
+	}
+
+	today := time.Date(2031, 3, 14, 0, 0, 0, 0, time.UTC)
+	var past, upcoming int
+	starts := map[string]bool{}
+	for _, trip := range trips {
+		start := trip.GetDateTime("startDate").Time().UTC()
+		end := trip.GetDateTime("endDate").Time().UTC()
+		if end.Before(today) {
+			past++
+		} else if start.After(today) {
+			upcoming++
+		}
+		starts[start.Format("2006-01-02")] = true
+
+		// every entry stays within a day of its trip
+		for collection, field := range map[string]string{
+			"transportations": "departureTime",
+			"lodgings":        "startDate",
+			"activities":      "startDate",
+			"trip_expenses":   "occurredOn",
+		} {
+			records, err := app.FindAllRecords(collection, dbx.HashExp{"trip": trip.Id})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, record := range records {
+				when := record.GetDateTime(field).Time()
+				if when.Before(start.Add(-24*time.Hour)) || when.After(end.Add(24*time.Hour)) {
+					t.Errorf("%s %s on %q is %s, outside the trip's %s to %s",
+						collection, record.Id, trip.GetString("name"), when, start, end)
+				}
+			}
+		}
+	}
+	if past != 2 || upcoming != 2 {
+		t.Errorf("got %d past and %d upcoming trips, want 2 and 2", past, upcoming)
+	}
+	for _, demoTrip := range jobs.DemoTrips {
+		day := today.AddDate(0, 0, demoTrip.StartsInDays).Format("2006-01-02")
+		if !starts[day] {
+			t.Errorf("no trip starts on %s (%s)", day, demoTrip.File)
+		}
 	}
 }

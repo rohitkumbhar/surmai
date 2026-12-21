@@ -3,20 +3,53 @@ package jobs
 import (
 	_import "backend/trips/import"
 	"os"
+	"path/filepath"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
-// DefaultDemoTripPath is where the image keeps the bundled demo archive.
-const DefaultDemoTripPath = "/datasets/demo_trip.zip"
+// DefaultDemoTripsDir is where the image keeps the bundled demo archives.
+const DefaultDemoTripsDir = "/datasets"
+
+// DemoTrip is one bundled trip archive and when, counted from the day the
+// demo is reset, it starts. Its dates move with it, so the demo always has
+// trips behind it and ahead of it however long ago the archive was made.
+type DemoTrip struct {
+	File         string
+	StartsInDays int
+}
+
+// DemoTrips are the trips the demo user starts with: two coming up and two
+// in the past, so the home page, Travel Board and past trips have something
+// to show.
+var DemoTrips = []DemoTrip{
+	{File: "demo_trip.zip", StartsInDays: 45},
+	{File: "demo_trip_iceland.zip", StartsInDays: 130},
+	{File: "demo_trip_lisbon.zip", StartsInDays: -40},
+	{File: "demo_trip_kyoto.zip", StartsInDays: -200},
+}
+
+// The fields that hold a date, by collection, that move with their trip.
+var demoTripDateFields = map[string][]string{
+	"transportations": {"departureTime", "arrivalTime"},
+	"lodgings":        {"startDate", "endDate"},
+	"activities":      {"startDate", "endDate"},
+	"trip_expenses":   {"occurredOn"},
+}
 
 type ImportDemoDataJob struct {
 	App          core.App
-	DemoTripPath string
+	DemoTripsDir string
+	// DemoTrips overrides the bundled list, for tests
+	DemoTrips    []DemoTrip
 	AdminEmail   string
 	DemoEmail    string
 	DemoPassword string
+	// Now overrides the clock, for tests
+	Now func() time.Time
 }
 
 func (job *ImportDemoDataJob) Execute() {
@@ -24,7 +57,7 @@ func (job *ImportDemoDataJob) Execute() {
 	job.deleteAllTravellerProfiles()
 	job.deleteAllUsersExceptAdmin()
 	job.createDemoUser()
-	job.importDemoTrip()
+	job.importDemoTrips()
 }
 
 func (job *ImportDemoDataJob) deleteAllTravellerProfiles() {
@@ -108,7 +141,7 @@ func (job *ImportDemoDataJob) createDemoUser() {
 	}
 }
 
-func (job *ImportDemoDataJob) importDemoTrip() {
+func (job *ImportDemoDataJob) importDemoTrips() {
 	pbApp := job.App
 	logger := pbApp.Logger()
 
@@ -118,10 +151,27 @@ func (job *ImportDemoDataJob) importDemoTrip() {
 		return
 	}
 
-	path := job.DemoTripPath
-	if path == "" {
-		path = DefaultDemoTripPath
+	dir := job.DemoTripsDir
+	if dir == "" {
+		dir = DefaultDemoTripsDir
 	}
+	trips := job.DemoTrips
+	if trips == nil {
+		trips = DemoTrips
+	}
+	now := time.Now
+	if job.Now != nil {
+		now = job.Now
+	}
+
+	for _, demoTrip := range trips {
+		job.importDemoTrip(filepath.Join(dir, demoTrip.File), demoUser.Id, demoTrip.StartsInDays, now())
+	}
+}
+
+func (job *ImportDemoDataJob) importDemoTrip(path string, ownerId string, startsInDays int, now time.Time) {
+	pbApp := job.App
+	logger := pbApp.Logger()
 
 	// The deferred close has to come after the error check: os.Open returns a
 	// nil file on failure, and this job runs from the cron, where a panic in
@@ -133,7 +183,62 @@ func (job *ImportDemoDataJob) importDemoTrip() {
 	}
 	defer archive.Close()
 
-	if _, err := _import.Import(pbApp, archive, demoUser.Id); err != nil {
-		logger.Error("Could not import the demo trip", "error", err)
+	tripId, err := _import.Import(pbApp, archive, ownerId)
+	if err != nil {
+		logger.Error("Could not import the demo trip", "path", path, "error", err)
+		return
 	}
+
+	if err := shiftTripDates(pbApp, tripId, startsInDays, now); err != nil {
+		logger.Error("Could not move the demo trip's dates", "path", path, "error", err)
+	}
+}
+
+// shiftTripDates moves a trip and everything on it by whole days, so that it
+// starts startsInDays from now. Times of day stay as they were.
+func shiftTripDates(app core.App, tripId string, startsInDays int, now time.Time) error {
+	trip, err := app.FindRecordById("trips", tripId)
+	if err != nil {
+		return err
+	}
+
+	start := trip.GetDateTime("startDate").Time().UTC()
+	startDay := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)
+	today := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	targetDay := today.AddDate(0, 0, startsInDays)
+	days := int(targetDay.Sub(startDay).Hours() / 24)
+	if days == 0 {
+		return nil
+	}
+
+	shift := func(record *core.Record, fields ...string) {
+		for _, field := range fields {
+			value := record.GetDateTime(field)
+			if value.IsZero() {
+				continue
+			}
+			moved, _ := types.ParseDateTime(value.Time().AddDate(0, 0, days))
+			record.Set(field, moved)
+		}
+	}
+
+	return app.RunInTransaction(func(txApp core.App) error {
+		shift(trip, "startDate", "endDate")
+		if err := txApp.Save(trip); err != nil {
+			return err
+		}
+		for collection, fields := range demoTripDateFields {
+			records, err := txApp.FindAllRecords(collection, dbx.HashExp{"trip": tripId})
+			if err != nil {
+				return err
+			}
+			for _, record := range records {
+				shift(record, fields...)
+				if err := txApp.Save(record); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
