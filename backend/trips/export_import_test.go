@@ -71,9 +71,12 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		t.Fatal(err)
 	}
 	profile := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
-		"email":            "flyer@example.com",
-		"legalName":        "Frequent Flyer",
-		"passportId":       "X1234567",
+		"email":     "flyer@example.com",
+		"legalName": "Frequent Flyer",
+		"passports": []map[string]any{{
+			"id": "pp1", "number": "X1234567", "issuingCountry": "FR", "nationality": "FR",
+			"issueDate": "2020-03-01", "expiryDate": "2030-02-28",
+		}},
 		"ownerId":          owner.Id,
 		"attachments":      []*filesystem.File{passport},
 		"additionalFields": map[string]any{"seatPreference": "aisle"},
@@ -337,13 +340,18 @@ func TestImportIntoAnotherInstance(t *testing.T) {
 		t.Errorf("profile ownerId = %q, want the importing user %q", got, recipient.Id)
 	}
 	for field, want := range map[string]string{
-		"email":      "flyer@example.com",
-		"legalName":  "Frequent Flyer",
-		"passportId": "X1234567",
+		"email":     "flyer@example.com",
+		"legalName": "Frequent Flyer",
 	} {
 		if got := profile.GetString(field); got != want {
 			t.Errorf("profile %s = %q, want %q", field, got, want)
 		}
+	}
+	var passportList []map[string]any
+	_ = profile.UnmarshalJSONField("passports", &passportList)
+	if len(passportList) != 1 || passportList[0]["number"] != "X1234567" || passportList[0]["issuingCountry"] != "FR" ||
+		passportList[0]["expiryDate"] != "2030-02-28" {
+		t.Errorf("profile passports = %v, want the exported passport", passportList)
 	}
 	if files := profile.GetStringSlice("attachments"); len(files) != 1 {
 		t.Errorf("profile attachments = %v, want one file", files)

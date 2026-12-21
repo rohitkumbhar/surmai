@@ -2,6 +2,7 @@ package zip
 
 import (
 	"archive/zip"
+	"backend/passports"
 	bt "backend/types"
 	"bytes"
 	"encoding/json"
@@ -296,8 +297,19 @@ func importTravellerProfiles(app core.App, data bt.ExportedTrip, ownerId string,
 		record := core.NewRecord(collection)
 		record.Set("email", tp.Email)
 		record.Set("legalName", tp.LegalName)
-		record.Set("passportId", tp.PassportId)
-		record.Set("additionalFields", tp.AdditionalFields)
+		// an archive from before passports had their own list has a passportId
+		// and passport dates among the additional fields
+		passportList, additional := tp.Passports, tp.AdditionalFields
+		if len(passportList) == 0 {
+			passportList, additional = passports.FromLegacy(tp.PassportId, tp.AdditionalFields)
+		}
+		for index := range passportList {
+			if passportList[index].Id == "" {
+				passportList[index].Id = passports.NewId()
+			}
+		}
+		record.Set("passports", passportList)
+		record.Set("additionalFields", additional)
 		record.Set("ownerId", ownerId)
 
 		var profileFiles []*filesystem.File

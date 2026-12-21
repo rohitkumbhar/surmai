@@ -2,7 +2,9 @@ package jobs_test
 
 import (
 	"backend/jobs"
+	"backend/passports"
 	"backend/testutil"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -175,6 +177,44 @@ func TestImportDemoDataKeepsTripsAroundToday(t *testing.T) {
 		day := today.AddDate(0, 0, demoTrip.StartsInDays).Format("2006-01-02")
 		if !starts[day] {
 			t.Errorf("no trip starts on %s (%s)", day, demoTrip.File)
+		}
+	}
+}
+
+// The bundled archives come from before passports had their own list: their
+// passportId and passport dates become a passport on import.
+func TestImportDemoDataTurnsOldPassportFieldsIntoAPassport(t *testing.T) {
+	app := testutil.NewApp(t)
+	job := &jobs.ImportDemoDataJob{
+		App:          app,
+		AdminEmail:   testutil.AdminEmail,
+		DemoEmail:    "demo@surmai.app",
+		DemoPassword: "demo-password-123",
+		DemoTripsDir: "../datasets",
+		DemoTrips:    []jobs.DemoTrip{{File: "demo_trip.zip", StartsInDays: 30}},
+	}
+	job.Execute()
+
+	profile, err := app.FindFirstRecordByData("traveller_profiles", "email", "demo@surmai.app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var passportList []passports.Passport
+	if err := json.Unmarshal([]byte(profile.GetString("passports")), &passportList); err != nil {
+		t.Fatal(err)
+	}
+	if len(passportList) != 1 {
+		t.Fatalf("passports = %+v, want one", passportList)
+	}
+	got := passportList[0]
+	if got.Id == "" || got.Number != "A6534IIRUGERIO" || got.IssueDate != "2024-12-13" || got.ExpiryDate != "2034-12-12" {
+		t.Errorf("passport = %+v", got)
+	}
+	var additional []map[string]any
+	_ = profile.UnmarshalJSONField("additionalFields", &additional)
+	for _, field := range additional {
+		if key := field["key"]; key == "passport_issue_date" || key == "passport_expiry_date" {
+			t.Errorf("%v stayed among the additional fields", key)
 		}
 	}
 }

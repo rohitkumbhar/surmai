@@ -1,6 +1,10 @@
 package types
 
-import "ganigeorgiev.com/pocketbase/pocketbase/tools/types"
+import (
+	"backend/passports"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
+)
 
 type VersionInfo struct {
 	Tag    string `json:"tag"`
@@ -132,12 +136,16 @@ type Trip struct {
 }
 
 type TravellerProfile struct {
-	Id               string           `json:"id"`
-	Email            string           `json:"email"`
-	LegalName        string           `json:"legalName"`
-	PassportId       string           `json:"passportId"`
-	AdditionalFields []map[string]any `json:"additionalFields"`
-	Attachments      []string         `json:"attachments"`
+	Id               string               `json:"id"`
+	Email            string               `json:"email"`
+	LegalName        string               `json:"legalName"`
+	Passports        []passports.Passport `json:"passports"`
+	AdditionalFields []map[string]any     `json:"additionalFields"`
+	Attachments      []string             `json:"attachments"`
+
+	// PassportId is read from archives exported before passports had their
+	// own list, and never written.
+	PassportId string `json:"passportId,omitempty"`
 }
 
 type ExportedTrip struct {

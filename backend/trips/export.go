@@ -142,10 +142,10 @@ func exportTravellerProfiles(app core.App, trip *core.Record, zipWriter *zip.Wri
 			Id:          profile.Id,
 			Email:       profile.GetString("email"),
 			LegalName:   profile.GetString("legalName"),
-			PassportId:  profile.GetString("passportId"),
 			Attachments: profile.GetStringSlice("attachments"),
 		}
 		_ = profile.UnmarshalJSONField("additionalFields", &tp.AdditionalFields)
+		_ = profile.UnmarshalJSONField("passports", &tp.Passports)
 
 		for _, fileName := range tp.Attachments {
 			_ = writeFileToArchive(app, profile, zipWriter, fileName)
