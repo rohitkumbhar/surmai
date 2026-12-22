@@ -2,7 +2,7 @@ import { Container, Skeleton, Text } from '@mantine/core';
 import { IconBuildingEstate, IconCar } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -49,9 +49,50 @@ const Panel = ({
       <h2 className={classes.panelTitle}>{title}</h2>
       {aside && <span className={classes.aside}>{aside}</span>}
     </header>
-    <div className={flush ? undefined : classes.body}>{children}</div>
+    <ScrollBody flush={flush} label={title}>
+      {children}
+    </ScrollBody>
   </section>
 );
+
+/**
+ * A panel's contents, which scroll within the panel when they are taller
+ * than the row allows. Only then can it take keyboard focus, so the arrow
+ * keys can scroll it.
+ */
+const ScrollBody = ({ flush, label, children }: { flush: boolean; label: string; children: ReactNode }) => {
+  const body = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState({ scrolls: false, more: false });
+  const measure = () => {
+    const element = body.current;
+    if (!element) return;
+    const scrolls = element.scrollHeight > element.clientHeight + 1;
+    const more = scrolls && element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+    setState((previous) => (previous.scrolls === scrolls && previous.more === more ? previous : { scrolls, more }));
+  };
+  useEffect(() => {
+    const element = body.current;
+    if (!element) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={body}
+      className={`${classes.scroll} ${flush ? '' : classes.body}`}
+      onScroll={measure}
+      data-more-below={state.more || undefined}
+      tabIndex={state.scrolls ? 0 : undefined}
+      role={state.scrolls ? 'group' : undefined}
+      aria-label={state.scrolls ? label : undefined}
+    >
+      <div>{children}</div>
+    </div>
+  );
+};
 
 const Tile = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (
   <div className={classes.tile}>
@@ -250,7 +291,7 @@ const TravelBoard = () => {
           </section>
         ) : (
           <>
-            <div className={classes.wide}>
+            <div className={`${classes.wide} ${classes.mapRow}`}>
               <Panel
                 title={t('board_where_you_went', 'Where you went')}
                 flush
@@ -276,7 +317,7 @@ const TravelBoard = () => {
                   placeLabel={(place) => place.name}
                 />
               </Panel>
-              <Panel title={t('countries', 'Countries')}>
+              <Panel title={t('countries', 'Countries')} aside={board.countries.length || undefined}>
                 {board.countries.length === 0 ? (
                   <Text size="sm" c="dimmed">
                     {t('board_no_countries', 'Add destinations to your trips to see the countries here.')}
@@ -306,7 +347,7 @@ const TravelBoard = () => {
               </Panel>
             </div>
 
-            <div className={classes.three}>
+            <div className={`${classes.three} ${classes.chartRow}`}>
               {all ? (
                 <Panel title={t('board_trips_each_year', 'Trips each year')}>
                   <Columns
@@ -423,13 +464,14 @@ const TravelBoard = () => {
               </Panel>
             </div>
 
-            <div className={classes.wide}>
+            <div className={`${classes.wide} ${classes.tripRow}`}>
               <Panel
                 title={
                   all
                     ? t('board_all_trips', 'Every trip')
                     : t('board_trips_in', 'Trips in {{year}}', { year: selected })
                 }
+                aside={trips.length}
                 flush
               >
                 <ul className={classes.trips}>

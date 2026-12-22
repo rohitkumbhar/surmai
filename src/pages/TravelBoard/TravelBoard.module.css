@@ -58,12 +58,51 @@
 }
 
 .panel {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--row-cap, none);
   background: var(--surmai-surface);
   border: 1px solid var(--surmai-border);
   border-radius: var(--mantine-radius-lg);
   box-shadow: var(--mantine-shadow-xs);
   overflow: hidden;
   min-width: 0;
+}
+
+/* What is taller than the row allows scrolls inside its panel, under its heading */
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border-radius: 0 0 var(--mantine-radius-lg) var(--mantine-radius-lg);
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+  }
+  /* fades out at the bottom while there is more to scroll to */
+  &[data-more-below] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  }
+}
+
+/*
+ * The panels of a row are as tall as the tallest of them, up to the row's cap,
+ * so a year with twenty countries or fifty trips does not stretch the page.
+ * The map row is as tall as the map; the tiles row has no cap.
+ */
+.mapRow {
+  /* the map, its heading and the borders */
+  --row-cap: calc(340px + 43px);
+}
+
+.chartRow {
+  --row-cap: 320px;
+}
+
+.tripRow {
+  --row-cap: 480px;
 }
 
 .panelHead {
@@ -165,7 +204,7 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--mantine-spacing-sm);
-  align-items: start;
+  align-items: stretch;
 
   @media (max-width: $mantine-breakpoint-md) {
     grid-template-columns: minmax(0, 1fr);
@@ -176,7 +215,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--mantine-spacing-sm);
-  align-items: start;
+  align-items: stretch;
 
   @media (max-width: $mantine-breakpoint-md) {
     grid-template-columns: minmax(0, 1fr);

@@ -140,4 +140,52 @@ test.describe('Travel Board', () => {
     await expect(trips).toContainText('1');
     await expect(trips).not.toContainText('vs');
   });
+
+  test('keeps a row of panels one height, scrolling a long list of countries inside its panel', async ({
+    page,
+    user,
+    createTrip,
+    signIn,
+  }) => {
+    const countries = [
+      'France',
+      'Japan',
+      'Peru',
+      'Kenya',
+      'Italy',
+      'Spain',
+      'Greece',
+      'Egypt',
+      'India',
+      'Mexico',
+      'Canada',
+      'Chile',
+    ];
+    for (const [index, country] of countries.entries()) {
+      await createTrip({
+        name: `To ${country}`,
+        startDate: thisYearAt(1 + Math.floor(index / 2), index % 2 ? 15 : 1, 0),
+        endDate: thisYearAt(1 + Math.floor(index / 2), index % 2 ? 17 : 3, 0),
+        destinations: [
+          { id: `pl-${index}`, name: country, countryName: country, latitude: '10', longitude: String(index * 10) },
+        ],
+      });
+    }
+
+    await signIn(page, user);
+    await page.goto(`/travel-board?year=${currentYear}`);
+
+    const map = page.getByRole('region', { name: 'Where you went' });
+    const list = page.getByRole('region', { name: 'Countries' });
+    await expect(list.getByRole('listitem')).toHaveCount(12);
+    const [mapBox, listBox] = [await map.boundingBox(), await list.boundingBox()];
+    expect(Math.abs(mapBox!.height - listBox!.height)).toBeLessThanOrEqual(1);
+
+    // the list scrolls under the heading, and the keyboard can scroll it
+    const scroller = list.getByRole('group', { name: 'Countries' });
+    await scroller.focus();
+    await page.keyboard.press('End');
+    await expect(list.getByRole('listitem').last()).toBeInViewport();
+    await expect(list.getByRole('heading', { name: 'Countries' })).toBeInViewport();
+  });
 });
