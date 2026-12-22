@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
@@ -27,6 +28,15 @@ func BindHooks(app core.App) {
 		if _, ok := info.Body[DaysSourceField]; ok {
 			// How the days were found is the server's to say
 			e.Record.Set(DaysSourceField, e.Record.Original().GetString(DaysSourceField))
+		}
+		// RequestInfo gives the values as they were read, where a day that is
+		// not a date looks just like an emptied one
+		sent := map[string]any{}
+		if err := e.BindBody(&sent); err != nil {
+			return err
+		}
+		if invalid := checkDays(e.Record, sent); len(invalid) > 0 {
+			return e.BadRequestError("The trip's days are not valid.", invalid)
 		}
 		apply(e.App, e.Record, ProfileZone(e.Auth), startGiven, endGiven)
 		inRequest.Store(e.Record, true)
@@ -55,6 +65,28 @@ func BindHooks(app core.App) {
 		}
 		return se.Next()
 	})
+}
+
+// checkDays refuses days a client sent that are not dates, or that newly end
+// the trip before it starts. An empty day is fine: it is worked out.
+func checkDays(trip *core.Record, sent map[string]any) validation.Errors {
+	invalid := validation.Errors{}
+	for _, field := range []string{StartDayField, EndDayField} {
+		value, given := sent[field]
+		if given && value != nil && value != "" && trip.GetDateTime(field).IsZero() {
+			invalid[field] = validation.NewError("validation_invalid_day", "Must be a day, such as 2027-04-10.")
+		}
+	}
+	_, startGiven := sent[StartDayField]
+	_, endGiven := sent[EndDayField]
+	start, end := trip.GetDateTime(StartDayField).Time(), trip.GetDateTime(EndDayField).Time()
+	original := trip.Original()
+	changed := trip.GetString(StartDayField) != original.GetString(StartDayField) ||
+		trip.GetString(EndDayField) != original.GetString(EndDayField)
+	if changed && startGiven && endGiven && !start.IsZero() && !end.IsZero() && end.Before(start) {
+		invalid[EndDayField] = validation.NewError("validation_end_before_start", "Must not be before the first day.")
+	}
+	return invalid
 }
 
 // inRequest holds the trips whose days the request hook has already brought
@@ -125,6 +157,21 @@ func apply(app core.App, trip *core.Record, editor *time.Location, startGiven, e
 		trip.Set(DaysSourceField, string(Picked))
 	}
 
+	// A trip moved by one end only may end before it starts: the other end
+	// goes with it. Days that were both sent are left as they are.
+	startMoved, endMoved := startGiven, endGiven
+	startDay, endDay := trip.GetDateTime(StartDayField).Time(), trip.GetDateTime(EndDayField).Time()
+	if !startDay.IsZero() && !endDay.IsZero() && endDay.Before(startDay) {
+		switch {
+		case !endGiven && (startGiven || needStart):
+			setTime(trip, EndDayField, startDay)
+			endMoved = true
+		case !startGiven:
+			setTime(trip, StartDayField, endDay)
+			startMoved = true
+		}
+	}
+
 	// Older apps still read the legacy dates, so a date follows its day unless
 	// the client sent the date too.
 	zone := editor
@@ -132,10 +179,10 @@ func apply(app core.App, trip *core.Record, editor *time.Location, startGiven, e
 		zone = owner
 	}
 	start, end := Instants(trip.GetDateTime(StartDayField).Time(), trip.GetDateTime(EndDayField).Time(), zone)
-	if startGiven && changed(StartDayField) && !startChanged {
+	if startMoved && changed(StartDayField) && !startChanged {
 		setTime(trip, "startDate", start)
 	}
-	if endGiven && changed(EndDayField) && !endChanged {
+	if endMoved && changed(EndDayField) && !endChanged {
 		setTime(trip, "endDate", end)
 	}
 }

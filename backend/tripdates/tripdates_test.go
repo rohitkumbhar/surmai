@@ -347,3 +347,83 @@ func TestAClientCannotSetTheDaysSource(t *testing.T) {
 		expectDays(t, app, trip.Id, firstDay.AddDate(0, 0, by), lastDay.AddDate(0, 0, by), tripdates.Zone)
 	}
 }
+
+// Moving one end of a trip past the other takes the other along, rather than
+// saving a trip that ends before it starts.
+func TestATripNeverEndsBeforeItStarts(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2027, 4, d, 0, 0, 0, 0, time.UTC) }
+	for _, tc := range []struct {
+		body               string
+		start, end         int
+		source             tripdates.Source
+		startDate, endDate string
+	}{
+		{`{"startDay":"2027-04-20T00:00:00Z"}`, 20, 20, tripdates.Picked, "2027-04-20 00:00:00.000Z", "2027-04-20 23:59:59.999Z"},
+		{`{"endDay":"2027-04-05T00:00:00Z"}`, 5, 5, tripdates.Picked, "2027-04-05 00:00:00.000Z", "2027-04-05 23:59:59.999Z"},
+		{`{"startDate":"2027-04-20T00:00:00Z"}`, 20, 20, tripdates.Offset, "2027-04-20 00:00:00.000Z", "2027-04-20 23:59:59.999Z"},
+		{`{"startDay":"2027-04-12T00:00:00Z"}`, 12, 14, tripdates.Picked, "2027-04-12 00:00:00.000Z", "2027-04-14 23:59:59.999Z"},
+	} {
+		t.Run(tc.body, func(t *testing.T) {
+			app := testutil.NewApp(t)
+			user := testutil.CreateUser(t, app, "user@example.com")
+			trip := testutil.CreateTrip(t, app, user, map[string]any{
+				"startDate": "2027-04-10 00:00:00.000Z", "endDate": "2027-04-14 23:59:59.999Z",
+			})
+			client := testutil.NewClient(t, app)
+			recorder := client.Request(http.MethodPatch, "/api/collections/trips/records/"+trip.Id, tc.body, user)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("update returned %d: %s", recorder.Code, testutil.Body(t, recorder))
+			}
+			expectDays(t, app, trip.Id, day(tc.start), day(tc.end), tc.source)
+			saved, err := app.FindRecordById("trips", trip.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := saved.GetString("startDate"); got != tc.startDate {
+				t.Errorf("startDate = %s, want %s", got, tc.startDate)
+			}
+			if got := saved.GetString("endDate"); got != tc.endDate {
+				t.Errorf("endDate = %s, want %s", got, tc.endDate)
+			}
+		})
+	}
+}
+
+func TestInvalidDaysAreRefused(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "user@example.com")
+	trip := testutil.CreateTrip(t, app, user, map[string]any{
+		"startDate": "2027-04-10 00:00:00.000Z", "endDate": "2027-04-14 23:59:59.999Z",
+		"startDay": "2027-04-10 00:00:00.000Z", "endDay": "2027-04-14 00:00:00.000Z",
+	})
+	client := testutil.NewClient(t, app)
+	url := "/api/collections/trips/records/" + trip.Id
+
+	for _, body := range []string{
+		`{"startDay":"soon"}`,
+		`{"endDay":"2027-13-40"}`,
+		`{"startDay":"2027-04-20T00:00:00Z","endDay":"2027-04-15T00:00:00Z"}`,
+	} {
+		if recorder := client.Request(http.MethodPatch, url, body, user); recorder.Code != http.StatusBadRequest {
+			t.Errorf("%s returned %d: %s", body, recorder.Code, testutil.Body(t, recorder))
+		}
+		expectDays(t, app, trip.Id, firstDay, lastDay, tripdates.Picked)
+	}
+
+	// An emptied day is worked out again from the dates
+	for _, body := range []string{`{"startDay":"","endDay":""}`, `{"startDay":null}`} {
+		if recorder := client.Request(http.MethodPatch, url, body, user); recorder.Code != http.StatusOK {
+			t.Errorf("%s returned %d: %s", body, recorder.Code, testutil.Body(t, recorder))
+		}
+		expectDays(t, app, trip.Id, firstDay, lastDay, tripdates.Offset)
+	}
+
+	// A trip that was already saved the wrong way round can still be renamed
+	if _, err := app.DB().NewQuery("UPDATE trips SET startDay = '2027-04-20 00:00:00.000Z'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"name":"Renamed","startDay":"2027-04-20T00:00:00Z","endDay":"2027-04-14T00:00:00Z"}`
+	if recorder := client.Request(http.MethodPatch, url, body, user); recorder.Code != http.StatusOK {
+		t.Errorf("rename returned %d: %s", recorder.Code, testutil.Body(t, recorder))
+	}
+}

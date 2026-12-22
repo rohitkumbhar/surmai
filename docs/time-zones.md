@@ -46,7 +46,8 @@ the days, stored like every other date, and `daysSource` says how they were foun
 
 Days a client sends are kept as sent, even when they are not a change, and never replaced by days worked out from the
 dates sent with them: far enough apart, two zones have midnight at the same instant on different days. How the days were
-found is the server's to say, so a client cannot set `daysSource`.
+found is the server's to say, so a client cannot set `daysSource`. A day that is not a date, or a last day sent before
+the first, is refused; when a client moves only one end of a trip past the other, the other end goes with it.
 
 A hook works the days out again whenever an older app, an offline device, an import, a script or the dashboard changes
 the legacy dates, and the server fills in the days of existing trips when it starts, writing only the new fields and
@@ -215,7 +216,8 @@ client saves it: the current app, an older app still open in someone's browser, 
 importer, an MCP client, a trip import or the REST API. A zone is worked out again only when the end of the booking it
 is for changes: its place or airport, the booking's type or trip, or a stay's or an activity's name. When a trip's
 destinations change, only the zones that came from them, or that nothing gave, are worked out again. A valid zone a
-client sets directly is recorded as `picked`; one that is cleared, or is not a zone, is worked out again.
+client sets directly is recorded as `picked`, also when it is the one Surmai had worked out, unless the client sends
+`timezoneSource` too; one that is cleared, or is not a zone, is worked out again.
 
 Zones Surmai worked out are not edits. An offline device deleting a booking gets no conflict because its zone changed
 meanwhile, unless someone picked that zone.
@@ -255,12 +257,12 @@ Each phase ships on its own and leaves the data readable by the one before it.
 in booking `metadata` stay, since that is what the place and airport pickers save.
 
 The web app is Surmai's only client, and the server serves it, so a page loaded fresh always matches the server. The one
-case to handle is a page left open, or an installed app left running, while the server is upgraded: it keeps running
-the old code. The app uses vite-plugin-pwa's own update helper for that (`src/lib/offline/appUpdates.ts`): it checks
-for a new version when the page is looked at again, when the connection comes back and once an hour, and the service
-worker, in `autoUpdate` mode, takes over and reloads the page once, with nothing to click. The reload waits while a
-dialog is open, while a form or field that was used is still on the page, and until the page has been left alone for a
-few seconds, so nothing half typed is lost. The new version takes the old one's files away, so a screen opened for the
+case to handle is a page left open, or an installed app left running, while the server is upgraded: it keeps running the
+old code. The app uses vite-plugin-pwa's own update helper for that (`src/lib/offline/appUpdates.ts`): it checks for a
+new version when the page is looked at again, when the connection comes back and once an hour, and the service worker,
+in `autoUpdate` mode, takes over and reloads the page once, with nothing to click. The reload waits while a dialog is
+open, while a form or field that was used is still on the page and not saved, and until the page has been left alone for
+a few seconds, so nothing half typed is lost. The new version takes the old one's files away, so a screen opened for the
 first time meanwhile cannot load its code; the page then reloads as soon as nothing half typed is on it, without waiting
 to be left alone. Changes made offline wait on the device and are sent after the reload. There is no version protocol
 between the app and the server.

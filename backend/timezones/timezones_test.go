@@ -1,6 +1,7 @@
 package timezones_test
 
 import (
+	"net/http"
 	"testing"
 
 	"backend/testutil"
@@ -428,4 +429,49 @@ func TestBackfillCarriesOnAfterAFailure(t *testing.T) {
 	}
 	expectZone(t, reload(t, app, bookings[0]), "timezone", "Europe/Paris", timezones.Destination)
 	expectZone(t, reload(t, app, bookings[2]), "timezone", "Europe/Paris", timezones.Destination)
+}
+
+// Sending the zone Surmai worked out says that it is right, so it is kept from
+// then on. Sending it back along with its source, or saving something else,
+// does not.
+func TestSendingAZoneConfirmsIt(t *testing.T) {
+	app, trip := newTrip(t, paris())
+	owner, err := app.FindRecordById("users", trip.GetString("ownerId"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := testutil.NewClient(t, app)
+
+	for _, tc := range []struct {
+		body   string
+		source timezones.Source
+	}{
+		{`{"timezone":"Europe/Paris"}`, timezones.Picked},
+		{`{"timezone":"Europe/Paris","timezoneSource":{"timezone":"destination"}}`, timezones.Destination},
+		{`{"description":"Bring an apron"}`, timezones.Destination},
+		{`{"timezone":""}`, timezones.Destination},
+	} {
+		activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+			"trip": trip.Id, "name": "Cooking class", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		})
+		expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Destination)
+
+		recorder := client.Request(http.MethodPatch, "/api/collections/activities/records/"+activity.Id, tc.body, owner)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s returned %d: %s", tc.body, recorder.Code, testutil.Body(t, recorder))
+		}
+		expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", tc.source)
+	}
+
+	// The save route the forms use
+	activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+		"trip": trip.Id, "name": "Wine tasting", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+	})
+	recorder := client.RequestMultipart(http.MethodPost, "/api/surmai/trip/"+trip.Id+"/save-activity", testutil.Multipart{
+		Values: map[string]string{"payload": `{"entityId":"` + activity.Id + `","entityData":{"timezone":"Europe/Paris"}}`},
+	}, owner)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("save-activity returned %d: %s", recorder.Code, testutil.Body(t, recorder))
+	}
+	expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Picked)
 }

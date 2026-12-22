@@ -18,7 +18,18 @@ var bookingCollections = []string{"transportations", "lodgings", "activities"}
 // has to know about zones for this to work.
 func BindHooks(app core.App, finder Finder) {
 	BindBackfill(app, finder)
+	// A request knows which fields were sent
+	request := func(e *core.RecordRequestEvent) error {
+		info, err := e.RequestInfo()
+		if err != nil {
+			return err
+		}
+		Confirm(e.Record, info.Body)
+		return e.Next()
+	}
 	for _, name := range bookingCollections {
+		app.OnRecordCreateRequest(name).BindFunc(request)
+		app.OnRecordUpdateRequest(name).BindFunc(request)
 		app.OnRecordCreate(name).BindFunc(func(e *core.RecordEvent) error {
 			readClientZones(e.Record)
 			resolver := &Resolver{App: e.App, Finder: finder}
@@ -48,6 +59,27 @@ func BindHooks(app core.App, finder Finder) {
 		}
 		return e.Next()
 	})
+}
+
+// Confirm records as picked the valid zones among the fields a client sent,
+// also when a zone is the one Surmai had already worked out: sending it says
+// that it is right. A client that sends the sources too, such as one sending
+// back a whole booking, is taken at its word.
+func Confirm(record *core.Record, sent map[string]any) {
+	if _, ok := sent[SourceField]; ok || record.Collection().Fields.GetByName(SourceField) == nil {
+		return
+	}
+	sources := Sources(record)
+	confirmed := false
+	for _, field := range Fields(record.Collection().Name) {
+		if _, ok := sent[field]; ok && sources[field] != Picked && localtime.Valid(record.GetString(field)) {
+			sources[field] = Picked
+			confirmed = true
+		}
+	}
+	if confirmed {
+		record.Set(SourceField, sources)
+	}
 }
 
 // readClientZones reads the zones a client set. A valid zone counts as picked,
