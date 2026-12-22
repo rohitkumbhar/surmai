@@ -110,6 +110,7 @@ export {
   renameAttachment,
   uploadAttachments,
   getHtmlFile,
+  attachmentFileName,
 } from '@src/lib/api/pocketbase/attachments.ts';
 
 export {

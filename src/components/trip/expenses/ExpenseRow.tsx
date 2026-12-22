@@ -8,7 +8,7 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
 import classes from '@src/components/trip/expenses/Expenses.module.css';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
-import { getAttachmentUrl } from '@src/lib/api';
+import { attachmentFileName, getAttachmentUrl } from '@src/lib/api';
 
 import type { Attachment, ConvertedExpense, TravellerProfile } from '@src/types/trips.ts';
 
@@ -39,7 +39,7 @@ export const ExpenseRow = ({
       fullScreen: isMobile,
       size: 'auto',
       innerProps: {
-        fileName: attachment.name,
+        fileName: attachmentFileName(attachment),
         attachmentUrl: url,
       },
     });

@@ -56,7 +56,7 @@ export const LodgingPanel = ({
     openForm();
   };
 
-  useAddFromLink('lodging', !isPending, ({ type, from, to }) =>
+  useAddFromLink('lodging', !isPending, !!trip.canUpdate, ({ type, from, to }) =>
     addEntry(type || LodgingType.HOTEL, {
       startDate: atTime(from, '15:00'),
       endDate: atTime(to, '11:00'),

@@ -98,7 +98,7 @@ export const EditBasicInfoForm = ({
       <EditTripBasicForm form={form} />
       <FormActions>
         <Button
-          loading={saving}
+          disabled={saving}
           mt="xl"
           type={'button'}
           variant={'default'}
@@ -109,7 +109,7 @@ export const EditBasicInfoForm = ({
         >
           {t('cancel', 'Cancel')}
         </Button>
-        <Button mt="xl" type={'submit'}>
+        <Button loading={saving} mt="xl" type={'submit'}>
           {t('save', 'Save')}
         </Button>
       </FormActions>

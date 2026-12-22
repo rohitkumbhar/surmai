@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import classes from '@src/components/trip/attachments/TripAttachments.module.css';
-import { deleteAttachment, getAttachmentUrl, renameAttachment, uploadAttachments } from '@src/lib/api';
+import { attachmentFileName, deleteAttachment, getAttachmentUrl, renameAttachment, uploadAttachments } from '@src/lib/api';
 import { showDeleteNotification, showErrorNotification } from '@src/lib/notifications.tsx';
 
 import type { Attachment, Trip } from '@src/types/trips.ts';
@@ -73,7 +73,7 @@ const AttachmentRow = ({
   return (
     <li className={classes.row}>
       <span className={classes.icon} aria-hidden>
-        {fileIcon(attachment.name)}
+        {fileIcon(attachmentFileName(attachment))}
       </span>
       {editing ? (
         <TextInput
@@ -156,7 +156,7 @@ export const TripAttachments = ({
       fullScreen: isMobile,
       size: 'auto',
       innerProps: {
-        fileName: attachment.name,
+        fileName: attachmentFileName(attachment),
         attachmentUrl: url,
       },
     });

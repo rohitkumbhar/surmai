@@ -26,7 +26,10 @@ export const FormActions = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
         event.preventDefault();
-        form.requestSubmit();
+        // requestSubmit does not look at the button, which is disabled while saving
+        const save = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (event.repeat || !save || save.disabled) return;
+        form.requestSubmit(save);
       }
     };
     form.addEventListener('keydown', onKeyDown);

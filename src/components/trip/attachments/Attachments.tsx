@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
-import { getAttachmentUrl } from '@src/lib/api';
+import { attachmentFileName, getAttachmentUrl } from '@src/lib/api';
 import { showDeleteNotification } from '@src/lib/notifications.tsx';
 
 import type { Attachment } from '@src/types/trips.ts';
@@ -58,7 +58,7 @@ export const Attachments = ({
                 tt={'none'}
                 size="lg"
                 fw={500}
-                leftSection={getFileTypeIcon(entry.name)}
+                leftSection={getFileTypeIcon(attachmentFileName(entry))}
                 rightSection={
                   !offline && <CloseButton
                     size={20}
@@ -112,7 +112,7 @@ export const Attachments = ({
                       fullScreen: isMobile,
                       size: 'auto',
                       innerProps: {
-                        fileName: entry.name,
+                        fileName: attachmentFileName(entry),
                         attachmentUrl: url,
                       },
                     });

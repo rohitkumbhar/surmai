@@ -84,7 +84,7 @@ export const TransportationPanel = ({
     }
   };
 
-  useAddFromLink('transportation', !isPending, ({ type, from, to }) =>
+  useAddFromLink('transportation', !isPending, !!trip.canUpdate, ({ type, from, to }) =>
     addEntry(type || 'flight', {
       departureTime: atTime(from, '09:00'),
       arrivalTime: atTime(to || from, '12:00'),

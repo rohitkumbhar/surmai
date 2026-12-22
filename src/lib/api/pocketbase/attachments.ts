@@ -37,6 +37,15 @@ export const getTripAttachments = (tripId: string): Promise<Attachment[]> => {
   return readTripPart(tripId, 'attachments', () => fetchTripAttachments(tripId));
 };
 
+/**
+ * A file's name with its type. The name is free text and may have lost its
+ * extension when it was renamed; the stored file keeps it.
+ */
+export const attachmentFileName = ({ name, file }: Pick<Attachment, 'name' | 'file'>) => {
+  const extension = /\.[a-z0-9]+$/i.exec(file || '')?.[0] || '';
+  return name.toLowerCase().endsWith(extension.toLowerCase()) ? name : `${name}${extension}`;
+};
+
 /** Gives a file a clearer name; the file itself is unchanged. */
 export const renameAttachment = (attachmentId: string, name: string): Promise<Attachment> => {
   return pb.collection('trip_attachments').update<Attachment>(attachmentId, { name });
