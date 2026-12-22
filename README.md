@@ -1,147 +1,198 @@
-<!-- TOC -->
-* [Surmai](#surmai)
-* [Features](#features)
-* [Rationale](#rationale)
-* [Mobile Apps](#mobile-apps)
-* [Screenshots / Screencasts](#screenshots--screencasts)
-* [Demo](#demo)
-* [Installation](#installation)
-* [One-Click Deploy](#one-click-deploy)
-* [Credits](#credits)
-  * [PocketBase](#pocketbase)
-  * [Mantine](#mantine)
-  * [Translations](#translations)
-  * [Icon](#icon)
-  * [Data](#data)
-* [Possibly FAQ](#possibly-faq)
-<!-- TOC -->
+<div align="center">
+
+<img src="public/icons/logo.svg" alt="" width="96">
 
 # Surmai
 
-Surmai is a personal/family travel organizer.
-The app is built to solve 3 particular challenges while planning a trip:
+**A private, self-hosted travel organizer for you, your family and friends.**
 
-1. Allow collaborative planning between multiple people.
-2. Allow easy access to all the necessary artifacts during the course of the trip.
-3. Keep the data private.
+[Website](https://surmai.app/) · [Try the demo](#demo) · [Install](#installation) · [Documentation](https://surmai.app/documentation/)
 
-NOTE: This is a very very alpha stage project and under active development. Please report any issues using Github
-Issues.
+<img src="screenshots/desktop_home.png" alt="The Surmai home page: the next trip with what is booked and what is still missing, a twelve month overview, and lists of upcoming and past trips" width="900">
 
-# Features
+</div>
 
-- Organize a trip in one place
-- Allow collaboration between multiple users
-- Offline access
-- Privacy
-- Mobile friendly
+Surmai keeps everything about a trip in one place: flights, places to stay, plans, documents, expenses and notes. It is
+built around three goals:
 
-# Rationale
+1. **Plan together.** Share a trip and let everyone add their part.
+2. **Have it all at hand.** Find the right booking at the right time, even without a connection.
+3. **Keep it private.** Your travel data stays on a server you control.
 
-As avid travellers, we (me & SO) split up the planning tasks e.g. booking plane tickets and
-making dinner reservations etc, with the receipts / confirmation emails being in our own
-respective inboxes. These emails were tagged but were not necessarily organized chronologically.
-It was also a huge pain to find the right email at the right time, especially
-given some low bandwidth connections.
+> [!NOTE]
+> Surmai is still in alpha and under active development. Keep backups, and please
+> [report any issues](https://github.com/rohitkumbhar/surmai/issues) you run into.
 
-I've been a Backend software engineer for the last ~20 years. My last professional interaction with Javascript was
-pre jQuery days when Internet Explorer 5 demanded we test the `navigator` every time something was to be written. I have
-been exposed to the "new" Javascript at my current job as a necessity and decided to use this project as a learning
-opportunity.
+## Features
 
-# Mobile Apps
+- **Trip planning:** transportation, lodging and activities, with a day-by-day itinerary, a map and notes
+- **Collaboration:** plan a trip with other people, and keep a profile for each traveler
+- **Offline access:** trips are saved on your device. Changes you make without a connection sync when you are back online
+- **Documents:** keep tickets and confirmations with the trip they belong to
+- **Expenses:** set a budget, split costs and track spending in several currencies
+- **Calendar and PDF:** export a trip to your calendar, or as a printable itinerary
+- **Travel Board:** look back at where you have been
+- **Languages:** use Surmai in several languages, translated by the community
 
-Surmai is built as
-a [Progressive Web App](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/What_is_a_progressive_web_app).
-It's possible
-to install it as a regular app on mobile
-phones. [Installation Instructions](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid&oco=1)
+Two more features are optional, and off until an administrator sets them up:
 
-Installing the app, saving trip documents for offline use and opening Surmai without a connection all need Surmai to be
-served over HTTPS (or opened at `localhost`). Browsers allow none of them for a site on plain HTTP, such as
-`http://192.168.1.10:9090`, which can only keep trip details for a tab that is already open.
+- **[Booking import](https://surmai.app/documentation/configuration/importing-booking-from-email):** forward a
+  confirmation email, and an AI model picked by the administrator turns it into a booking
+- **[AI assistants](docs/MCP.md):** let an assistant such as Claude read your trips through a built-in MCP server
 
-# Screenshots / Screencasts
+## Screenshots
 
-Can be seen at http://surmai.app/documentation/screenshots
+<img src="screenshots/desktop_itinerary.png" alt="The itinerary of a trip, day by day, with flights, check-ins and activities" width="900">
 
-# Demo
+<p>
+  <img src="screenshots/mobile_home.png" alt="The home page on a phone" width="300">
+  <img src="screenshots/mobile_itinerary.png" alt="The itinerary on a phone" width="300">
+</p>
 
-A demo is available at https://demo.surmai.app/
+There are more [on the website](https://surmai.app/documentation/screenshots).
 
-Demo Account:
+## Demo
 
-Email: `demo@surmai.app`
+Try Surmai at **https://demo.surmai.app/** with this account, or create your own:
 
-Password: `vi#c8Euuf16idhbG`
+|          |                    |
+|----------|--------------------|
+| Email    | `demo@surmai.app`  |
+| Password | `vi#c8Euuf16idhbG` |
 
-Feel free to create an account and explore.
+The demo is reset every hour, so don't keep anything there that you need.
 
-NOTE: The demo site is cleaned up every hour.
+## Installation
 
-# Installation
+You need a machine with [Docker](https://docs.docker.com/get-started/get-docker/) and Docker Compose.
 
-Installation guide with Docker and a potential backup solution can be found in the documentation
-http://surmai.app/documentation/installation
+1. Save this as `docker-compose.yaml`, with your own email address and password:
 
-# One-Click Deploy
+   ```yaml
+   volumes:
+     surmai_data:
 
-[![Deploy on RepoCloud](https://d16t0pc4846x52.cloudfront.net/deploylobe.svg)](https://repocloud.io/details/Surmai/)
+   services:
+     surmai_server:
+       container_name: surmai_server
+       image: ghcr.io/rohitkumbhar/surmai:latest
+       volumes:
+         - surmai_data:/pb_data
+       ports:
+         - "9090:8080"
+       restart: always
+       environment:
+         SURMAI_ADMIN_EMAIL: admin@example.com
+         # At least 9 characters, with upper and lower case, numbers and symbols
+         SURMAI_ADMIN_PASSWORD: ChangeMe123#@!
+         PB_DATA_DIRECTORY: /pb_data
+   ```
 
-[![Self-host on Simafri](https://www.simafri.com/assets/img/self-host-on-simafri.svg)](https://www.simafri.com/en/guides/self-host-surmai/)
+2. Start it:
 
-A step-by-step guide rather than a one-click deploy: the Docker image on a managed VPS behind Caddy, with the administrator set in `.env` before the first start, public sign-up closed in the settings and at the proxy while invitations keep working, and backups of `pb_data`.
+   ```bash
+   docker compose up -d
+   ```
 
-# Credits
+3. Open http://localhost:9090 and sign in with that email address and password.
 
-## PocketBase
+4. On the Settings page, load the [datasets](https://surmai.app/documentation/configuration/loading-datasets) of
+   airports, airlines and places. Surmai works without them, but uses them for search and time zones.
 
-Surmai uses [PocketBase](https://pocketbase.io/) as it's backend platform. The API is great and the documentation is
-first-class. The PocketBase Admin UI also allows for configuration that is not available from within Surmai (yet).
+> [!IMPORTANT]
+> Put Surmai behind a reverse proxy that serves **HTTPS** before you rely on it. Browsers only allow installing the app,
+> saving documents for offline use and opening Surmai without a connection over HTTPS, or at `localhost`.
 
-## Mantine
+The [installation guide](https://surmai.app/documentation/installation) covers HTTPS and backups, and the
+[configuration guide](https://surmai.app/documentation/configuration/) covers email, users and integrations.
 
-Surmai is a React based SPA built using the absolutely phenomenal library [Mantine](https://mantine.dev/). Vite for
-building and prettier for formatting.
+### Other ways to run it
 
-## Translations
+- **[Surmai Go](https://surmai.app/documentation/surmai-go):** the managed version, run by Surmai's author
+- **RepoCloud:** a one-click deploy
 
-Surmai uses [react-i18next](https://react.i18next.com/) for localization and [Weblate](https://weblate.org/) for
-translation. Translations are available in multiple languages and can be easily contributed to through Hosted Weblate.
+  [![Deploy on RepoCloud](https://d16t0pc4846x52.cloudfront.net/deploylobe.svg)](https://repocloud.io/details/Surmai/)
 
-Contribute translations here: https://hosted.weblate.org/projects/surmai/frontend/
+- **Simafri:** a step-by-step guide to running Surmai on a managed VPS, with HTTPS, closed sign-ups and backups
 
+  [![Self-host on Simafri](https://www.simafri.com/assets/img/self-host-on-simafri.svg)](https://www.simafri.com/en/guides/self-host-surmai/)
 
-## Icon
+## Mobile apps
 
-[Fish SVG Vector](https://www.svgrepo.com/svg/280960/fish)
+There is nothing to download from an app store. Surmai is a
+[Progressive Web App](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/What_is_a_progressive_web_app),
+so you can install it on your phone straight from the browser. Your server needs HTTPS for this.
 
-## Data
+- [Install it with Chrome](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid&oco=1)
+- [Surmai's guide to mobile apps](https://surmai.app/documentation/usage/mobile-apps)
 
-### Airports
+## Contributing
 
-From [OurAirports](https://ourairports.com/data/)
+**Found a bug or have an idea?** [Open an issue](https://github.com/rohitkumbhar/surmai/issues).
 
-### Cities
+**Speak another language?** [Help translate Surmai on Weblate](https://hosted.weblate.org/projects/surmai/frontend/).
+No coding needed.
 
-From [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database)
+**Want to work on the code?** Surmai is a React and TypeScript app with a Go backend built on PocketBase.
+[mise](https://mise.jdx.dev/) installs the right versions of Node, Go and pnpm.
 
-### Airlines
+```bash
+mise install
+pnpm install
+```
 
-From [dotmarn/Airlines](https://github.com/dotmarn/Airlines)
+Copy `backend/dot-env` to `backend/.env`, then start the backend and leave it running:
 
-### Currency Conversion
+```bash
+cd backend && go run . serve --http 127.0.0.1:9090
+```
 
-From ExchangeRate-APIs [open acces endpoint](https://www.exchangerate-api.com/docs/free)
+In another terminal, start the web app, which finds the backend on port 9090:
 
+```bash
+pnpm dev
+```
 
-# Possibly FAQ
+Run the tests with `pnpm test`, `pnpm test:go` and `pnpm test:e2e`. There is more in the
+[backend](backend/README.md) and [end-to-end test](tests/e2e/README.md) notes, and [code_review.md](code_review.md) lists
+what a change is reviewed for.
 
-### Why so ugly tho?
+## Why Surmai?
 
-~20 years as a backend dev, I have a tendency to lean towards function over form.
+As avid travelers, my SO and I split up the planning: one of us books the plane tickets, the other makes the dinner
+reservations. The receipts and confirmation emails ended up in our separate inboxes, tagged but in no useful order.
+Finding the right email at the right time was a huge pain, especially on a slow connection.
 
-### Why not use ${other_thing}?
+I have also been a backend software engineer for about 20 years. My last professional brush with JavaScript was before
+jQuery, when Internet Explorer 5 demanded we test the `navigator` every time something was to be written. Surmai was my
+chance to learn how it is done now.
 
-I wanted to learn React/Typescript, that's about it. So many side projects have languished because I gave up when it
+### Possibly FAQ
+
+**Why so ugly tho?**
+After ~20 years as a backend dev, I have a tendency to lean towards function over form.
+
+**Why not use ${other_thing}?**
+I wanted to learn React and TypeScript, that's about it. So many side projects have languished because I gave up when it
 came to building the UI. I wanted this one to be different.
+
+## Credits
+
+Surmai is built with:
+
+- [PocketBase](https://pocketbase.io/), the backend platform. The API is great and the documentation is first-class
+- [Mantine](https://mantine.dev/), an absolutely phenomenal React component library
+- [react-i18next](https://react.i18next.com/) and [Weblate](https://weblate.org/) for translations
+
+It uses data from:
+
+- [OurAirports](https://ourairports.com/data/) for airports
+- [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database) for cities
+- [dotmarn/Airlines](https://github.com/dotmarn/Airlines) for airlines
+- [ExchangeRate-API](https://www.exchangerate-api.com/docs/free) for exchange rates
+
+The icon is this [fish from SVG Repo](https://www.svgrepo.com/svg/280960/fish).
+
+## License
+
+[MIT](LICENSE)

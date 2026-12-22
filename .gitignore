@@ -27,6 +27,7 @@ tests/playwright/.auth
 test-results
 backend/pb_data
 backend/pb_test_data
+.env
 .env.local
 
 # Test coverage reports
