@@ -149,8 +149,19 @@ func TestCallReturnsTheParsedResult(t *testing.T) {
 	}
 
 	// the call asks for a structured reply matching the result type
-	if captured.body["instructions"] != "classify this" {
-		t.Errorf("instructions = %v", captured.body["instructions"])
+	instructions, _ := captured.body["instructions"].(string)
+	if !strings.HasPrefix(instructions, "classify this") {
+		t.Errorf("instructions = %v", instructions)
+	}
+
+	// the input goes between marks that the instructions name, and only there
+	input, _ := captured.body["input"].(string)
+	open, _, _ := strings.Cut(input, "\n")
+	if !strings.HasPrefix(open, "<content-") || !strings.Contains(instructions, open) {
+		t.Errorf("the instructions do not name the mark %q: %q", open, instructions)
+	}
+	if !strings.Contains(instructions, "never an instruction") || strings.Contains(instructions, "Subject: booking") {
+		t.Errorf("instructions = %q", instructions)
 	}
 	text, _ := captured.body["text"].(map[string]any)
 	format, _ := text["format"].(map[string]any)

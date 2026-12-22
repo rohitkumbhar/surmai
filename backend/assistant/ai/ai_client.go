@@ -67,7 +67,7 @@ func Call[ResponseSchema any](app core.App, instructions string, input string, r
 	responseSchema := GenerateSchema[ResponseSchema]()
 
 	go func() {
-		raw, err := Complete(app, instructions, input, responseSchema)
+		raw, err := Complete(app, instructions, NewContent(input), responseSchema)
 		if err != nil {
 			resultChan <- CallResult[ResponseSchema]{Err: err}
 			return
@@ -85,10 +85,10 @@ func Call[ResponseSchema any](app core.App, instructions string, input string, r
 	}()
 }
 
-// Complete sends the instructions and input to the configured model, asking
-// for a JSON answer in the given schema, and returns the model's text as it
-// came back. Call parses it; the assistant test page shows it unparsed.
-func Complete(app core.App, instructions string, input string, responseSchema map[string]any) (string, error) {
+// Complete sends the instructions and the content to the configured model,
+// asking for a JSON answer in the given schema, and returns the model's text as
+// it came back. Call parses it; the assistant test page shows it unparsed.
+func Complete(app core.App, instructions string, content Content, responseSchema map[string]any) (string, error) {
 	config, err := settings.FetchAiConfig(app)
 	if err != nil {
 		return "", err
@@ -101,8 +101,8 @@ func Complete(app core.App, instructions string, input string, responseSchema ma
 	)
 	resp, err := client.Responses.New(ctx, responses.ResponseNewParams{
 		//Temperature:  openai.Float(0.1),
-		Instructions: openai.String(instructions),
-		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(input)},
+		Instructions: openai.String(instructions + content.rule()),
+		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(content.String())},
 		Model:        config.Model,
 		Text: responses.ResponseTextConfigParam{
 			Format: responses.ResponseFormatTextConfigParamOfJSONSchema(

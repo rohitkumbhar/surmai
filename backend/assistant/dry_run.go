@@ -136,6 +136,10 @@ func DryRunEmailImport(app core.App, raw string, userEmail string) (*DryRunResul
 		return result, nil
 	}
 
+	for _, removed := range classification.Removed {
+		note("%s", removed)
+	}
+
 	extracted := classification.Result
 	result.Extracted = extracted
 	result.Classification = DryRunClassification{
