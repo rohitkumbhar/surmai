@@ -4,6 +4,7 @@
 package passports
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -97,8 +98,54 @@ func FromLegacy(passportId string, additional []map[string]any) ([]Passport, []m
 	return []Passport{passport}, remaining
 }
 
+// AddLegacy adds the passport an older web app saved, as FromLegacy reads it, to
+// a profile's list. The passport with the same number gets the dates that were
+// sent; a number that is not in the list is added to it. Nothing is ever
+// removed or replaced by another number, because the app may have had the
+// profile open since before the list was changed.
+func AddLegacy(list []Passport, passportId string, additional []map[string]any) ([]Passport, []map[string]any) {
+	sent, remaining := FromLegacy(passportId, additional)
+	if len(sent) == 0 {
+		return list, additional
+	}
+	passport := sent[0]
+
+	target := -1
+	for i, existing := range list {
+		if passport.Number != "" && strings.EqualFold(existing.Number, passport.Number) {
+			target = i
+			break
+		}
+	}
+	if target < 0 && len(list) == 1 && (passport.Number == "" || list[0].Number == "") {
+		// One of the two has no number, so they are taken as the same passport
+		target = 0
+	}
+	if target < 0 {
+		if passport.Number == "" && len(list) > 0 {
+			// Dates alone do not say which of several passports they belong to
+			return list, additional
+		}
+		return append(list, passport), remaining
+	}
+
+	updated := append([]Passport{}, list...)
+	if updated[target].Number == "" {
+		updated[target].Number = passport.Number
+	}
+	if passport.IssueDate != "" {
+		updated[target].IssueDate = passport.IssueDate
+	}
+	if passport.ExpiryDate != "" {
+		updated[target].ExpiryDate = passport.ExpiryDate
+	}
+	return updated, remaining
+}
+
 // ToLegacy is FromLegacy the other way round, for rolling the migration back:
-// the first passport's number, and its dates as additional fields.
+// the first passport's number, and its dates as additional fields. What the
+// older version has no field for, the countries and any further passports, is
+// written out as additional fields too, so that rolling back loses nothing.
 func ToLegacy(list []Passport, additional []map[string]any) (string, []map[string]any) {
 	if len(list) == 0 {
 		return "", additional
@@ -111,5 +158,30 @@ func ToLegacy(list []Passport, additional []map[string]any) (string, []map[strin
 	if first.ExpiryDate != "" {
 		fields = append(fields, map[string]any{"key": LegacyExpiryDateKey, "label": "Passport Expiry Date", "value": first.ExpiryDate})
 	}
+	if countries := describe(Passport{IssuingCountry: first.IssuingCountry, Nationality: first.Nationality}); countries != "" {
+		fields = append(fields, map[string]any{"key": "other", "label": "Passport", "value": countries})
+	}
+	for i, passport := range list[1:] {
+		if details := describe(passport); details != "" {
+			fields = append(fields, map[string]any{"key": "other", "label": fmt.Sprintf("Passport %d", i+2), "value": details})
+		}
+	}
 	return first.Number, fields
+}
+
+// describe writes a passport out on one line.
+func describe(passport Passport) string {
+	var parts []string
+	for _, part := range []struct{ label, value string }{
+		{"", passport.Number},
+		{"issued by ", passport.IssuingCountry},
+		{"nationality ", passport.Nationality},
+		{"issued on ", passport.IssueDate},
+		{"expires on ", passport.ExpiryDate},
+	} {
+		if part.value != "" {
+			parts = append(parts, part.label+part.value)
+		}
+	}
+	return strings.Join(parts, ", ")
 }

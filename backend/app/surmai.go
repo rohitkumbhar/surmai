@@ -5,6 +5,7 @@ import (
 	"backend/jobs"
 	"backend/mcpserver"
 	"backend/middleware"
+	"backend/passports"
 	R "backend/routes"
 	"backend/timezones"
 	"backend/tripdates"
@@ -180,6 +181,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 
 	app.OnRecordUpdateRequest("traveller_profiles").BindFunc(hooks.RestrictManagersUpdate)
 	app.OnRecordEnrich("traveller_profiles").BindFunc(hooks.EnrichTravellerProfileManagers)
+	passports.BindHooks(app)
 }
 
 func (surmai *SurmaiApp) StartJobs() {

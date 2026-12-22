@@ -133,10 +133,18 @@ export const TravellerProfileList = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data, files }: { id: string; data: Partial<TravellerProfile>; files: File[] }) => {
-      await updateTravellerProfile(id, data);
+    mutationFn: async ({
+      profile,
+      data,
+      files,
+    }: {
+      profile: TravellerProfile;
+      data: Partial<TravellerProfile>;
+      files: File[];
+    }) => {
+      await updateTravellerProfile(profile.id, data, profile);
       if (files.length > 0) {
-        await uploadTravellerAttachments(id, files);
+        await uploadTravellerAttachments(profile.id, files);
       }
     },
     onSuccess: () =>
@@ -166,7 +174,7 @@ export const TravellerProfileList = () => {
   });
 
   const savePassports = (profile: TravellerProfile, passports: TravellerPassport[]) =>
-    updateTravellerProfile(profile.id, { passports })
+    updateTravellerProfile(profile.id, { passports }, profile)
       .then(refresh)
       .catch((error: Error) => {
         failed(error);
@@ -329,10 +337,11 @@ export const TravellerProfileList = () => {
         initialValues={editingProfile || undefined}
         onSubmit={(data, files) =>
           editingProfile
-            ? updateMutation.mutate({ id: editingProfile.id, data, files })
+            ? updateMutation.mutate({ profile: editingProfile, data, files })
             : createMutation.mutate({ data, files })
         }
         onCancel={close}
+        saving={updateMutation.isPending || createMutation.isPending}
         isOwner={!editingProfile || editingProfile.ownerId === currentUser?.id}
       />
     </Modal>

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { FormActions } from '@src/components/util/FormActions.tsx';
 import { countryOptions } from '@src/lib/countries.ts';
-import { newPassportId } from '@src/lib/passports.ts';
+import { needsPassportNumber, newPassportId } from '@src/lib/passports.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
 import type { TravellerPassport } from '@src/types/trips.ts';
@@ -16,10 +16,12 @@ export const PassportFields = ({
   form,
   path = '',
   autoFocus = false,
+  numberRequired = true,
 }: {
   form: UseFormReturnType<any>;
   path?: string;
   autoFocus?: boolean;
+  numberRequired?: boolean;
 }) => {
   const { t, i18n } = useTranslation();
   const countries = useMemo(() => countryOptions(i18n.language), [i18n.language]);
@@ -34,7 +36,7 @@ export const PassportFields = ({
       <TextInput
         label={t('passport_number', 'Passport number')}
         placeholder="X1234567"
-        required
+        required={numberRequired}
         autoFocus={autoFocus}
         autoComplete="off"
         key={form.key(at('number'))}
@@ -97,17 +99,19 @@ export const PassportForm = ({
   saving?: boolean;
 }) => {
   const { t } = useTranslation();
+  const numberRequired = !passport || needsPassportNumber(passport, [passport]);
   const form = useForm<TravellerPassport>({
     mode: 'uncontrolled',
     initialValues: passport || { id: newPassportId(), number: '' },
     validate: {
-      number: (value) => (value?.trim() ? null : t('passport_number_required', 'Enter the passport number')),
+      number: (value) =>
+        value?.trim() || !numberRequired ? null : t('passport_number_required', 'Enter the passport number'),
     },
   });
 
   return (
     <form onSubmit={form.onSubmit((values) => onSubmit({ ...values, number: values.number.trim() }))}>
-      <PassportFields form={form} autoFocus />
+      <PassportFields form={form} autoFocus numberRequired={numberRequired} />
       <FormActions>
         <Button variant="default" onClick={onCancel}>
           {t('cancel', 'Cancel')}

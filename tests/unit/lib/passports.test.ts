@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { countryFlag, countryName, countryOptions } from '@src/lib/countries';
 import {
   maskPassportNumber,
+  mergePassports,
+  needsPassportNumber,
   newPassportId,
   passportStatus,
   travelPassport,
@@ -91,5 +93,44 @@ describe('travellerMatches', () => {
     expect(travellerMatches(ada, 'ada grace', names)).toBe(false);
     expect(travellerMatches({ legalName: 'José Álvarez' }, 'jose alvarez')).toBe(true);
     expect(travellerMatches(ada, '   ')).toBe(true);
+  });
+});
+
+describe('mergePassports', () => {
+  const a = { id: 'a', number: 'A1' };
+  const b = { id: 'b', number: 'B1' };
+  const c = { id: 'c', number: 'C1' };
+
+  it('keeps what somebody else changed on other passports', () => {
+    const theirs = [a, { ...b, expiryDate: '2030-01-01' }, c];
+    expect(mergePassports([a, b], [{ ...a, number: 'A2' }, b], theirs)).toEqual([
+      { ...a, number: 'A2' },
+      { ...b, expiryDate: '2030-01-01' },
+      c,
+    ]);
+  });
+
+  // The server sends null for a profile that never had a passport
+  it('adds the first passport to a profile without any', () => {
+    expect(mergePassports(null, [a], null)).toEqual([a]);
+    expect(mergePassports(undefined, [], null)).toEqual([]);
+    expect(needsPassportNumber(a, null)).toBe(true);
+  });
+
+  it('adds and removes only what this person did', () => {
+    expect(mergePassports([a, b], [b, c], [a, b])).toEqual([b, c]);
+    // b was deleted by somebody else, and not touched here
+    expect(mergePassports([a, b], [{ ...a, number: 'A2' }, b], [a])).toEqual([{ ...a, number: 'A2' }]);
+    // edited here and deleted there: the edit is kept
+    expect(mergePassports([a], [{ ...a, number: 'A2' }], [])).toEqual([{ ...a, number: 'A2' }]);
+  });
+});
+
+describe('needsPassportNumber', () => {
+  it('lets a passport saved without a number stay without one', () => {
+    const saved = [{ id: 'dates', number: '', expiryDate: '2030-01-01' }, { id: 'full', number: 'X1' }];
+    expect(needsPassportNumber({ id: 'dates' }, saved)).toBe(false);
+    expect(needsPassportNumber({ id: 'full' }, saved)).toBe(true);
+    expect(needsPassportNumber({ id: 'new' }, saved)).toBe(true);
   });
 });

@@ -3,6 +3,9 @@ import dayjs from 'dayjs';
 import type { TravellerPassport } from '@src/types/trips.ts';
 import type { Dayjs } from 'dayjs';
 
+/** The passports of a profile, null when none were ever saved. */
+type SavedPassports = TravellerPassport[] | null | undefined;
+
 /** Many countries ask for a passport that is still valid this long after arrival. */
 export const PASSPORT_VALIDITY_MONTHS = 6;
 
@@ -29,13 +32,48 @@ export const passportStatus = (
  * date, the one that stays valid longest. A renewed passport outranks the old
  * one, so the old one's expiry raises no warning.
  */
-export const travelPassport = (passports: TravellerPassport[] | undefined) =>
+export const travelPassport = (passports: SavedPassports) =>
   (passports || [])
     .filter((passport) => passport.expiryDate && dayjs(passport.expiryDate).isValid())
     .sort((a, b) => dayjs(b.expiryDate).valueOf() - dayjs(a.expiryDate).valueOf())[0];
 
 /** The last four characters of a passport number, the rest hidden. */
 export const maskPassportNumber = (number: string) => (number.length <= 4 ? number : `•••• ${number.slice(-4)}`);
+
+/**
+ * A passport's number is needed, but not to save one that never had it: one
+ * moved over from an older version may be known only by its dates.
+ */
+export const needsPassportNumber = (passport: Pick<TravellerPassport, 'id'>, saved?: SavedPassports) =>
+  !(saved || []).some((entry) => entry.id === passport.id && !entry.number);
+
+/**
+ * The passports to save when someone edited `before` into `after`: their own
+ * additions, edits and deletions, made to the list as it is now, so that what
+ * somebody else changed meanwhile on another passport stays.
+ */
+export const mergePassports = (
+  before: SavedPassports,
+  after: TravellerPassport[],
+  current: SavedPassports
+) => {
+  const byId = (list: SavedPassports) => new Map((list || []).map((passport) => [passport.id, passport]));
+  const [had, has, now] = [byId(before), byId(after), byId(current)];
+  const same = (a: TravellerPassport, b: TravellerPassport | undefined) =>
+    !!b &&
+    (['number', 'issuingCountry', 'nationality', 'issueDate', 'expiryDate'] as const).every(
+      (field) => (a[field] || '') === (b[field] || '')
+    );
+
+  const edited = after.filter((passport) => !same(passport, had.get(passport.id)));
+  const editedById = byId(edited);
+  return [
+    ...(current || [])
+      .filter((passport) => has.has(passport.id) || !had.has(passport.id))
+      .map((passport) => editedById.get(passport.id) || passport),
+    ...edited.filter((passport) => !now.has(passport.id)),
+  ];
+};
 
 /** A new passport's id, made in the browser like the ids of the records it is saved on. */
 export const newPassportId = () => {
@@ -53,7 +91,7 @@ export const travellerMatches = (
   profile: {
     legalName?: string;
     email?: string;
-    passports?: TravellerPassport[];
+    passports?: SavedPassports;
     additionalFields?: { label?: string; value?: string }[];
   },
   query: string,

@@ -21,6 +21,7 @@ import classes from '@src/components/home/Home.module.css';
 import { openEditTrip } from '@src/components/trip/basic/tripActions.ts';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { stayOnNight, tripTodos } from '@src/lib/agenda.ts';
+import { travelPassport } from '@src/lib/passports.ts';
 import { tripSwatch } from '@src/lib/tripCover.ts';
 import { addLink, myTravelInfoLink, travellerLink } from '@src/lib/tripLinks.ts';
 import { formatTripDates, tripDays, tripPhase } from '@src/lib/tripPhase.ts';
@@ -75,13 +76,14 @@ const AddButton = ({ to, icon, children }: { to: string; icon?: ReactNode; child
 export const TripPlanCard = ({
   trip,
   entries,
-  travellers,
+  travellers: loadedTravellers,
   hasOwnProfile,
   refetch,
 }: {
   trip: Trip;
   entries?: TripEntries;
-  travellers: TravellerProfile[];
+  /** The travelers assigned to the trip whose profiles this person may see, once loaded */
+  travellers?: TravellerProfile[];
   /** Whether the person has a traveler profile of their own */
   hasOwnProfile: boolean;
   refetch: () => void;
@@ -90,6 +92,7 @@ export const TripPlanCard = ({
   const { isMobile, offline, placesExplorerEnabled } = useSurmaiContext();
   const { user } = useCurrentUser();
   const canEdit = trip.canUpdate !== false && !offline;
+  const travellers = loadedTravellers || [];
   const phase = tripPhase(trip);
   const days = tripDays(trip);
   const nights = days.slice(0, -1);
@@ -103,7 +106,19 @@ export const TripPlanCard = ({
   const coveredCount = covered.filter(Boolean).length;
   const gap = todos.find((todo) => todo.kind === 'nights_without_lodging');
   const passports = todos.filter((todo) => todo.kind === 'passport_expired' || todo.kind === 'passport_expiring');
-  const passportTravellers = passports.flatMap((todo) => ('traveller' in todo ? [todo.traveller] : []));
+  // Only a passport with an expiry date has been checked
+  const assigned = trip.travellers?.length || 0;
+  const unchecked = travellers.filter((traveller) => !travelPassport(traveller.passports));
+  const passportsOk =
+    hasOwnProfile &&
+    assigned > 0 &&
+    travellers.length >= assigned &&
+    unchecked.length === 0 &&
+    passports.length === 0;
+  const passportTravellers = [
+    ...passports.flatMap((todo) => ('traveller' in todo ? [todo.traveller] : [])),
+    ...unchecked,
+  ];
 
   const start = day(dayjs(trip.startDate));
   const lodgingRange = gap
@@ -116,7 +131,7 @@ export const TripPlanCard = ({
     activities.length > 0,
     !!trip.budget?.value,
     (trip.travellers?.length || 0) > 0,
-    hasOwnProfile && passports.length === 0,
+    passportsOk,
   ].filter(Boolean).length;
 
   const destinations = (trip.destinations || []).map((d) => d.name).join(', ');
@@ -303,7 +318,7 @@ export const TripPlanCard = ({
           icon={<IconEPassport size={17} stroke={1.6} />}
           title={t('plan_documents', 'Documents')}
           warn={passports.length > 0 || !hasOwnProfile}
-          done={hasOwnProfile && passports.length === 0}
+          done={passportsOk}
           status={
             passports.length > 0
               ? passports
@@ -318,10 +333,20 @@ export const TripPlanCard = ({
                   .join(' · ')
               : !hasOwnProfile
                 ? t('plan_no_profile', 'No traveler profile for you, so no passport check')
-                : t('plan_passports_ok', 'Passports valid for the trip')
+                : assigned === 0
+                  ? t('plan_passports_nobody', 'Assign travelers to check their passports')
+                  : unchecked.length > 0
+                    ? t('plan_passports_missing', 'No passport with an expiry date for {{names}}', {
+                        names: unchecked.map((traveller) => traveller.legalName).join(', '),
+                      })
+                    : passportsOk
+                      ? t('plan_passports_ok', 'Passports valid for the trip')
+                      : loadedTravellers
+                        ? t('plan_passports_hidden', 'Some travelers’ passports are not shared with you')
+                        : '…'
           }
         >
-          {(!hasOwnProfile || passports.length > 0) && (
+          {(!hasOwnProfile || passportTravellers.length > 0) && !offline && (
             <AddButton
               to={
                 hasOwnProfile && passportTravellers.length > 0

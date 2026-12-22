@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { PassportFields } from '@src/components/traveller/PassportForm.tsx';
 import classes from '@src/components/traveller/Traveller.module.css';
 import { FormActions } from '@src/components/util/FormActions.tsx';
-import { newPassportId } from '@src/lib/passports.ts';
+import { needsPassportNumber, newPassportId } from '@src/lib/passports.ts';
 
 import type {
   NewTravellerProfile,
@@ -40,6 +40,7 @@ interface TravellerProfileFormProps {
   readOnlyEmail?: boolean;
   hideEmail?: boolean;
   isOwner?: boolean;
+  saving?: boolean;
 }
 
 export const TravellerProfileForm = ({
@@ -50,6 +51,7 @@ export const TravellerProfileForm = ({
   readOnlyEmail,
   hideEmail,
   isOwner,
+  saving = false,
 }: TravellerProfileFormProps) => {
   const [files, setFiles] = useState<File[]>([]);
   const { t } = useTranslation();
@@ -109,7 +111,12 @@ export const TravellerProfileForm = ({
       email: (value) => (hideEmail || /^\S+@\S+$/.test(value) ? null : t('invalid_email', 'Invalid email')),
       legalName: (value) => (value ? null : t('legal_name_required', 'Legal name is required')),
       passports: {
-        number: (value) => (value?.trim() ? null : t('passport_number_required', 'Enter the passport number')),
+        number: (value, values, path) => {
+          const passport = values.passports[Number(path.split('.')[1])];
+          return value?.trim() || !needsPassportNumber(passport, initialValues?.passports)
+            ? null
+            : t('passport_number_required', 'Enter the passport number');
+        },
       },
     },
   });
@@ -201,7 +208,11 @@ export const TravellerProfileForm = ({
                   <IconTrash style={{ width: rem(16), height: rem(16) }} />
                 </ActionIcon>
               </Group>
-              <PassportFields form={form} path={`passports.${index}`} />
+              <PassportFields
+                form={form}
+                path={`passports.${index}`}
+                numberRequired={needsPassportNumber(passport, initialValues?.passports)}
+              />
             </Paper>
           ))}
         </Stack>
@@ -305,7 +316,9 @@ export const TravellerProfileForm = ({
               {t('cancel', 'Cancel')}
             </Button>
           )}
-          <Button type="submit">{t('save', 'Save')}</Button>
+          <Button type="submit" loading={saving}>
+            {t('save', 'Save')}
+          </Button>
         </FormActions>
       </Stack>
     </form>

@@ -49,7 +49,7 @@ export const TravellerCard = ({ profile, tripEnd }: { profile: TravellerProfile;
 
   const updateMutation = useMutation({
     mutationFn: async ({ data, files }: { data: Partial<NewTravellerProfile>; files: File[] }) => {
-      await updateTravellerProfile(profile.id, data);
+      await updateTravellerProfile(profile.id, data, profile);
       if (files.length > 0) {
         await uploadTravellerAttachments(profile.id, files);
       }
@@ -123,6 +123,7 @@ export const TravellerCard = ({ profile, tripEnd }: { profile: TravellerProfile;
           initialValues={profile}
           onSubmit={(data, files) => updateMutation.mutate({ data, files })}
           onCancel={closeEdit}
+          saving={updateMutation.isPending}
           isOwner={profile.ownerId === currentUser?.id}
         />
       </Modal>

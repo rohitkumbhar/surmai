@@ -85,7 +85,7 @@ export const MyTrips = () => {
   // Until the bookings are in, a missing booking and one not loaded yet look alike
   const nextTripLoaded =
     !!nextTripEntries?.transportations && !!nextTripEntries.lodgings && !!nextTripEntries.activities;
-  const { data: nextTripTravellers = [] } = useQuery<TravellerProfile[]>({
+  const { data: nextTripTravellers } = useQuery<TravellerProfile[]>({
     queryKey: ['listTripTravellerProfiles', nextTrip?.id],
     queryFn: () => listTripTravellerProfiles(nextTrip?.travellers || []),
     enabled: !!nextTrip && (nextTrip.travellers?.length || 0) > 0,
