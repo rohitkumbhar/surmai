@@ -1,4 +1,4 @@
-import { Text, Tooltip } from '@mantine/core';
+import { rem, Text, Tooltip } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -12,11 +12,14 @@ import type { Trip } from '@src/types/trips.ts';
 
 const MONTHS = 12;
 
-// A bar's padding and border either side of its name, and the space kept between names
+// A bar's padding and border either side of its name, and the space kept between names, at the standard text size
 const BAR_PADDING = 14;
 const NAME_GAP = 8;
 
 let canvas: HTMLCanvasElement | undefined;
+
+/** How much larger text is drawn than at the standard size: 1.125 on a phone, more if the reader chose so. */
+const textScale = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 
 /** How wide a trip's name is in the bar's font, measured rather than guessed. */
 const nameWidth = (name: string, font: string) => {
@@ -47,16 +50,17 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
   // The days a name covers depend on how wide the strip is: three times as
   // many on a phone as on a desktop
   const pxPerDay = (stripWidth || 900) / span;
-  const font = `650 11px ${typeof document === 'undefined' ? 'sans-serif' : getComputedStyle(document.body).fontFamily}`;
+  const scale = textScale();
+  const font = `650 ${11 * scale}px ${getComputedStyle(document.body).fontFamily}`;
   const day = (value: dayjs.Dayjs) => Math.min(Math.max(value.diff(start, 'day'), 0), span);
   const placement = placeOnStrip(
     shown.map((trip) => ({
       start: day(dayjs(trip.startDate).startOf('day')),
       end: day(dayjs(trip.endDate).startOf('day').add(1, 'day')),
-      labelDays: (nameWidth(trip.name, font) + BAR_PADDING) / pxPerDay,
+      labelDays: (nameWidth(trip.name, font) + BAR_PADDING * scale) / pxPerDay,
     })),
     span,
-    NAME_GAP / pxPerDay
+    (NAME_GAP * scale) / pxPerDay
   );
   const laneCount = Math.max(...placement.map((place) => place.lane), 0) + 1;
 
@@ -111,9 +115,9 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
                 aria-label={`${trip.name}, ${formatTripDates(trip)}`}
                 style={{
                   // a short bar is 24px wide, and stays on the strip at its far end
-                  left: `min(${left}%, calc(100% - 24px))`,
-                  width: `max(${right - left}%, 24px)`,
-                  top: `${20 + placement[index].lane * 28}px`,
+                  left: `min(${left}%, calc(100% - ${rem(24)}))`,
+                  width: `max(${right - left}%, ${rem(24)})`,
+                  top: rem(20 + placement[index].lane * 28),
                 }}
               >
                 <span

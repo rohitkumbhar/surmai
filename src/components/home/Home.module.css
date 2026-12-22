@@ -3,7 +3,7 @@
 .layout {
   display: grid;
   gap: var(--mantine-spacing-md);
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) rem(360px);
   grid-template-areas:
     'next side'
     'trips side'
@@ -415,12 +415,12 @@
 
     /* the name takes the first line; the countdown and button share the next */
     & > .rowText {
-      flex-basis: calc(100% - 46px - var(--mantine-spacing-sm));
+      flex-basis: calc(100% - rem(46px) - var(--mantine-spacing-sm));
     }
 
     & > .planCount {
       text-align: start;
-      margin-inline-start: calc(46px + var(--mantine-spacing-sm));
+      margin-inline-start: calc(rem(46px) + var(--mantine-spacing-sm));
     }
 
     & > :last-child {
@@ -545,7 +545,7 @@
 
 .tripRow {
   display: grid;
-  grid-template-columns: 28px minmax(0, 2.2fr) minmax(0, 1.5fr) auto minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-columns: rem(28px) minmax(0, 2.2fr) minmax(0, 1.5fr) auto minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--mantine-spacing-sm);
   align-items: center;
   padding: 7px 14px;
@@ -561,7 +561,7 @@
   }
 
   @media (max-width: $mantine-breakpoint-md) {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-columns: rem(28px) minmax(0, 1fr) auto;
     grid-template-areas:
       'swatch name phase'
       '. dates dates'
@@ -636,7 +636,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  min-height: calc(34px + var(--lanes, 1) * 28px);
+  min-height: calc(rem(34px) + var(--lanes, 1) * rem(28px));
   margin: 6px 10px 10px;
 }
 

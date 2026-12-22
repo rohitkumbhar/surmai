@@ -1,6 +1,6 @@
 .row {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: rem(32px) minmax(0, 1fr) auto;
   gap: var(--mantine-spacing-sm);
   align-items: start;
   padding: 12px 14px;
@@ -10,7 +10,7 @@
   }
 
   @media (max-width: $mantine-breakpoint-sm) {
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: rem(32px) minmax(0, 1fr);
   }
 }
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChangePasswordForm } from '@src/components/account/ChangePasswordForm.tsx';
 import { McpTokens } from '@src/components/account/McpTokens.tsx';
+import { TextSizeSetting } from '@src/components/account/TextSizeSetting.tsx';
 import { UserAvatarForm } from '@src/components/account/UserAvatarForm.tsx';
 import { UserSettingsForm } from '@src/components/account/UserSettingsForm.tsx';
 import { UserNotifications } from '@src/components/notifications/UserNotifications.tsx';
@@ -26,10 +27,11 @@ const profileSections: PageSection[] = [
     id: 'basic_info',
     icon: IconInfoCircle,
     label: (t) => t('user_preferences', 'Preferences'),
-    description: (t) => t('user_preferences_desc', 'Your name, picture, currency, time zone and language'),
+    description: (t) => t('user_preferences_desc', 'Your name, picture, text size, currency, time zone and language'),
     component: () => (
       <Panel>
         <UserAvatarForm />
+        <TextSizeSetting />
         <UserSettingsForm />
       </Panel>
     ),

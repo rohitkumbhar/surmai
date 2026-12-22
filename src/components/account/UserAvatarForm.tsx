@@ -13,7 +13,7 @@ export const UserAvatarForm = () => {
   const { isMobile } = useSurmaiContext();
 
   return (
-    <Group gap="md" wrap="nowrap">
+    <Group gap="md">
       <Avatar
         name={user?.name}
         color={'initials'}
@@ -22,7 +22,7 @@ export const UserAvatarForm = () => {
         radius="md"
         alt=""
       />
-      <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+      <Stack gap={0} style={{ flex: '1 1 8rem', minWidth: 0 }}>
         <Text fw={650} truncate>
           {user?.name}
         </Text>

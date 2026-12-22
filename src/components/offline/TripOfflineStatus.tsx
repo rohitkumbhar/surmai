@@ -74,7 +74,7 @@ export const TripOfflineStatus = ({
       justify={inline ? 'flex-start' : 'flex-end'}
       wrap="nowrap"
     >
-      {saved && missing === 0 && !needsHttps && <IconCircleCheck size={14} color="var(--mantine-color-green-6)" />}
+      {saved && missing === 0 && !needsHttps && <IconCircleCheck size={14} color="var(--mantine-color-green-6)" style={{ flex: 'none' }} />}
       {saved && (missing > 0 || needsHttps) && <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />}
       {saved && (
         <Text size="xs" c="dimmed">

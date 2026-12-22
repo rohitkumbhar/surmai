@@ -45,7 +45,7 @@
 /* One traveler: who, how to reach them, actions; their documents underneath */
 .traveller {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: rem(30px) minmax(0, 1fr) auto;
   grid-template-areas:
     'avatar main actions'
     '. documents documents';
@@ -225,14 +225,14 @@
 /* The directory: travelers listed beside the one open, as in the site settings */
 .layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: rem(280px) minmax(0, 1fr);
   gap: var(--mantine-spacing-md);
   align-items: start;
 }
 
 .sidebar {
   position: sticky;
-  top: calc(52px + var(--mantine-spacing-md));
+  top: calc(rem(52px) + var(--mantine-spacing-md));
   display: grid;
   gap: 6px;
   padding: 6px;
@@ -240,6 +240,7 @@
 
 .sidebarHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 4px 4px 0 10px;
@@ -366,7 +367,7 @@
 /* Other IDs: a tile each, the name of the ID above its value, set apart from the passports */
 .idGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(rem(210px), 1fr));
   gap: 6px;
   margin: 0;
 }

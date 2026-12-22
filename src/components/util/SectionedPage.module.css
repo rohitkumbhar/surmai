@@ -1,13 +1,13 @@
 .layout {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: rem(232px) minmax(0, 1fr);
   gap: var(--mantine-spacing-md);
   align-items: start;
 }
 
 .sidebar {
   position: sticky;
-  top: calc(52px + var(--mantine-spacing-md));
+  top: calc(rem(52px) + var(--mantine-spacing-md));
 }
 
 .content {

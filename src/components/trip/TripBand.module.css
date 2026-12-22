@@ -1,8 +1,8 @@
 .band {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-  grid-template-areas: 'swatch text actions';
-  gap: var(--mantine-spacing-md);
+  /* The actions move below the text when they would squeeze it */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   align-items: center;
   padding: 10px 12px;
   margin-bottom: var(--mantine-spacing-sm);
@@ -12,7 +12,8 @@
   box-shadow: var(--mantine-shadow-xs);
 
   @media (max-width: $mantine-breakpoint-sm) {
-    grid-template-columns: 40px minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: rem(40px) minmax(0, 1fr);
     grid-template-areas:
       'swatch text'
       'actions actions';
@@ -23,6 +24,7 @@
 
 .swatch {
   grid-area: swatch;
+  flex: none;
   width: 52px;
   height: 52px;
   border-radius: var(--mantine-radius-md);
@@ -35,6 +37,7 @@
 
 .text {
   grid-area: text;
+  flex: 1 1 14rem;
   min-width: 0;
   display: grid;
   gap: 2px;

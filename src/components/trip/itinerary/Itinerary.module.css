@@ -1,6 +1,6 @@
 .layout {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: rem(180px) minmax(0, 1fr);
   gap: var(--mantine-spacing-md);
   align-items: start;
   margin-top: var(--mantine-spacing-sm);
@@ -89,7 +89,7 @@
   border-radius: var(--mantine-radius-lg);
   box-shadow: var(--mantine-shadow-xs);
   overflow: hidden;
-  scroll-margin-top: calc(var(--app-shell-header-height, 48px) + 64px);
+  scroll-margin-top: calc(var(--app-shell-header-height, 48px) + rem(64px));
 
   &[data-today] {
     border-color: var(--mantine-primary-color-filled);
@@ -108,7 +108,7 @@
   margin: 0;
   font-size: var(--mantine-font-size-md);
   font-weight: 700;
-  scroll-margin-top: calc(var(--app-shell-header-height, 48px) + 64px);
+  scroll-margin-top: calc(var(--app-shell-header-height, 48px) + rem(64px));
 }
 
 .nothing {
@@ -135,7 +135,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 72px 28px minmax(0, 1fr) auto;
+  grid-template-columns: rem(72px) rem(28px) minmax(0, 1fr) auto;
   gap: 10px;
   align-items: start;
   padding: 8px 14px;
@@ -146,7 +146,7 @@
   }
 
   @media (max-width: $mantine-breakpoint-sm) {
-    grid-template-columns: 58px 28px minmax(0, 1fr);
+    grid-template-columns: rem(58px) rem(28px) minmax(0, 1fr);
     padding: 8px 10px;
   }
 }
