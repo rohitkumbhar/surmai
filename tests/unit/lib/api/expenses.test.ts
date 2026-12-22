@@ -70,13 +70,13 @@ describe('expense summaries', () => {
     expect(client.pb.send).toHaveBeenCalledWith('/api/surmai/trip/t1/expenses/summary', { method: 'GET' });
   });
 
-  it("asks for the trips that start in a year, from the browser's midnight", async () => {
+  it('asks for the trips whose first day is in a year', async () => {
     await api.getExpenseSummaryForYear('2026');
 
     const [path, options] = client.pb.send.mock.calls.at(-1) as unknown as [string, { query: Record<string, string> }];
     expect(path).toBe('/api/surmai/expenses/summary');
-    expect(new Date(options.query.tripStartFrom).getTime()).toBe(new Date('2026-01-01T00:00:00').getTime());
-    expect(new Date(options.query.tripStartTo).getTime()).toBe(new Date('2027-01-01T00:00:00').getTime());
+    expect(options.query.tripStartFrom).toBe('2026-01-01');
+    expect(options.query.tripStartTo).toBe('2027-01-01');
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { watchForUpdates } from '@src/lib/offline/appUpdates';
+import { reloadWhenIdle, watchActivity, watchForUpdates } from '@src/lib/offline/appUpdates';
 
 const swUrl = '/sw.js';
 
@@ -87,5 +87,77 @@ describe('watchForUpdates', () => {
     window.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
     expect(r.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('reloading into a new version', () => {
+  let activity: ReturnType<typeof watchActivity>;
+  const reload = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reload.mockClear();
+    document.body.innerHTML = '<main></main>';
+    activity = watchActivity();
+  });
+
+  afterEach(() => {
+    activity.stop();
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  const add = (html: string) => {
+    document.querySelector('main')!.innerHTML = html;
+  };
+  const type = (selector: string) =>
+    document.querySelector(selector)!.dispatchEvent(new Event('input', { bubbles: true }));
+
+  it('happens at once when nothing is being done', () => {
+    reloadWhenIdle(activity.busy, reload);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a half-filled form, however long it is left', async () => {
+    add('<form><input /></form>');
+    type('input');
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    reloadWhenIdle(activity.busy, reload);
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(reload).not.toHaveBeenCalled();
+
+    // Saved or cancelled
+    add('');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a choice made in a form without typing', () => {
+    add('<form><button type="button">Pick a date</button></form>');
+    document.querySelector('button')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    vi.advanceTimersByTime(60_000);
+    expect(activity.busy()).toBe(true);
+  });
+
+  it('waits for an open dialog', async () => {
+    add('<div role="dialog">Delete trip?</div>');
+    reloadWhenIdle(activity.busy, reload);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    add('');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until the page has been left alone for a moment', async () => {
+    document.querySelector('main')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    reloadWhenIdle(activity.busy, reload);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

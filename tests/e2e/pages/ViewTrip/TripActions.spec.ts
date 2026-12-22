@@ -98,6 +98,34 @@ test.describe('Trip actions', () => {
     expect(trips.totalItems).toBe(0);
   });
 
+  // Losing and finding the server renders the whole app again. The open dialog
+  // has to go on working with the page behind it.
+  test('leaves the deleted trip when the connection dropped while confirming', async ({
+    page,
+    context,
+    user,
+    createTrip,
+    signIn,
+  }) => {
+    const trip = await createTrip({ name: `Doomed ${unique()}` });
+
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await openActions(page, 'Delete');
+    await expect(page.getByText('This action cannot be undone.')).toBeVisible();
+
+    // A page nobody is using notices at its next check of the server
+    const chip = page.locator('header').getByText('Offline');
+    await context.setOffline(true);
+    await expect(chip).toBeVisible({ timeout: 20_000 });
+    await context.setOffline(false);
+    await expect(chip).toBeHidden({ timeout: 20_000 });
+
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('No upcoming trips.')).toBeVisible();
+    await expect(page.locator('#app-header').getByText(trip.name)).toBeHidden();
+  });
+
   test('keeps the trip when the deletion is cancelled', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip({ name: `Spared ${unique()}` });
 

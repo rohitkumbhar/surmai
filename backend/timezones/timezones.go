@@ -11,6 +11,7 @@ package timezones
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -59,6 +60,17 @@ func Fields(collection string) []string {
 		return []string{"timezone"}
 	}
 	return nil
+}
+
+// WorkedOut reports whether field of a booking is one Surmai fills in by
+// itself, rather than something a person chose: the sources, and any zone
+// nobody picked.
+func WorkedOut(record *core.Record, field string) bool {
+	zones := Fields(record.Collection().Name)
+	if zones == nil {
+		return false
+	}
+	return field == SourceField || (slices.Contains(zones, field) && Sources(record)[field] != Picked)
 }
 
 // Finder finds the zone at a point, as tzf.F does.
@@ -167,6 +179,12 @@ func Sources(record *core.Record) map[string]Source {
 // nothing is found now is cleared, unless keepSet is true. It reports whether
 // anything changed.
 func (r *Resolver) Apply(record *core.Record, keepSet bool) bool {
+	return r.applyTo(record, keepSet, func(string, Source) bool { return true })
+}
+
+// applyTo is Apply for the zone fields that want says yes to, given each
+// field's name and current source ("" when it was never worked out).
+func (r *Resolver) applyTo(record *core.Record, keepSet bool, want func(field string, source Source) bool) bool {
 	fields := Fields(record.Collection().Name)
 	if fields == nil || record.Collection().Fields.GetByName(SourceField) == nil {
 		return false
@@ -177,7 +195,7 @@ func (r *Resolver) Apply(record *core.Record, keepSet bool) bool {
 	changed := false
 	for _, field := range fields {
 		current := record.GetString(field)
-		if sources[field] == Picked {
+		if sources[field] == Picked || !want(field, sources[field]) {
 			continue
 		}
 		zone := resolved[field]
@@ -203,6 +221,33 @@ func (r *Resolver) Apply(record *core.Record, keepSet bool) bool {
 		record.Set(SourceField, sources)
 	}
 	return changed
+}
+
+// inputs gives what the zone of a field is worked out from, besides the
+// trip's destinations, for telling whether it has to be worked out again.
+func inputs(record *core.Record, field string) string {
+	metadata := map[string]any{}
+	_ = json.Unmarshal([]byte(record.GetString("metadata")), &metadata)
+	values := []any{record.GetString("trip"), metadata["place"]}
+	switch field {
+	case "departureTimezone":
+		values = append(values, record.GetString("type"), record.GetString("origin"), metadata["origin"])
+	case "arrivalTimezone":
+		values = append(values, record.GetString("type"), record.GetString("destination"), metadata["destination"])
+	default:
+		values = append(values, record.GetString("name"))
+	}
+	encoded, _ := json.Marshal(values)
+	return string(encoded)
+}
+
+// known reports whether source is one Surmai writes.
+func known(source Source) bool {
+	switch source {
+	case Picked, Place, Coordinates, Airport, Destination, Unknown:
+		return true
+	}
+	return false
 }
 
 // fromPlace gives the zone saved with a place or airport, or the zone at its

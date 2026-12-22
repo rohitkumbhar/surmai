@@ -1,4 +1,5 @@
 /// <reference types="vite-plugin-pwa/react" />
+import { useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 /*
@@ -7,13 +8,17 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
   app checks for a new version whenever it is looked at again, comes back
   online, and once an hour. The service worker is in autoUpdate mode: when a
   new version is found it takes over and the page reloads, once, with nothing
-  to click. Changes made offline are kept on the device and sent after.
+  to click. It waits until nothing typed would be lost. Changes made offline
+  are kept on the device and sent after.
 
   This is vite-plugin-pwa's own update helper and its periodic check, see
   https://vite-pwa-org.netlify.app/guide/periodic-sw-updates
 */
 
 const CHECK_EVERY_MS = 60 * 60 * 1000;
+
+/** How long the page has to be left alone before it reloads by itself. */
+const IDLE_MS = 5000;
 
 /**
  * Starts checking for a new version of the app. Gives a function that stops.
@@ -51,13 +56,68 @@ export const watchForUpdates = (swUrl: string, registration: ServiceWorkerRegist
   };
 };
 
+/**
+ * Notes what is being worked on, from the moment the app starts. Gives a
+ * function telling whether a reload now would lose or interrupt something: a
+ * dialog is open, a field or form that was used is still on the page, or the
+ * page was touched a moment ago.
+ */
+export const watchActivity = () => {
+  const used = new Set<Element>();
+  let lastTouch = -Infinity;
+
+  const note = (event: Event) => {
+    lastTouch = Date.now();
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+    if (event.type === 'input' || event.type === 'change') {
+      used.add(event.target);
+    }
+    // Selects, date pickers and switches do not all send input events
+    const form = event.target.closest('form');
+    if (form) {
+      used.add(form);
+    }
+  };
+  const events = ['pointerdown', 'keydown', 'input', 'change'];
+  events.forEach((name) => document.addEventListener(name, note, true));
+
+  const busy = () => {
+    // Saved, cancelled or left: the element has gone with its form or page
+    used.forEach((element) => element.isConnected || used.delete(element));
+    return used.size > 0 || document.querySelector('[role="dialog"]') !== null || Date.now() - lastTouch < IDLE_MS;
+  };
+  const stop = () => events.forEach((name) => document.removeEventListener(name, note, true));
+
+  return { busy, stop };
+};
+
+/** Reloads as soon as the page is not busy, which is usually at once. */
+export const reloadWhenIdle = (busy: () => boolean, reload: () => void) => {
+  if (!busy()) {
+    reload();
+    return;
+  }
+  const timer = setInterval(() => {
+    if (!busy()) {
+      clearInterval(timer);
+      reload();
+    }
+  }, 1000);
+};
+
 /** Keeps the app the version the server serves. */
 export const useAppUpdates = () => {
+  const [activity] = useState(watchActivity);
   useRegisterSW({
     onRegisteredSW(swUrl, registration) {
       if (registration) {
         watchForUpdates(swUrl, registration);
       }
+    },
+    onNeedReload() {
+      reloadWhenIdle(activity.busy, () => window.location.reload());
     },
   });
 };

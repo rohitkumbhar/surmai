@@ -1,11 +1,9 @@
 import dayjs from 'dayjs';
-import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
 
 import type { Dayjs } from 'dayjs';
 
 dayjs.extend(utc);
-dayjs.extend(timezone);
 
 /*
   The one place the web app reads, writes and converts booking times.
@@ -60,8 +58,26 @@ export const fromStored = (value: string | undefined | null): string | undefined
   return wall.isValid() ? wall.format(WALL_FORMAT) : undefined;
 };
 
-/** The UTC offset in minutes in zone at an instant. */
-const offsetAt = (ms: number, zone: string) => dayjs(ms).tz(zone).utcOffset();
+/**
+ * The UTC offset in milliseconds in zone at an instant, from the browser's own
+ * time zone data. dayjs works it out through the browser's local clock, which
+ * is an hour off inside that clock's own spring-forward gap.
+ */
+const offsetAt = (ms: number, zone: string) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(ms);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const wall = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
+  return wall - Math.floor(ms / 1000) * 1000;
+};
 
 const isZone = (zone: string | undefined): zone is string => {
   if (!zone) {
@@ -94,13 +110,12 @@ export const instant = (value: string | undefined | null, zone: string | undefin
     return undefined;
   }
   const wallMs = wall.valueOf();
-  const wallText = wall.format(WALL_FORMAT);
 
   // The offsets a day either side are the offsets before and after any
   // change near this time.
-  const early = wallMs - offsetAt(wallMs - DAY_MS, zone) * 60_000;
-  const late = wallMs - offsetAt(wallMs + DAY_MS, zone) * 60_000;
-  const fits = (ms: number) => dayjs(ms).tz(zone).format(WALL_FORMAT) === wallText;
+  const early = wallMs - offsetAt(wallMs - DAY_MS, zone);
+  const late = wallMs - offsetAt(wallMs + DAY_MS, zone);
+  const fits = (ms: number) => ms + offsetAt(ms, zone) === wallMs;
 
   let chosen = early;
   if (fits(early) && fits(late)) {
@@ -110,7 +125,7 @@ export const instant = (value: string | undefined | null, zone: string | undefin
   }
   // Otherwise it is in the gap, and the offset from before the change moves
   // it forward by the gap.
-  return dayjs(chosen).tz(zone);
+  return dayjs(chosen);
 };
 
 /**

@@ -290,3 +290,60 @@ func TestDaysOfATrip(t *testing.T) {
 		t.Fatalf("from legacy dates: got %s to %s, %v", first, last, ok)
 	}
 }
+
+// Renaming a trip sends its days and the browser's own midnights again. The
+// days stay as sent, wherever the browser is and whatever the profile says.
+func TestDaysSentAgainAreKept(t *testing.T) {
+	for _, tc := range []struct{ profile, browser string }{
+		{"", "Pacific/Pago_Pago"}, {"America/New_York", "Pacific/Pago_Pago"}, {"", "Pacific/Kiritimati"},
+		{"Europe/Paris", "Pacific/Chatham"}, {"America/New_York", "Asia/Tokyo"},
+	} {
+		t.Run(tc.profile+" in "+tc.browser, func(t *testing.T) {
+			app := testutil.NewApp(t)
+			user := testutil.CreateUser(t, app, "user@example.com")
+			user.Set("timezone", tc.profile)
+			if err := app.Save(user); err != nil {
+				t.Fatal(err)
+			}
+			trip := testutil.CreateTrip(t, app, user, map[string]any{
+				"startDay": "2027-04-10 00:00:00.000Z", "endDay": "2027-04-14 00:00:00.000Z",
+			})
+			client := testutil.NewClient(t, app)
+			start, end := editForm(zone(t, tc.browser))
+			for _, name := range []string{"One", "Two", "Three"} {
+				body := `{"name":"` + name + `","startDay":"2027-04-10T00:00:00Z","endDay":"2027-04-14T00:00:00Z",` +
+					`"startDate":"` + start.Format(time.RFC3339Nano) + `","endDate":"` + end.Format(time.RFC3339Nano) + `"}`
+				recorder := client.Request(http.MethodPatch, "/api/collections/trips/records/"+trip.Id, body, user)
+				if recorder.Code != http.StatusOK {
+					t.Fatalf("rename returned %d: %s", recorder.Code, testutil.Body(t, recorder))
+				}
+				expectDays(t, app, trip.Id, firstDay, lastDay, tripdates.Picked)
+			}
+		})
+	}
+}
+
+// How the days were found is the server's to say, and an older app that moves
+// a trip is not mistaken for one that picked days.
+func TestAClientCannotSetTheDaysSource(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "paris@example.com")
+	user.Set("timezone", "Europe/Paris")
+	if err := app.Save(user); err != nil {
+		t.Fatal(err)
+	}
+	start, end := editForm(zone(t, "Europe/Paris"))
+	trip := testutil.CreateTrip(t, app, user, map[string]any{"startDate": start, "endDate": end})
+	client := testutil.NewClient(t, app)
+
+	for i, source := range []string{`,"daysSource":"zzz"`, `,"daysSource":"picked"`, ""} {
+		by := i + 1
+		body := `{"startDate":"` + start.AddDate(0, 0, by).Format(time.RFC3339Nano) +
+			`","endDate":"` + end.AddDate(0, 0, by).Format(time.RFC3339Nano) + `"` + source + `}`
+		recorder := client.Request(http.MethodPatch, "/api/collections/trips/records/"+trip.Id, body, user)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("update returned %d: %s", recorder.Code, testutil.Body(t, recorder))
+		}
+		expectDays(t, app, trip.Id, firstDay.AddDate(0, 0, by), lastDay.AddDate(0, 0, by), tripdates.Zone)
+	}
+}

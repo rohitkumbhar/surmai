@@ -4,15 +4,13 @@ import (
 	"encoding/json"
 	"sort"
 
+	"backend/localtime"
+
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 var bookingCollections = []string{"transportations", "lodgings", "activities"}
-
-// The fields Resolve reads, besides the trip's destinations. A zone only
-// needs working out again when one of them changes.
-var placeFields = []string{"metadata", "origin", "destination", "type", "name", "trip"}
 
 // BindHooks keeps booking zones up to date however a booking is saved: by
 // the app, an older app still in someone's browser, an offline device, the
@@ -22,21 +20,21 @@ func BindHooks(app core.App, finder Finder) {
 	BindBackfill(app, finder)
 	for _, name := range bookingCollections {
 		app.OnRecordCreate(name).BindFunc(func(e *core.RecordEvent) error {
-			markChangedZonesPicked(e.Record, true)
+			readClientZones(e.Record)
 			resolver := &Resolver{App: e.App, Finder: finder}
 			resolver.Apply(e.Record, true)
 			return e.Next()
 		})
 		app.OnRecordUpdate(name).BindFunc(func(e *core.RecordEvent) error {
-			markChangedZonesPicked(e.Record, false)
+			readClientZones(e.Record)
 			resolver := &Resolver{App: e.App, Finder: finder}
-			switch {
-			case len(Sources(e.Record)) == 0:
-				// Saved before the backfill reached it
-				resolver.Apply(e.Record, true)
-			case placeChanged(e.Record):
-				resolver.Apply(e.Record, false)
-			}
+			// Never worked out, or cleared: keep a zone that is there
+			resolver.applyTo(e.Record, true, func(_ string, source Source) bool { return source == "" })
+			// The end of the booking this zone is for has changed
+			original := e.Record.Original()
+			resolver.applyTo(e.Record, false, func(field string, _ Source) bool {
+				return inputs(e.Record, field) != inputs(original, field)
+			})
 			return e.Next()
 		})
 	}
@@ -52,26 +50,29 @@ func BindHooks(app core.App, finder Finder) {
 	})
 }
 
-// markChangedZonesPicked records a zone set directly, by a client that knows
-// about zones, as picked, so that Surmai keeps it. On create any zone given
-// counts; on update, a zone that differs from the stored one.
-func markChangedZonesPicked(record *core.Record, created bool) {
-	fields := Fields(record.Collection().Name)
+// readClientZones reads the zones a client set. A valid zone counts as picked,
+// so that Surmai keeps it, unless the client says how it was found, as a trip
+// import does. A zone that was cleared, or is not one, is not a choice: its
+// source is dropped, so that it is worked out again.
+func readClientZones(record *core.Record) {
 	if record.Collection().Fields.GetByName(SourceField) == nil {
 		return
 	}
-	sources := Sources(record)
-	original := Sources(record.Original())
+	original := record.Original()
+	sources, before := Sources(record), Sources(original)
 	changed := false
-	for _, field := range fields {
+	for _, field := range Fields(record.Collection().Name) {
 		zone := record.GetString(field)
-		set := created && zone != ""
-		if !created {
-			set = zone != record.Original().GetString(field)
+		if zone != "" && !localtime.Valid(zone) {
+			record.Set(field, "")
+			zone = ""
 		}
-		// A client that gave its own source for the zone, as a trip import
-		// does, is taken at its word.
-		if set && sources[field] == original[field] && sources[field] != Picked {
+		source, had := sources[field]
+		switch {
+		case had && !known(source), zone == "" && had && source != Unknown:
+			delete(sources, field)
+			changed = true
+		case zone != "" && zone != original.GetString(field) && source == before[field] && source != Picked:
 			sources[field] = Picked
 			changed = true
 		}
@@ -81,21 +82,9 @@ func markChangedZonesPicked(record *core.Record, created bool) {
 	}
 }
 
-func placeChanged(record *core.Record) bool {
-	original := record.Original()
-	for _, field := range placeFields {
-		if record.Collection().Fields.GetByName(field) == nil {
-			continue
-		}
-		if original.GetString(field) != record.GetString(field) {
-			return true
-		}
-	}
-	return false
-}
-
-// refreshTrip works the zones of a trip's bookings out again, after its
-// destinations changed.
+// refreshTrip works out again the zones that came from a trip's destinations,
+// or that nothing gave, after its destinations changed. A zone that came from
+// the booking's own place or airport does not depend on them.
 func (r *Resolver) refreshTrip(app core.App, tripId string) {
 	for _, name := range bookingCollections {
 		records, err := app.FindAllRecords(name, dbx.HashExp{"trip": tripId})
@@ -103,7 +92,10 @@ func (r *Resolver) refreshTrip(app core.App, tripId string) {
 			continue
 		}
 		for _, record := range records {
-			if r.Apply(record, false) {
+			fromTrip := func(_ string, source Source) bool {
+				return source == Destination || source == Unknown || source == ""
+			}
+			if r.applyTo(record, false, fromTrip) {
 				if err := persist(app, record); err != nil {
 					app.Logger().Error("Could not update a booking's time zone", "collection", name, "id", record.Id, "error", err)
 				}
@@ -139,6 +131,9 @@ type Report struct {
 	Found map[string]map[Source]int `json:"found"`
 	// Unknown lists the bookings left with a floating time, by collection.
 	Unknown map[string][]string `json:"unknown"`
+	// Failed is how many bookings could not be saved, and are tried again on
+	// the next start.
+	Failed int `json:"failed"`
 }
 
 // Backfill works out the zones of bookings saved before Surmai kept them. It
@@ -178,7 +173,8 @@ func Backfill(app core.App, finder Finder, dryRun bool) (Report, error) {
 				continue
 			}
 			report.Checked[name]++
-			if !resolver.Apply(record, true) {
+			unsought := func(_ string, source Source) bool { return source == "" }
+			if !resolver.applyTo(record, true, unsought) {
 				continue
 			}
 			unknown := false
@@ -200,7 +196,10 @@ func Backfill(app core.App, finder Finder, dryRun bool) (Report, error) {
 				continue
 			}
 			if err := persist(app, record); err != nil {
-				return report, err
+				// One bad booking must not keep the rest from getting zones;
+				// the next start tries it again
+				app.Logger().Error("Could not save a booking's time zone", "collection", name, "id", record.Id, "error", err)
+				report.Failed++
 			}
 		}
 		sort.Strings(report.Unknown[name])
@@ -230,7 +229,7 @@ func BindBackfill(app core.App, finder Finder) {
 				unknown += len(ids)
 			}
 			se.App.Logger().Info("Worked out the time zones of bookings",
-				"checked", report.Checked, "found", report.Found, "bookingsWithFloatingTimes", unknown)
+				"checked", report.Checked, "found", report.Found, "bookingsWithFloatingTimes", unknown, "failed", report.Failed)
 		}
 		return se.Next()
 	})

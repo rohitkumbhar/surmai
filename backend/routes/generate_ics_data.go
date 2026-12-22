@@ -106,14 +106,10 @@ func createActivityEvent(cal *ics.Calendar, activity *bt.Activity, trip *bt.Trip
 		timezoneAvailable = false
 	}
 
-	startDate := applyActualTimezone(activity.StartDate.Time(), placeTz)
-	activityEvent.SetStartAt(startDate)
-
 	if activity.EndDate.IsZero() {
-		activityEvent.SetEndAt(startDate.Add(1 * time.Hour))
+		setEventStart(activityEvent, activity.StartDate.Time(), placeTz, time.Hour)
 	} else {
-		endDate := applyActualTimezone(activity.EndDate.Time(), placeTz)
-		activityEvent.SetEndAt(endDate)
+		setEventTimes(activityEvent, activity.StartDate.Time(), placeTz, activity.EndDate.Time(), placeTz)
 	}
 
 	return timezoneAvailable
@@ -141,9 +137,7 @@ func createLodgingEvent(cal *ics.Calendar, lodging *bt.Lodging, trip *bt.Trip, e
 		lodgingDescription = "Travellers: " + strings.Join(travellerNames, ", ")
 	}
 
-	checkInTime := applyActualTimezone(lodging.StartDate.Time(), placeTz)
-	checkInEvent.SetStartAt(checkInTime)
-	checkInEvent.SetEndAt(checkInTime.Add(30 * time.Minute))
+	setEventStart(checkInEvent, lodging.StartDate.Time(), placeTz, 30*time.Minute)
 	checkInEvent.SetSummary(fmt.Sprintf("Check-in: %s", lodging.Name))
 	checkInEvent.SetLocation(lodging.Address)
 	if lodgingDescription != "" {
@@ -174,9 +168,7 @@ func createLodgingEvent(cal *ics.Calendar, lodging *bt.Lodging, trip *bt.Trip, e
 	checkOutEvent.SetCreatedTime(time.Now())
 	checkOutEvent.SetDtStampTime(time.Now())
 
-	checkOutTime := applyActualTimezone(lodging.EndDate.Time(), placeTz)
-	checkOutEvent.SetStartAt(checkOutTime)
-	checkOutEvent.SetEndAt(checkOutTime.Add(30 * time.Minute))
+	setEventStart(checkOutEvent, lodging.EndDate.Time(), placeTz, 30*time.Minute)
 	checkOutEvent.SetSummary(fmt.Sprintf("Check-out: %s", lodging.Name))
 	checkOutEvent.SetLocation(lodging.Address)
 	checkOutEvent.SetURL(e.App.Settings().Meta.AppURL + "/trips/" + trip.Id)
@@ -208,20 +200,11 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 	originAddress := metadata["originAddress"]
 	destinationAddress := metadata["destinationAddress"]
 
-	departureTz := transportation.DepartureTimezone
-	if departureTz == "" {
+	departureTz, arrivalTz := transportation.DepartureTimezone, transportation.ArrivalTimezone
+	if departureTz == "" || arrivalTz == "" {
 		timezoneAvailable = false
 	}
-
-	departureTime := applyActualTimezone(transportation.Departure.Time(), departureTz)
-	transportEvent.SetStartAt(departureTime)
-
-	arrivalTz := transportation.ArrivalTimezone
-	if arrivalTz == "" {
-		timezoneAvailable = false
-	}
-	arrivalTime := applyActualTimezone(transportation.Arrival.Time(), arrivalTz)
-	transportEvent.SetEndAt(arrivalTime)
+	setEventTimes(transportEvent, transportation.Departure.Time(), departureTz, transportation.Arrival.Time(), arrivalTz)
 
 	eventDescription := make([]string, 0)
 
@@ -247,7 +230,7 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 	}
 
 	if transportation.Type == "rental_car" {
-		days := int64(arrivalTime.Sub(departureTime).Hours() / 24.0)
+		days := int64(transportation.Arrival.Time().Sub(transportation.Departure.Time()).Hours() / 24.0)
 		summary := fmt.Sprintf("Car Rental for %d day(s)", days)
 		transportEvent.SetSummary(summary)
 		transportEvent.SetLocation(transportation.Origin)
@@ -317,11 +300,39 @@ func getTravellerNames(app core.App, travellerIds []string) []string {
 	return names
 }
 
-// applyActualTimezone turns a stored local time into the instant it is in
-// the booking's zone. A time without a known zone is exported as stored.
-func applyActualTimezone(t time.Time, timeZone string) time.Time {
-	if instant, ok := localtime.Instant(t, timeZone); ok {
-		return instant.UTC()
+// floatingLayout is an iCalendar time without a Z or a TZID, which calendar
+// apps show as it is, wherever they are (RFC 5545, 3.3.5).
+const floatingLayout = "20060102T150405"
+
+// setEventTimes sets when an event starts and ends from two stored local times
+// and their zones. With both zones known they are instants. Otherwise both stay
+// floating: an instant next to a floating time would give the event a wrong
+// length, or an end before its start.
+func setEventTimes(event *ics.VEvent, start time.Time, startZone string, end time.Time, endZone string) {
+	from, startKnown := localtime.Instant(start, startZone)
+	to, endKnown := localtime.Instant(end, endZone)
+	if startKnown && endKnown {
+		event.SetStartAt(from)
+		if to.After(from) {
+			event.SetEndAt(to)
+		}
+		return
 	}
-	return t
+
+	event.SetProperty(ics.ComponentPropertyDtStart, localtime.Wall(start).Format(floatingLayout))
+	// Going west, clocks can show an arrival before the departure. An event
+	// may not end before it starts, so it then has only its start.
+	if end.After(start) {
+		event.SetProperty(ics.ComponentPropertyDtEnd, localtime.Wall(end).Format(floatingLayout))
+	}
+}
+
+// setEventStart is setEventTimes for an event that lasts a set time.
+func setEventStart(event *ics.VEvent, start time.Time, zone string, length time.Duration) {
+	if instant, ok := localtime.Instant(start, zone); ok {
+		event.SetStartAt(instant)
+		event.SetEndAt(instant.Add(length))
+		return
+	}
+	setEventTimes(event, start, "", start.Add(length), "")
 }

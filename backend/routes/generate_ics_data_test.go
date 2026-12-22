@@ -180,10 +180,10 @@ func TestCalendarGivesAnActivityWithoutAnEndDateAnHour(t *testing.T) {
 
 	ics, _ := calendarFor(t, app, trip, owner)
 
-	if !strings.Contains(ics, "DTSTART:20260602T090000Z") {
+	if !strings.Contains(ics, "DTSTART:20260602T090000\n") {
 		t.Errorf("calendar is missing the activity start\n%s", ics)
 	}
-	if !strings.Contains(ics, "DTEND:20260602T100000Z") {
+	if !strings.Contains(ics, "DTEND:20260602T100000\n") {
 		t.Errorf("an activity without an end date should last an hour\n%s", ics)
 	}
 }
@@ -337,5 +337,44 @@ func TestCalendarUsesTheZoneOfACarRentalsPlace(t *testing.T) {
 	}
 	if !payload.AllTimezonesAvailable {
 		t.Error("the rental has a zone at each end")
+	}
+}
+
+// A journey with a zone at only one end keeps its length: both times stay
+// floating, rather than pairing an instant with a local time.
+func TestCalendarKeepsTheLengthOfAJourneyWithOneKnownZone(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{
+		"destinations": []map[string]any{{"id": "t", "name": "Tokyo", "timezone": "Asia/Tokyo"}},
+	})
+	testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"type": "train", "origin": "Kyoto Station", "destination": "Tokyo", "trip": trip.Id,
+		"departureTime": "2027-01-12 09:00:00.000Z", "arrivalTime": "2027-01-12 11:15:00.000Z",
+	})
+
+	ics, payload := calendarFor(t, app, trip, owner)
+	if !strings.Contains(ics, "DTSTART:20270112T090000\n") || !strings.Contains(ics, "DTEND:20270112T111500\n") {
+		t.Errorf("the journey is not 09:00 to 11:15\n%s", ics)
+	}
+	if payload.AllTimezonesAvailable {
+		t.Error("the departure has no zone")
+	}
+}
+
+// Without zones, a flight that crosses the date line can arrive before it
+// leaves on the clock. An event may not end before it starts.
+func TestCalendarNeverEndsAnEventBeforeItStarts(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	trip := testutil.CreateTrip(t, app, owner, nil)
+	testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"type": "flight", "origin": "NRT", "destination": "HNL", "trip": trip.Id,
+		"departureTime": "2027-01-12 21:00:00.000Z", "arrivalTime": "2027-01-12 09:00:00.000Z",
+	})
+
+	ics, _ := calendarFor(t, app, trip, owner)
+	if !strings.Contains(ics, "DTSTART:20270112T210000\n") || strings.Contains(ics, "DTEND:20270112T09") {
+		t.Errorf("unexpected flight times\n%s", ics)
 	}
 }

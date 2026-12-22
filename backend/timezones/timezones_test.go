@@ -335,3 +335,97 @@ func TestTheServerBackfillsBeforeServing(t *testing.T) {
 
 	expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Destination)
 }
+
+// Zones that came with an archive are not lost on an instance without the
+// airport list when the trip's destinations change: they do not depend on
+// the destinations, and nothing better is known.
+func TestAnImportedZoneSurvivesANewDestination(t *testing.T) {
+	app, trip := newTrip(t)
+	flight := testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"trip": trip.Id, "type": "flight", "origin": "JFK", "destination": "CDG",
+		"departureTime": "2027-01-12 09:00:00.000Z", "arrivalTime": "2027-01-12 21:15:00.000Z",
+		"departureTimezone": "America/New_York", "arrivalTimezone": "Europe/Paris",
+		"timezoneSource": map[string]any{"departureTimezone": "airport", "arrivalTimezone": "airport"},
+	})
+
+	trip = reload(t, app, trip)
+	trip.Set("destinations", []map[string]any{lyon()})
+	if err := app.Save(trip); err != nil {
+		t.Fatal(err)
+	}
+	flight = reload(t, app, flight)
+	expectZone(t, flight, "departureTimezone", "America/New_York", timezones.Airport)
+	expectZone(t, flight, "arrivalTimezone", "Europe/Paris", timezones.Airport)
+
+	// Changing one end works that end out again and leaves the other alone
+	flight.Set("destination", "XXX")
+	if err := app.Save(flight); err != nil {
+		t.Fatal(err)
+	}
+	flight = reload(t, app, flight)
+	expectZone(t, flight, "departureTimezone", "America/New_York", timezones.Airport)
+	expectZone(t, flight, "arrivalTimezone", "", timezones.Unknown)
+}
+
+// Clearing a zone, or sending something that is not one, is not a choice.
+func TestOnlyAValidZoneCountsAsPicked(t *testing.T) {
+	app, trip := newTrip(t, paris())
+	activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+		"trip": trip.Id, "name": "Cooking class", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		"timezone": "Not/AZone",
+	})
+	expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Destination)
+
+	for _, step := range []struct {
+		set, zone string
+		source    timezones.Source
+	}{
+		{"Europe/London", "Europe/London", timezones.Picked},
+		{"", "Europe/Paris", timezones.Destination},
+		{"nonsense", "Europe/Paris", timezones.Destination},
+	} {
+		activity = reload(t, app, activity)
+		activity.Set("timezone", step.set)
+		if err := app.Save(activity); err != nil {
+			t.Fatal(err)
+		}
+		expectZone(t, reload(t, app, activity), "timezone", step.zone, step.source)
+	}
+
+	// Nor is a source Surmai does not know
+	activity = reload(t, app, activity)
+	activity.Set("timezoneSource", map[string]any{"timezone": "zzz"})
+	if err := app.Save(activity); err != nil {
+		t.Fatal(err)
+	}
+	if got := timezones.Sources(reload(t, app, activity))["timezone"]; got == "zzz" {
+		t.Errorf("source = %s", got)
+	}
+}
+
+// One booking that cannot be saved does not keep the rest from their zones.
+func TestBackfillCarriesOnAfterAFailure(t *testing.T) {
+	app, trip := newTrip(t, paris())
+	var bookings []*core.Record
+	for _, name := range []string{"First", "Broken", "Last"} {
+		booking := testutil.CreateRecord(t, app, "activities", map[string]any{
+			"trip": trip.Id, "name": name, "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		})
+		legacy(t, app, booking)
+		bookings = append(bookings, booking)
+	}
+	if _, err := app.DB().NewQuery(`CREATE TRIGGER broken BEFORE UPDATE ON activities WHEN OLD.name = 'Broken'
+		BEGIN SELECT RAISE(FAIL, 'broken'); END`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := timezones.Backfill(app, testutil.TimezoneFinder(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Failed != 1 {
+		t.Errorf("failed = %d, want 1", report.Failed)
+	}
+	expectZone(t, reload(t, app, bookings[0]), "timezone", "Europe/Paris", timezones.Destination)
+	expectZone(t, reload(t, app, bookings[2]), "timezone", "Europe/Paris", timezones.Destination)
+}

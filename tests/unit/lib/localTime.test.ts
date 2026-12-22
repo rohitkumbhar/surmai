@@ -81,6 +81,37 @@ describe('instant', () => {
   });
 });
 
+describe('instant, in a browser whose own clocks are changing', () => {
+  // Hour by hour over the days New York and London change their clocks, read in
+  // a browser there and in one that never changes them
+  it.each([
+    ['America/New_York', '2027-03-12'],
+    ['Europe/London', '2027-03-26'],
+    ['America/Havana', '2027-03-12'],
+  ])('gives the same answers in %s as in UTC', (browser, from) => {
+    const zones = [
+      'America/New_York',
+      'Europe/London',
+      'Europe/Paris',
+      'Asia/Kathmandu',
+      'Asia/Tokyo',
+      'America/Havana',
+    ];
+    const start = Date.parse(`${from}T00:00:00Z`);
+    const read = (tz: string) => {
+      vi.stubEnv('TZ', tz);
+      const answers = zones.flatMap((zone) =>
+        Array.from({ length: 4 * 24 * 4 }, (_, quarter) =>
+          instant(new Date(start + quarter * 15 * 60_000).toISOString(), zone)?.valueOf()
+        )
+      );
+      vi.unstubAllEnvs();
+      return answers;
+    };
+    expect(read(browser)).toEqual(read('UTC'));
+  });
+});
+
 describe('minutesBetween', () => {
   it('measures a flight across zones', () => {
     expect(minutesBetween('2027-04-10T18:00:00', 'America/New_York', '2027-04-11T07:30:00', 'Europe/Paris')).toBe(450);
