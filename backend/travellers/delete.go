@@ -40,17 +40,6 @@ func planDelete(app core.App, id string) (*DeletePlan, *core.Record, *references
 		return nil, nil, nil, err
 	}
 
-	// A share of nothing can go: the others still add up to the same
-	owing := []expenseShares{}
-	for _, entry := range found.expenses {
-		for _, share := range entry.shares {
-			if share[travellerKey] == id && amountOf(share) != 0 {
-				owing = append(owing, entry)
-				break
-			}
-		}
-	}
-
 	access := accessChanges{people: people, changes: map[string]*AccessChange{}}
 	for userId := range people.readersOf(profile) {
 		access.of(userId).LosesProfile = true
@@ -65,7 +54,7 @@ func planDelete(app core.App, id string) (*DeletePlan, *core.Record, *references
 		Profile:  described[0],
 		Trips:    found.tripItems(),
 		Bookings: found.bookings(),
-		Shares:   expenseItems(owing, found.trips),
+		Shares:   expenseItems(owedBy(found.expenses, id), found.trips),
 		Access:   access.list(),
 	}
 	plan.Version, err = versionOf(plan)

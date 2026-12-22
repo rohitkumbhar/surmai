@@ -55,6 +55,21 @@ func amountOf(share map[string]any) float64 {
 	return amount
 }
 
+// owedBy returns the expenses in which the traveler has a share of more than
+// nothing. A share of nothing can go: the others still add up to the same.
+func owedBy(expenses []expenseShares, id string) []expenseShares {
+	owing := []expenseShares{}
+	for _, entry := range expenses {
+		for _, share := range entry.shares {
+			if share[travellerKey] == id && amountOf(share) != 0 {
+				owing = append(owing, entry)
+				break
+			}
+		}
+	}
+	return owing
+}
+
 // redirectShares replaces profiles in the shares of an expense. When that gives
 // someone two shares they become one of both amounts, so that the shares
 // still add up to the same total. A share replaced by "" is taken out.

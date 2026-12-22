@@ -104,6 +104,63 @@ test.describe('Traveller profiles', () => {
     expect(remaining.totalItems).toBe(0);
   });
 
+  test('says which expenses keep a profile from being deleted', async ({ page, user, signIn, api, createTrip }) => {
+    const legalName = `Owes money ${unique()}`;
+    const profile = await api.createTravellerProfile(user, { legalName });
+    const other = await api.createTravellerProfile(user, { legalName: `Pays ${unique()}` });
+    const trip = await createTrip({ name: 'Porto', travellers: [profile.id as string, other.id as string] });
+    const expense = await api.createRecord('trip_expenses', {
+      trip: trip.id,
+      name: 'Dinner',
+      cost: { value: 50, currency: 'EUR' },
+      splits: [
+        { travellerId: profile.id, amount: 20 },
+        { travellerId: other.id, amount: 30 },
+      ],
+    });
+    // The owner of a profile does not see every trip it is on
+    const stranger = await api.createUser(`${unique()}@example.com`);
+    const secret = await api.createTrip(stranger, { name: 'Surprise party' });
+    const hidden = await api.createRecord('trip_expenses', {
+      trip: secret.id,
+      name: 'Fireworks',
+      cost: { value: 10, currency: 'EUR' },
+      splits: [{ travellerId: profile.id, amount: 10 }],
+    });
+    const remaining = async () =>
+      (await api.listRecords('traveller_profiles', { filter: `id="${profile.id}"` })).totalItems;
+
+    await signIn(page, user);
+    await page.goto('/travellers');
+    const askToDelete = async () => {
+      await (await openTraveller(page, legalName)).getByRole('button', { name: 'Delete', exact: true }).first().click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+    };
+    await askToDelete();
+
+    const refusal = page.getByRole('dialog', { name: `${legalName} was not deleted` });
+    await expect(refusal).toContainText('Dinner (Porto)');
+    await expect(refusal).toContainText('1 expense on a trip you cannot see');
+    await expect(refusal).not.toContainText(/Surprise party|Fireworks/);
+    expect(await remaining()).toBe(1);
+    await refusal.getByRole('button', { name: 'Close' }).last().click();
+    await expect(refusal).toBeHidden();
+
+    // A share of nothing does not stand in the way, and goes with the profile
+    await api.updateRecord('trip_expenses', hidden.id as string, { splits: [] });
+    await api.updateRecord('trip_expenses', expense.id as string, {
+      splits: [
+        { travellerId: profile.id, amount: 0 },
+        { travellerId: other.id, amount: 50 },
+      ],
+    });
+    await askToDelete();
+    await expect(page.getByText('Traveler profile deleted successfully')).toBeVisible();
+    expect(await remaining()).toBe(0);
+    const saved = await api.listRecords('trip_expenses', { filter: `id="${expense.id}"` });
+    expect(saved.items[0].splits).toEqual([{ travellerId: other.id, amount: 50 }]);
+  });
+
   test('adds a passport from the traveler’s row', async ({ page, user, signIn, api, apiAs }) => {
     const legalName = `Passport holder ${unique()}`;
     const profile = await api.createTravellerProfile(user, { legalName });

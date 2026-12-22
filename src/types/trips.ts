@@ -301,6 +301,13 @@ export type TravellerAdditionalField = {
   value: string;
 };
 
+/** The expenses a traveler has a share in, as far as the user can see them. */
+export type TravellerShares = {
+  expenses: { id: string; name: string; trip: string }[];
+  /** How many more there are, on trips the user cannot see */
+  hidden: number;
+};
+
 export type TravellerProfileManager = {
   id: string;
   email: string;

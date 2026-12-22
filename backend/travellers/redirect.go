@@ -18,7 +18,11 @@ var travellerFields = map[string]string{
 // became part of. A device that was offline during the merge, or a tab opened
 // before it, does not know the profile is gone: its bookings would be refused,
 // and the shares of its expenses would name nobody.
+//
+// It also keeps the owner of a profile from deleting it while it has a share
+// in an expense.
 func BindHooks(app core.App) {
+	app.OnRecordDeleteRequest(profilesCollection).BindFunc(guardDelete)
 	for collection, field := range travellerFields {
 		redirect := func(e *core.RecordEvent) error {
 			if err := redirectRecord(e.App, e.Record, field); err != nil {
