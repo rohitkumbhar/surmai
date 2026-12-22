@@ -59,7 +59,7 @@ const MapTilesSettingsCard = () => {
   }, [tiles]);
 
   const save = (values: MapTilesSettings) =>
-    setSettingsForKey(tilesKey, { url: values.url.trim(), attribution: values.attribution.trim() })
+    setSettingsForKey(tilesKey, { url: values.url.trim(), attribution: values.attribution.trim(), chosen: true })
       .then(() => {
         showSaveSuccessNotification({
           title: t('map_settings', 'Maps'),
@@ -74,6 +74,9 @@ const MapTilesSettingsCard = () => {
           error,
         });
       });
+
+  // A new server starts with the default stored; only a save here says it is on purpose
+  const notChosen = !tiles || (!tiles.chosen && tiles.url === DEFAULT_TILE_URL);
 
   if (tiles === undefined) {
     return <Skeleton h={200} />;
@@ -101,7 +104,7 @@ const MapTilesSettingsCard = () => {
           </>
         }
       >
-        {tiles === null && (
+        {notChosen && (
           <Alert
             color="orange"
             variant="light"

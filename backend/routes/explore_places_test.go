@@ -1,8 +1,10 @@
 package routes_test
 
 import (
+	"backend/routes"
 	"backend/testutil"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -241,4 +243,40 @@ func TestSiteSettingsSayWhetherTheExplorerIsEnabled(t *testing.T) {
 
 func TestExplorerSettingsAreForAdministratorsOnly(t *testing.T) {
 	assertSettingIsForAdministratorsOnly(t, "places_explorer")
+}
+
+// Overpass answers 200 to a query it had to stop, with the reason in a remark.
+func TestExplorePlacesDoesNotKeepAStoppedQuery(t *testing.T) {
+	f := newExploreFixture(t, http.StatusOK,
+		`{"version":0.6,"elements":[],"remark":"runtime error: Query timed out in \"query\" at line 1 after 26 seconds."}`)
+
+	for range 2 {
+		recorder := f.explore(`{"destinationId":"paris","categories":["attractions"]}`, f.owner)
+		if recorder.Code != http.StatusBadGateway {
+			t.Errorf("status = %d, want 502: %s", recorder.Code, testutil.Body(t, recorder))
+		}
+	}
+	if sent := len(f.overpass.Queries()); sent != 2 {
+		t.Errorf("overpass was asked %d times, want 2: the failure was kept", sent)
+	}
+}
+
+func TestExplorePlacesLimitsSearches(t *testing.T) {
+	f := newExploreFixture(t, http.StatusOK, overpassPlaces)
+	search := func(i int, as *core.Record) int {
+		return f.explore(fmt.Sprintf(`{"latitude":%d,"longitude":2,"categories":["attractions"]}`, i), as).Code
+	}
+
+	for i := range routes.ExploreSearchesPerMinute {
+		if code := search(i, f.owner); code != http.StatusOK {
+			t.Fatalf("search %d = %d, want 200", i+1, code)
+		}
+	}
+	if code := search(80, f.owner); code != http.StatusTooManyRequests {
+		t.Errorf("one search too many = %d, want 429", code)
+	}
+	// one that was asked before costs Overpass nothing
+	if code := search(0, f.owner); code != http.StatusOK {
+		t.Errorf("a search from the cache = %d, want 200", code)
+	}
 }

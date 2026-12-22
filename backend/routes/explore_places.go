@@ -21,6 +21,13 @@ const (
 	exploreCacheDuration = 30 * time.Minute
 	maxExploreRequest    = 4 << 10
 	maxOverpassResponse  = 16 << 20
+
+	// ExploreSearchesPerMinute is how many searches one user can have sent to
+	// the Overpass server in a minute. Public servers block a sender that asks
+	// too much, and to them every search comes from this one server. Searches
+	// answered from the cache do not count. The explorer sends one for each
+	// category, so this is about fifteen full searches.
+	ExploreSearchesPerMinute = 60
 )
 
 // Public Overpass servers queue queries when busy, so allow for the wait as
@@ -77,6 +84,10 @@ func ExplorePlaces(e *core.RequestEvent) error {
 		if places, ok := cached.([]explore.Place); ok {
 			return e.JSON(http.StatusOK, map[string]any{"places": places})
 		}
+	}
+
+	if e.Auth != nil && cache.Count("explore-searches-"+e.Auth.Id, time.Minute) > ExploreSearchesPerMinute {
+		return e.TooManyRequestsError("Too many searches. Try again in a minute.", nil)
 	}
 
 	places, err := queryOverpass(e.Request, config.OverpassUrl, search)

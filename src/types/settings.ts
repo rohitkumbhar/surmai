@@ -17,6 +17,8 @@ export type SmtpSettings = {
 export type MapTilesSettings = {
   url: string;
   attribution: string;
+  /** An administrator saved this, rather than it being the default a new server starts with */
+  chosen?: boolean;
 };
 
 export type SiteSettings = {

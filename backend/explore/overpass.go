@@ -207,6 +207,7 @@ type Place struct {
 }
 
 type overpassResponse struct {
+	Remark   string `json:"remark"`
 	Elements []struct {
 		Type   string                      `json:"type"`
 		Id     int64                       `json:"id"`
@@ -219,10 +220,15 @@ type overpassResponse struct {
 
 // ParseResponse reads an Overpass JSON response into places of the searched
 // categories, without repeats and without places that have no name or position.
+// Overpass answers 200 to a query it had to stop, such as one that took too
+// long, and says so in a remark; that is an error, not an area with no places.
 func ParseResponse(body []byte, s Search) ([]Place, error) {
 	var response overpassResponse
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, err
+	}
+	if strings.Contains(strings.ToLower(response.Remark), "runtime error") {
+		return nil, fmt.Errorf("overpass stopped the query: %s", response.Remark)
 	}
 
 	places := []Place{}
