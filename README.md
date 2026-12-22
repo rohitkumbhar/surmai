@@ -121,8 +121,10 @@ The [installation guide](https://surmai.app/documentation/installation) covers H
 
 There is nothing to download from an app store. Surmai is a
 [Progressive Web App](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/What_is_a_progressive_web_app),
-so you can install it on your phone straight from the browser. See
-[how to install it](https://surmai.app/documentation/usage/mobile-apps). Your server needs HTTPS for this.
+so you can install it on your phone straight from the browser. Your server needs HTTPS for this.
+
+- [Install it with Chrome](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid&oco=1)
+- [Surmai's guide to mobile apps](https://surmai.app/documentation/usage/mobile-apps)
 
 ## Contributing
 
@@ -139,7 +141,7 @@ mise install
 pnpm install
 ```
 
-Copy `backend/dot-env` to `backend/.env` and don't commit the copy. Then start the backend and leave it running:
+Copy `backend/dot-env` to `backend/.env`, then start the backend and leave it running:
 
 ```bash
 cd backend && go run . serve --http 127.0.0.1:9090
@@ -152,7 +154,8 @@ pnpm dev
 ```
 
 Run the tests with `pnpm test`, `pnpm test:go` and `pnpm test:e2e`. There is more in the
-[backend](backend/README.md) and [end-to-end test](tests/e2e/README.md) notes.
+[backend](backend/README.md) and [end-to-end test](tests/e2e/README.md) notes, and [code_review.md](code_review.md) lists
+what a change is reviewed for.
 
 ## Why Surmai?
 
