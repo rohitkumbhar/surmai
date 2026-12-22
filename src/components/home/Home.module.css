@@ -536,7 +536,13 @@
   }
 }
 
-/* Trips as rows */
+/* Trips as rows. The width that counts is the panel's own, in rem, so that it
+   follows the side column and the text size: columns where they fit, else each
+   trip stacked. */
+.tripsTable {
+  container-type: inline-size;
+}
+
 .tripRows {
   list-style: none;
   margin: 0;
@@ -544,10 +550,18 @@
 }
 
 .tripRow {
+  position: relative;
   display: grid;
-  grid-template-columns: rem(28px) minmax(0, 2.2fr) minmax(0, 1.5fr) auto minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: var(--mantine-spacing-sm);
-  align-items: center;
+  /* On a phone where it stands goes below, to leave the name its line */
+  grid-template-columns: rem(28px) minmax(0, 1fr);
+  grid-template-areas:
+    'swatch name'
+    '. dates'
+    '. phase'
+    '. booked';
+  column-gap: var(--mantine-spacing-sm);
+  row-gap: 3px;
+  align-items: start;
   padding: 7px 14px;
   min-height: 48px;
 
@@ -560,39 +574,91 @@
     background: var(--surmai-hover);
   }
 
-  @media (max-width: $mantine-breakpoint-md) {
+  & > :first-child {
+    grid-area: swatch;
+  }
+}
+
+.tripName {
+  grid-area: name;
+  min-width: 0;
+}
+
+.tripDates {
+  grid-area: dates;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.tripPhase {
+  grid-area: phase;
+
+  /* Two lines rather than cut short, with large text on a small phone */
+  & :global(.mantine-Badge-root) {
+    height: auto;
+    min-height: var(--badge-height);
+  }
+
+  & :global(.mantine-Badge-label) {
+    white-space: normal;
+  }
+}
+
+.tripBooked {
+  grid-area: booked;
+}
+
+.tripSaved {
+  display: none;
+}
+
+@container (min-width: 30rem) {
+  .tripRow {
     grid-template-columns: rem(28px) minmax(0, 1fr) auto;
     grid-template-areas:
       'swatch name phase'
       '. dates dates'
       '. booked booked';
-    row-gap: 2px;
-    align-items: start;
-
-    & > :nth-child(1) {
-      grid-area: swatch;
-    }
-    .tripName {
-      grid-area: name;
-    }
-    .tripDates {
-      grid-area: dates;
-      font-size: var(--mantine-font-size-xs);
-    }
-    .tripPhase {
-      grid-area: phase;
-    }
-    .tripBooked {
-      grid-area: booked;
-    }
-    .tripSaved {
-      display: none;
-    }
   }
 }
 
-.tripName {
-  min-width: 0;
+@container (min-width: 46rem) {
+  /* The columns belong to the list and every row uses them, so they line up.
+     Each is as wide as its longest entry and the name takes the rest. */
+  .tripRows {
+    display: grid;
+    /* The first and last also hold the row's own padding, so none is fixed */
+    grid-template-columns: auto minmax(rem(176px), 1fr) repeat(var(--trip-columns), auto);
+    column-gap: var(--mantine-spacing-md);
+  }
+
+  .tripRow {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-areas: none;
+    column-gap: normal;
+    align-items: center;
+
+    & > * {
+      grid-area: auto;
+    }
+
+    & > :first-child {
+      grid-area: auto;
+    }
+  }
+
+  .tripDates {
+    font-size: var(--mantine-font-size-sm);
+  }
+
+  /* The badge would shorten its text rather than widen the column */
+  .tripPhase {
+    min-width: max-content;
+  }
+
+  .tripSaved {
+    display: block;
+  }
 }
 
 .tripLink {
@@ -611,10 +677,6 @@
     position: absolute;
     inset: 0;
   }
-}
-
-.tripRow {
-  position: relative;
 }
 
 .tripBooked {

@@ -41,6 +41,31 @@ test.describe('My Trips', () => {
     await expect(pastTrips.getByText(upcoming.name)).toBeHidden();
   });
 
+  test('lines up the columns of past trips and uses the whole width', async ({ page, user, createTrip, signIn }) => {
+    await createTrip({ name: 'Short', startDate: isoDay(-3), endDate: isoDay(-2) });
+    await createTrip({ name: 'A trip with quite a long name', startDate: isoDay(-200), endDate: isoDay(-133) });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, user);
+    await page.goto('/');
+
+    const pastTrips = page.getByRole('region', { name: 'Past Trips' });
+    await expect(pastTrips.getByRole('listitem')).toHaveCount(2);
+
+    const { lefts, gapAtEnd } = await pastTrips.evaluate((panel) => {
+      const rows = [...panel.querySelectorAll('li')];
+      return {
+        lefts: rows.map((row) => [...row.children].map((cell) => Math.round(cell.getBoundingClientRect().left))),
+        gapAtEnd:
+          panel.getBoundingClientRect().right -
+          Math.max(...rows.map((row) => row.lastElementChild!.getBoundingClientRect().right)),
+      };
+    });
+    expect(lefts[0]).toEqual(lefts[1]);
+    // the picture, 28px wide, and a gap before the name
+    expect(lefts[0][1] - lefts[0][0]).toBeGreaterThan(36);
+    expect(gapAtEnd).toBeLessThan(40);
+  });
+
   test('does not list a trip belonging to somebody else', async ({
     page,
     user,
