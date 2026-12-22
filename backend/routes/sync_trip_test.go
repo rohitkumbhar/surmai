@@ -3,8 +3,10 @@ package routes_test
 import (
 	"backend/routes"
 	"backend/testutil"
+	"backend/travellers"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -530,5 +532,82 @@ func TestSyncRejectsTooManyChanges(t *testing.T) {
 	status, _ := postSync(t, app, trip.Id, owner, changes...)
 	if status != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", status)
+	}
+}
+
+// A change made offline before an administrator merged two profiles names, as
+// what it saw and as what it saved, a profile that is gone.
+func TestSyncAfterATravellerMerge(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	profile := func(email string) string {
+		return testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+			"email": email, "legalName": email, "ownerId": owner.Id,
+		}).Id
+	}
+	kept, removed, other := profile("kept@example.com"), profile("removed@example.com"), profile("other@example.com")
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{"travellers": []string{kept, removed, other}})
+	share := func(id string, amount float64) map[string]any {
+		return map[string]any{"travellerId": id, "amount": amount}
+	}
+	seen := []any{share(kept, 10), share(removed, 20)}
+	activity := func(name string) string {
+		return testutil.CreateRecord(t, app, "activities", map[string]any{
+			"trip": trip.Id, "name": name, "address": "Somewhere", "startDate": "2026-06-02 09:00:00.000Z", "travellers": []string{removed},
+		}).Id
+	}
+	edited, deleted := activity("Tour"), activity("Museum")
+	testutil.CreateRecord(t, app, "trip_expenses", map[string]any{
+		"id": expenseId, "trip": trip.Id, "name": "Dinner", "cost": map[string]any{"value": 30, "currency": "EUR"}, "splits": seen,
+	})
+
+	plan, err := travellers.PlanMerge(app, kept, []string{removed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := travellers.Merge(app, kept, []string{removed}, plan.Version); err != nil {
+		t.Fatal(err)
+	}
+
+	results := mustSync(t, app, trip.Id, owner,
+		map[string]any{
+			"id": "shares", "collection": "trip_expenses", "recordId": expenseId, "action": "update",
+			"fields": map[string]any{"splits": map[string]any{"old": seen, "new": []any{share(kept, 5), share(removed, 15), share(other, 10)}}},
+		},
+		map[string]any{
+			"id": "booking", "collection": "activities", "recordId": edited, "action": "update",
+			"fields": map[string]any{"travellers": map[string]any{"old": []string{removed}, "new": []string{removed, other}}},
+		},
+		map[string]any{
+			"id": "deletion", "collection": "activities", "recordId": deleted, "action": "delete",
+			"seen": map[string]any{"name": "Museum", "travellers": []string{removed}},
+		},
+		map[string]any{
+			"id": "new", "collection": "activities", "recordId": "act000000000009", "action": "create",
+			"data": map[string]any{
+				"name": "New", "address": "Somewhere", "startDate": "2026-06-02 09:00:00.000Z", "travellers": []string{removed},
+			},
+		},
+	)
+	for _, result := range results {
+		expectStatus(t, result, "applied")
+	}
+
+	expense, err := app.FindRecordById("trip_expenses", expenseId)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := json.Marshal([]any{share(kept, 20), share(other, 10)})
+	if got := expense.GetString("splits"); got != string(want) {
+		t.Errorf("shares = %s, want %s", got, want)
+	}
+	for id, want := range map[string]string{edited: kept + "," + other, "act000000000009": kept} {
+		record, err := app.FindRecordById("activities", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(record.GetStringSlice("travellers"), ","); got != want {
+			t.Errorf("travellers of %s = %s, want %s", id, got, want)
+		}
 	}
 }

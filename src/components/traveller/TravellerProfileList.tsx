@@ -316,7 +316,7 @@ export const TravellerProfileList = () => {
     >
       {t(
         'traveller_profiles_privacy',
-        'Passports and ID numbers stay on this server. A profile is seen only by the person who made it, the people they let manage it, and the traveler.'
+        'Passports and ID numbers stay on this server. A profile is seen only by the person who made it, the people they let manage it, the traveler, and this server’s administrators.'
       )}
     </Alert>
   );
