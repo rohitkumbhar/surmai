@@ -181,14 +181,18 @@
 .details {
   grid-area: details;
 
+  /* Only on a phone, where a row is not a table: elsewhere the cell keeps its column */
   &:empty {
-    display: none;
+    @media (max-width: $mantine-breakpoint-sm) {
+      display: none;
+    }
   }
 }
 
 .file {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 3px;
   margin-inline-end: 10px;
 }

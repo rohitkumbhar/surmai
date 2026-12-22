@@ -227,4 +227,20 @@ describe('itineraryDays', () => {
   it('orders a day by when each thing happens on it', () => {
     expect(ids(3)).toEqual(['car', 'hotel', 'home']);
   });
+
+  it('adds only the days on which something outside the trip begins or ends', () => {
+    const wrongYear = { id: 'typo', name: 'Typo', startDate: '2024-06-02T10:00:00' } as unknown as Activity;
+    const longStay = { ...hotel, id: 'long', startDate: '2025-01-01T15:00:00' } as unknown as Lodging;
+    const listed = itineraryDays(trip, {}, buildLodgingIndex([longStay]), buildActivitiesIndex([wrongYear, museum]));
+
+    expect(listed.map(({ day }) => day.format('YYYY-MM-DD'))).toEqual([
+      '2024-06-02',
+      '2025-01-01',
+      '2026-06-01',
+      '2026-06-02',
+      '2026-06-03',
+      '2026-06-04',
+    ]);
+    expect(listed[3].lines.map((line) => line.id)).toEqual(['museum', 'long']);
+  });
 });

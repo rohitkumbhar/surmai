@@ -1,4 +1,4 @@
-import { Button, Modal } from '@mantine/core';
+import { ActionIcon, Button, Modal } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconMap2, IconPlus, IconTicket } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -47,7 +47,7 @@ export const ActivitiesPanel = ({
     openForm();
   };
 
-  useAddFromLink('activity', !isPending, ({ from }) =>
+  useAddFromLink('activity', !isPending, !!trip.canUpdate, ({ from }) =>
     addEntry({ startDate: atTime(from, '10:00'), endDate: atTime(from, '12:00') } as Activity)
   );
 
@@ -69,7 +69,17 @@ export const ActivitiesPanel = ({
       actions={
         trip.canUpdate && (
           <>
-            {placesExplorerEnabled && !offline && (
+            {placesExplorerEnabled && !offline && isMobile && (
+              <ActionIcon
+                size="lg"
+                variant="subtle"
+                aria-label={t('activity_explore', 'Explore things to do')}
+                onClick={openExplorer}
+              >
+                <IconMap2 size={18} stroke={1.6} />
+              </ActionIcon>
+            )}
+            {placesExplorerEnabled && !offline && !isMobile && (
               <Button
                 size="compact-sm"
                 variant="subtle"

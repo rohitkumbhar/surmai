@@ -1,4 +1,4 @@
-import { unique } from '@tests/e2e/fixtures/api';
+import { isoDay, unique } from '@tests/e2e/fixtures/api';
 import { expect, test } from '@tests/e2e/fixtures/test';
 import { ViewTripPage } from '@tests/e2e/pages/ViewTrip/ViewTripPage';
 
@@ -120,7 +120,7 @@ test.describe('Trip actions', () => {
     await expect(page.getByText('This action cannot be undone.')).toBeVisible();
 
     // A page nobody is using notices at its next check of the server
-    const chip = page.locator('header').getByText('Offline');
+    const chip = page.getByRole('status', { name: 'Offline', exact: true });
     await context.setOffline(true);
     await expect(chip).toBeVisible({ timeout: 20_000 });
     await context.setOffline(false);
@@ -240,5 +240,57 @@ test.describe('Export and import', () => {
 
     await new ViewTripPage(page).openAccordionSection('Lodging');
     await expect(page.getByText('Hotel Bristol')).toBeVisible();
+  });
+
+  test('a link to add something opens the form only for someone who may change the trip', async ({
+    page,
+    user,
+    createUser,
+    createTrip,
+    signIn,
+    api,
+  }) => {
+    // Someone travelling on the trip may see it, but not change it
+    const guest = await createUser('guest');
+    const profile = await api.createTravellerProfile(user, { email: guest.email, legalName: 'Guest' });
+    const trip = await createTrip({ travellers: [profile.id as string] });
+    const link = `/trips/${trip.id}?add=activity&from=${isoDay(2).slice(0, 10)}`;
+
+    await signIn(page, guest);
+    await page.goto(link);
+    await expect(page).toHaveURL(new RegExp(`/trips/${trip.id}$`));
+    await expect(page.locator('#app-header').getByText(trip.name)).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('Ctrl+K leaves a half-filled form alone', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip();
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}?add=activity&from=${isoDay(2).slice(0, 10)}`);
+
+    const form = page.getByRole('dialog', { name: 'Add Activity' });
+    await form.getByLabel('Name').first().fill('Museum');
+    await page.keyboard.press('Control+k');
+
+    await expect(page.getByRole('dialog', { name: 'Jump to' })).toBeHidden();
+    await expect(form.getByLabel('Name').first()).toHaveValue('Museum');
+    // the close button says what it does
+    await form.getByRole('button', { name: 'Close' }).click();
+    await expect(form).toBeHidden();
+
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog', { name: 'Jump to' })).toBeVisible();
+  });
+
+  test('keeps the name of the Activities section on a phone', async ({ page, user, createTrip, signIn }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const trip = await createTrip();
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+
+    const title = page.getByRole('button', { name: /^Activities/ }).getByText('Activities', { exact: true });
+    const box = await title.boundingBox();
+    const heading = await page.getByRole('button', { name: /^Activities/ }).boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(heading!.x + heading!.width);
   });
 });

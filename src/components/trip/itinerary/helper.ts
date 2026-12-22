@@ -120,9 +120,17 @@ const timeOn = (line: ItineraryLine, day: Dayjs) => {
   return dayjs((line as Activity).startDate).valueOf();
 };
 
+/** The days an entry begins and ends on. */
+const endDays = (line: { startDate?: string; endDate?: string; departureTime?: string; arrivalTime?: string }) =>
+  [line.startDate, line.endDate, line.departureTime, line.arrivalTime]
+    .filter((date) => !!date && dayjs(date).isValid())
+    .map((date) => dayjs(date).startOf('day'));
+
 /**
- * Every day of the trip, and any day outside it that has something on it, with
- * what happens on each: the Itinerary tab and the printed itinerary both list these.
+ * Every day of the trip, with what happens on each, and any day outside it on
+ * which something begins or ends: the Itinerary tab and the printed itinerary
+ * both list these. An entry dated in the wrong year adds a day or two, rather
+ * than every day between it and the trip.
  */
 export const itineraryDays = (
   trip: Pick<Trip, 'startDate' | 'endDate'>,
@@ -132,13 +140,17 @@ export const itineraryDays = (
 ): ItineraryDay[] => {
   const tripStart = dayjs(trip.startDate).startOf('day');
   const tripEnd = dayjs(trip.endDate).startOf('day');
-  const keys = [...Object.keys(transportations), ...Object.keys(lodgings), ...Object.keys(activities)].map((key) =>
-    dayjs(key).startOf('day')
-  );
-  const first = keys.reduce((min, day) => (day.isBefore(min) ? day : min), tripStart);
-  const last = keys.reduce((max, day) => (day.isAfter(max) ? day : max), tripEnd);
+  const shownDays = new Map<string, Dayjs>();
+  for (let day = tripStart; !day.isAfter(tripEnd) && shownDays.size < 400; day = day.add(1, 'day')) {
+    shownDays.set(day.toISOString(), day);
+  }
+  [transportations, lodgings, activities]
+    .flatMap((index) => Object.values(index).flat())
+    .flatMap(endDays)
+    .forEach((day) => shownDays.set(day.toISOString(), day));
+
   const list: ItineraryDay[] = [];
-  for (let day = first; !day.isAfter(last) && list.length < 400; day = day.add(1, 'day')) {
+  for (const day of [...shownDays.values()].sort((a, b) => a.valueOf() - b.valueOf())) {
     const lines = getDailyItinerary(day.toISOString(), transportations, lodgings, activities);
     // A rental car shows on the days it is picked up and returned only
     const shown = lines.filter((line) => {
