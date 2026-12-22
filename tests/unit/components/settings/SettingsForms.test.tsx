@@ -36,6 +36,7 @@ const { OpenAIEndpointConfiguration } = await import(
 const { ImportBookingsConfiguration } = await import(
   '@src/components/settings/ImportBookingsConfiguration.tsx'
 );
+const { MapSettings } = await import('@src/components/settings/MapSettings.tsx');
 
 const renderSetting = (ui: ReactElement) =>
   render(
@@ -153,5 +154,44 @@ describe('Settings forms for a setting saved as disabled', () => {
     const toggle = await screen.findByRole('switch');
     expect((toggle as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByDisplayValue('http://ollama:11434/v1')).toBeNull();
+  });
+});
+
+describe('Map tile settings', () => {
+  const warning = 'No tile server chosen yet';
+  const openStreetMap = { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: 'OpenStreetMap' };
+  const stored = (tiles: object) =>
+    vi.mocked(api.getSettingsForKey).mockImplementation((async (key: string) =>
+      key === 'map_tiles' ? tiles : { enabled: false, overpassUrl: '' }) as never);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.setSettingsForKey).mockResolvedValue(undefined as never);
+    // The growing text area waits for fonts, which jsdom does not have
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
+    });
+  });
+
+  // A new server stores OpenStreetMap's tiles, which nobody has agreed to yet
+  it('warns until an administrator saves the default on purpose', async () => {
+    stored(openStreetMap);
+    renderSetting(<MapSettings />);
+
+    expect(await screen.findByText(warning)).toBeTruthy();
+    stored({ ...openStreetMap, chosen: true });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
+
+    expect(api.setSettingsForKey).toHaveBeenCalledWith('map_tiles', expect.objectContaining({ chosen: true }));
+    await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+  });
+
+  it('does not warn about a tile server of their own', async () => {
+    stored({ url: 'https://tiles.example.org/{z}/{x}/{y}.png', attribution: '' });
+    renderSetting(<MapSettings />);
+
+    await screen.findByLabelText(/Tile URL template/);
+    expect(screen.queryByText(warning)).toBeNull();
   });
 });

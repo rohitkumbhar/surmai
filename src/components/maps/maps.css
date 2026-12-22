@@ -1,0 +1,75 @@
+/*
+ * Leaflet gives its panes and controls z-indexes from 400 to 1000. Without a
+ * stacking context of its own, a map paints over modals, menus and popovers.
+ */
+.leaflet-container {
+  isolation: isolate;
+}
+
+/*
+ * Leaflet's controls and popups in the app's look, light and dark: the card
+ * surface, hairline borders and soft shadows. The map tiles stay as they are.
+ */
+.leaflet-container {
+  font-family: inherit;
+  background: var(--surmai-surface-2);
+}
+
+.leaflet-container .leaflet-bar,
+.leaflet-container.leaflet-touch .leaflet-bar {
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-md);
+  box-shadow: var(--mantine-shadow-sm);
+  overflow: hidden;
+  background-clip: padding-box;
+}
+
+.leaflet-container .leaflet-bar a {
+  background: var(--surmai-surface);
+  color: var(--mantine-color-text);
+  border-bottom-color: var(--surmai-border);
+
+  &:hover,
+  &:focus {
+    background: var(--surmai-hover);
+    color: var(--mantine-color-text);
+  }
+
+  &.leaflet-disabled {
+    background: var(--surmai-surface-2);
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.leaflet-container .leaflet-popup-content-wrapper {
+  border-radius: var(--mantine-radius-md);
+  box-shadow: var(--mantine-shadow-md);
+  background: var(--surmai-surface);
+  color: var(--mantine-color-text);
+  border: 1px solid var(--surmai-border);
+}
+
+.leaflet-container .leaflet-popup-tip {
+  background: var(--surmai-surface);
+  box-shadow: none;
+}
+
+.leaflet-container .leaflet-popup-content {
+  margin: 10px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--mantine-color-dimmed);
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surmai-surface) 85%, transparent);
+  color: var(--mantine-color-dimmed);
+  font-size: 10px;
+
+  & a {
+    color: inherit;
+  }
+}

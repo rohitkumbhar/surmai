@@ -1,4 +1,4 @@
-import { Card, Collapse, Group, Select, Skeleton, Stack, Switch, Text } from '@mantine/core';
+import { Select, Skeleton, Stack, Switch } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,7 @@ import {
   lifetimeLabel,
   MCP_TOKEN_LIFETIMES,
 } from '@src/components/account/mcpTokenLifetimes.ts';
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { getSettingsForKey, setSettingsForKey } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
@@ -60,59 +61,49 @@ export const McpServerSettings = () => {
     { value: '0', label: t('mcp_token_lifetime_unlimited', 'No limit') },
   ];
 
-  // Laid out like the other assistant settings: the feature and its switch,
-  // with its options below once it is on.
+  // Laid out like the assistant settings: the feature and its switch, with
+  // its options below once it is on.
   return (
-    <Card withBorder>
-      <Group justify="space-between" wrap="nowrap">
-        <div>
-          <Text>{title}</Text>
-          <Text size="sm" c="dimmed">
-            {t(
-              'mcp_server_enable_desc',
-              'Users can create access tokens that let an assistant read their trips through the Model Context Protocol. Whatever a user asks, the assistant sends trip details to the AI service that user has chosen.'
-            )}
-          </Text>
-        </div>
+    <SettingCard
+      title={t('mcp_server_enable', 'Allow AI assistants to connect')}
+      description={t(
+        'mcp_server_enable_desc',
+        'Users can create access tokens that let an assistant read their trips through the Model Context Protocol. Whatever a user asks, the assistant sends trip details to the AI service that user has chosen.'
+      )}
+      toggle={{
+        'aria-label': t('mcp_server_enable', 'Allow AI assistants to connect'),
+        checked: settings.enabled,
+        onChange: (event) => save({ enabled: event.currentTarget.checked }),
+      }}
+      expanded={settings.enabled}
+    >
+      <Stack gap={'lg'}>
         <Switch
-          aria-label={t('mcp_server_enable', 'Allow AI assistants to connect')}
-          mb={'sm'}
-          onLabel="ON"
-          offLabel="OFF"
-          size="lg"
-          checked={settings.enabled}
-          onChange={(event) => save({ enabled: event.currentTarget.checked })}
+          aria-label={t('mcp_write_tools_enable', 'Allow assistants to make changes')}
+          label={t('mcp_write_tools_enable', 'Allow assistants to make changes')}
+          // the same weight as the label of the field below it
+          styles={{ label: { fontWeight: 600 } }}
+          description={t(
+            'mcp_write_tools_enable_desc',
+            'Also offer tools that add expenses and notes to trips the user can edit, to tokens their users create to allow changes. Text written by others in a shared trip could try to steer an assistant into changing a trip, so turn this on only if your users understand that. Without this, assistants can only read.'
+          )}
+          checked={settings.writeToolsEnabled}
+          disabled={!settings.enabled}
+          onChange={(event) => save({ writeToolsEnabled: event.currentTarget.checked })}
         />
-      </Group>
-      <Collapse expanded={settings.enabled}>
-        <Stack mt={'md'} gap={'lg'}>
-          <Switch
-            aria-label={t('mcp_write_tools_enable', 'Allow assistants to make changes')}
-            label={t('mcp_write_tools_enable', 'Allow assistants to make changes')}
-            // the same weight as the label of the field below it
-            styles={{ label: { fontWeight: 600 } }}
-            description={t(
-              'mcp_write_tools_enable_desc',
-              'Also offer tools that add expenses and notes to trips the user can edit, to tokens their users create to allow changes. Text written by others in a shared trip could try to steer an assistant into changing a trip, so turn this on only if your users understand that. Without this, assistants can only read.'
-            )}
-            checked={settings.writeToolsEnabled}
-            disabled={!settings.enabled}
-            onChange={(event) => save({ writeToolsEnabled: event.currentTarget.checked })}
-          />
-          <Select
-            label={t('mcp_token_lifetime', 'Longest a token can last')}
-            description={t(
-              'mcp_token_lifetime_desc',
-              'A token stops working this long after it is created, whatever expiry its user chose. A shorter limit also applies to tokens that already exist. With no limit, users can create tokens that never expire.'
-            )}
-            data={lifetimeOptions}
-            value={String(maxTokenDays)}
-            allowDeselect={false}
-            maw={400}
-            onChange={(value) => value !== null && save({ maxTokenDays: Number(value) })}
-          />
-        </Stack>
-      </Collapse>
-    </Card>
+        <Select
+          label={t('mcp_token_lifetime', 'Longest a token can last')}
+          description={t(
+            'mcp_token_lifetime_desc',
+            'A token stops working this long after it is created, whatever expiry its user chose. A shorter limit also applies to tokens that already exist. With no limit, users can create tokens that never expire.'
+          )}
+          data={lifetimeOptions}
+          value={String(maxTokenDays)}
+          allowDeselect={false}
+          maw={400}
+          onChange={(value) => value !== null && save({ maxTokenDays: Number(value) })}
+        />
+      </Stack>
+    </SettingCard>
   );
 };

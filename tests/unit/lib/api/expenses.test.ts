@@ -78,6 +78,13 @@ describe('expense summaries', () => {
     expect(options.query.tripStartFrom).toBe('2026-01-01');
     expect(options.query.tripStartTo).toBe('2027-01-01');
   });
+
+  it('asks for every trip for all time, in days the server can read', async () => {
+    await api.getExpenseSummaryForYear('all');
+
+    const [, options] = client.pb.send.mock.calls.at(-1) as unknown as [string, { query: Record<string, string> }];
+    expect(options.query).toEqual({ tripStartFrom: '1900-01-01', tripStartTo: '2200-01-01' });
+  });
 });
 
 describe('createExpense', () => {

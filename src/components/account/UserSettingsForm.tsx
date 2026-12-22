@@ -1,4 +1,4 @@
-import { Button, Group, Select, Stack, TextInput, useMantineColorScheme } from '@mantine/core';
+import { Button, Select, Stack, TextInput, useMantineColorScheme } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconDeviceFloppy } from '@tabler/icons-react';
 import dayjs from 'dayjs';
@@ -7,7 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { ColorSchemeSelect } from '@src/components/account/ColorSchemeSelect.tsx';
+import classes from '@src/components/account/UserSettingsForm.module.css';
 import { currencyCodes } from '@src/components/util/currencyCodes.ts';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { updateUser } from '@src/lib/api';
 import { supportedLanguages } from '@src/lib/i18n.ts';
 import { showSaveSuccessNotification } from '@src/lib/notifications.tsx';
@@ -23,7 +25,8 @@ export const UserSettingsForm = () => {
 
   const initialValues: UserSettingsFormType = {
     name: user?.name,
-    colorScheme: user?.colorScheme,
+    // The theme colour in use when none was chosen, so the field is never blank
+    colorScheme: user?.colorScheme || appCtx.primaryColor,
     currencyCode: user?.currencyCode || 'USD',
     timezone: user?.timezone || ((dayjs as any).tz?.guess?.() ?? 'UTC'),
     mapsProvider: user?.mapsProvider || 'openstreetmap',
@@ -70,7 +73,7 @@ export const UserSettingsForm = () => {
 
   return (
     <Stack mt={'sm'}>
-      <form onSubmit={form.onSubmit(handleSubmission)}>
+      <form onSubmit={form.onSubmit(handleSubmission)} className={classes.form}>
         <TextInput
           mt={'sm'}
           name={'name'}
@@ -162,6 +165,7 @@ export const UserSettingsForm = () => {
             'maps_provider_desc',
             'Your preferred Maps provider. This is used to generate links to different locations.'
           )}
+          descriptionProps={{ className: 'surmai-keep-description' }}
           data={[
             { value: 'google', label: 'Google Maps' },
             { value: 'openstreetmap', label: 'Open Street Map (default)' },
@@ -171,11 +175,11 @@ export const UserSettingsForm = () => {
           withCheckIcon={false}
         ></Select>
 
-        <Group justify={'flex-end'}>
-          <Button mt="xl" type={'submit'} leftSection={<IconDeviceFloppy />}>
+        <FormActions>
+          <Button type={'submit'} leftSection={<IconDeviceFloppy size={16} />}>
             {t('save', 'Save')}
           </Button>
-        </Group>
+        </FormActions>
       </form>
     </Stack>
   );

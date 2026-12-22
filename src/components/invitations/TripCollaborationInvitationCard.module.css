@@ -1,21 +1,62 @@
-.card {
-  background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
+.row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: var(--mantine-spacing-sm);
+  align-items: start;
+  padding: 12px 14px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
 }
 
-.section {
-  border-bottom: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-  padding-left: var(--mantine-spacing-md);
-  padding-right: var(--mantine-spacing-md);
-  padding-bottom: var(--mantine-spacing-md);
+.icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--surmai-tint);
+  color: var(--surmai-tint-text);
 }
 
-.like {
-  color: var(--mantine-color-red-6);
-  width: 20px;
-  height: 20px;
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
-.label {
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
+.message {
+  margin: 4px 0 0;
+  padding: 4px 10px;
+  border-inline-start: 3px solid var(--surmai-border);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+  font-style: italic;
+}
+
+.actions {
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-column: 2;
+  }
+}
+
+.list {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  overflow: hidden;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
+  padding: 12px 14px;
 }

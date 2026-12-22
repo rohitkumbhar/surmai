@@ -1,4 +1,4 @@
-import { Anchor, Box, Divider, Grid, Modal, rem, Text, Title, Tooltip } from '@mantine/core';
+import { Anchor, Modal, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { openConfirmModal } from '@mantine/modals';
 import { IconHome } from '@tabler/icons-react';
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
-import { DataLine } from '@src/components/trip/DataLine.tsx';
+import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { GenericLodgingForm } from '@src/components/trip/lodging/GenericLodgingForm.tsx';
 import { typeIcons } from '@src/components/trip/lodging/typeIcons.ts';
@@ -15,7 +15,7 @@ import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
 import { deleteLodging, deleteLodgingAttachments } from '@src/lib/api';
 import { showDeleteNotification } from '@src/lib/notifications.tsx';
 import { getMapsLink } from '@src/lib/places.ts';
-import { formatDate, formatTime } from '@src/lib/time.ts';
+import { countNights, formatSpan } from '@src/lib/time.ts';
 
 import type { Attachment, Expense, Lodging, TravellerProfile, Trip } from '@src/types/trips.ts';
 
@@ -26,6 +26,7 @@ export const GenericLodgingData = ({
   tripAttachments,
   expenseMap,
   tripTravellers = [],
+  onDuplicate,
 }: {
   trip: Trip;
   lodging: Lodging;
@@ -33,8 +34,10 @@ export const GenericLodgingData = ({
   tripAttachments?: Attachment[];
   expenseMap: Map<string, Expense>;
   tripTravellers?: TravellerProfile[];
+  /** Starts a new entry from a copy of this one */
+  onDuplicate?: () => void;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
   const { isMobile } = useSurmaiContext();
   // @ts-expect-error Icon type
@@ -53,6 +56,49 @@ export const GenericLodgingData = ({
       trip={trip}
       recordId={lodging.id}
       link={lodging.link}
+      onDuplicate={onDuplicate}
+      icon={<TypeIcon size={17} stroke={1.6} />}
+      tone="grape"
+      typeLabel={t(`lodging_${lodging.type}`, lodging.type)}
+      title={lodging.name}
+      meta={
+        <>
+          {lodging.address && (
+            <Anchor
+              href={getMapsLink(user, lodging.address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              size="xs"
+              fw={600}
+            >
+              {lodging.address}
+            </Anchor>
+          )}
+          {lodging.address && lodging.metadata?.place?.name && ' · '}
+          {lodging.metadata?.place?.name}
+        </>
+      }
+      when={formatSpan(lodging.startDate, lodging.endDate, user).when}
+      whenMeta={[
+        formatSpan(lodging.startDate, lodging.endDate, user).whenMeta,
+        t('trip_nights', '{{count}} nights', { count: countNights(lodging.startDate, lodging.endDate) }),
+      ].join(' · ')}
+      fields={[
+        { label: t('lodging_confirmation_code', 'Confirmation Code'), value: lodging.confirmationCode },
+        { label: t('cost', 'Cost'), value: expense?.cost?.value ? formatCost(expense.cost) : undefined },
+      ]}
+      details={
+        <>
+          <TravellerBadges travellerIds={lodging.travellers} tripTravellers={tripTravellers} />
+          {attachments && (
+            <Attachments
+              onDelete={(attachmentId) => deleteLodgingAttachments(lodging.id, attachmentId).then(() => refetch())}
+              attachments={attachments}
+            />
+          )}
+          <EntryNotes notes={lodging.metadata?.notes} />
+        </>
+      }
       onEdit={() => {
         openForm();
       }}
@@ -103,93 +149,6 @@ export const GenericLodgingData = ({
           }}
         />
       </Modal>
-      <Grid align={'top'} p={'xs'} grow={false}>
-        <Grid.Col span={{ base: 12, sm: 12, md: 1, lg: 1 }} p={'md'}>
-          <Box component="div" visibleFrom={'md'}>
-            <Tooltip label={t(`lodging_${lodging.type}`, lodging.type)}>
-              <TypeIcon
-                size={'var(--mantine-font-size-xs)'}
-                stroke={0.5}
-                style={{
-                  color: 'var(--mantine-primary-color-6)',
-                  width: rem(50),
-                  height: rem(50),
-                }}
-              />
-            </Tooltip>
-          </Box>
-          <Box component="div" hiddenFrom={'md'}>
-            <Title size={'lg'}>{t(`lodging_${lodging.type}`, lodging.type)}</Title>
-            <Divider mt={'5px'} />
-          </Box>
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, sm: 6, md: 2, lg: 1.5 }}>
-          <Text size="xs" c={'dimmed'}>
-            {t('lodging_check_in', 'Check-In')}
-          </Text>
-          <Text size="md">{`${formatDate(i18n.language, lodging.startDate)}`}</Text>
-          <Text size="md">{`${formatTime(lodging.startDate, user)}`}</Text>
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, sm: 6, md: 2, lg: 1.5 }}>
-          <Text size="xs" c={'dimmed'}>
-            {t('lodging_check_out', 'Check-Out')}
-          </Text>
-          <Text size="md">{`${formatDate(i18n.language, lodging.endDate)}`}</Text>
-          <Text size="md">{`${formatTime(lodging.endDate, user)}`}</Text>
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, sm: 6, md: 2, lg: 2 }}>
-          <Text size="xs" c={'dimmed'}>
-            {t('lodging_name', 'Name')}
-          </Text>
-          <Text size="md">{lodging.name}</Text>
-          <Text size="xs">{lodging.metadata?.place?.name}</Text>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 6, md: 2, lg: 2 }}>
-          <Text size="xs" c={'dimmed'}>
-            {t('lodging_address', 'Address')}
-          </Text>
-
-          {lodging.address && (
-            <Anchor href={getMapsLink(user, lodging.address)} target={'_blank'} c={'var(--mantine-primary-color-6)">'}>
-              <Text size="md">{lodging.address} </Text>
-            </Anchor>
-          )}
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, sm: 6, md: 2, lg: 1.5 }}>
-          <Text size="xs" c={'dimmed'}>
-            {t('lodging_confirmation_code', 'Confirmation Code')}
-          </Text>
-          <Text size="md">{lodging.confirmationCode || ''}</Text>
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, sm: 6, md: 2, lg: 2 }}>
-          <Text size="xs" c={'dimmed'}>
-            {t('cost', 'Cost')}
-          </Text>
-          <Text size="md">{formatCost(expense?.cost)}</Text>
-        </Grid.Col>
-      </Grid>
-      <TravellerBadges travellerIds={lodging.travellers} tripTravellers={tripTravellers} />
-      {lodging.metadata?.notes && lodging.metadata.notes != '' && (
-        <>
-          <Divider />
-          <Text size="sm" p="sm" style={{ 'white-space': 'pre-wrap' }}>
-            {lodging.metadata.notes}
-          </Text>
-        </>
-      )}
-      {attachments && (
-        <Attachments
-          attachments={attachments}
-          onDelete={async (attachmentId) => {
-            await deleteLodgingAttachments(lodging.id, attachmentId);
-            return refetch();
-          }}
-        />
-      )}
     </DataLine>
   );
 };

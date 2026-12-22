@@ -1,0 +1,79 @@
+/* The Map tab: one row of legend and action, then the map as a framed card */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--surmai-border);
+  background: var(--surmai-surface);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.map {
+  height: calc(100dvh - 300px);
+  min-height: 360px;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    height: 60dvh;
+    min-height: 300px;
+  }
+}
+
+/* Entries without a place, as rows like the home page's */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 8px 0;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mantine-radius-md);
+  display: grid;
+  place-items: center;
+}
+
+.cardTitle {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}

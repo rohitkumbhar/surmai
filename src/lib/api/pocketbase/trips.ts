@@ -5,7 +5,7 @@ import { dayEnd, dayStart, dayString, toStoredDay } from '@src/lib/localTime.ts'
 import { asReadOnly, readTripPart, readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrip, getSavedTripList, removeSavedTrip } from '@src/lib/offline/savedData.ts';
 import { queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
-import { startDateInYearFilter } from '@src/lib/time.ts';
+import { ALL_YEARS, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { User } from '@src/types/auth.ts';
 import type {
@@ -29,7 +29,7 @@ const trips = pb.collection('trips');
   in New York. A trip whose days the server has not worked out yet is read as
   it was saved.
 */
-export const withLocalDates = <T extends Trip>(trip: T): T => {
+export const withLocalDates = <T extends Pick<Trip, 'startDay' | 'endDay' | 'startDate' | 'endDate'>>(trip: T): T => {
   if (!trip?.startDay || !trip?.endDay) {
     return trip;
   }
@@ -130,6 +130,7 @@ export const listAllTrips = async (): Promise<Trip[]> => {
 };
 
 export const listTripsByYear = async (year: string): Promise<Trip[]> => {
+  if (year === ALL_YEARS) return listAllTrips();
   const filter = startDateInYearFilter('startDate', year);
   const list = await trips.getFullList<Trip>({
     sort: '-startDay,-startDate',

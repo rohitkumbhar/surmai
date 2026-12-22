@@ -1,0 +1,34 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.4;
+}
+
+.part {
+  color: var(--mantine-color-text);
+  font-weight: 550;
+}
+
+.muted {
+  color: var(--mantine-color-dimmed);
+}
+
+/* on the coloured Up next card */
+.onDark {
+  & .part {
+    color: inherit;
+  }
+
+  & .muted {
+    color: inherit;
+    opacity: 0.8;
+  }
+}
+
+/* a white badge on the coloured card: its text darkened like the light badges, above 4.5:1 */
+.whiteBadge {
+  color: color-mix(in srgb, var(--badge-color, currentColor) 58%, #000);
+}

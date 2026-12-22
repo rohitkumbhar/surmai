@@ -1,8 +1,9 @@
-import { Anchor, Card, Container, Group, Text } from '@mantine/core';
+import { Anchor, Container, Group, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
+import classes from '@src/components/invitations/TripCollaborationInvitationCard.module.css';
 import { TripCollaborationInvitationCard } from '@src/components/invitations/TripCollaborationInvitationCard.tsx';
 import { Header } from '@src/components/nav/Header.tsx';
 import { listInvitations } from '@src/lib/api';
@@ -23,39 +24,44 @@ const Invitations = () => {
   return (
     <Container size={'xl'} px={0} py={'sm'}>
       <Header>
-        <Text size={'md'} mt={'md'}>
+        <Text size={'md'} fw={650}>
           {t('invitations', 'Invitations')}
         </Text>
       </Header>
 
       {invitations && invitations.length === 0 && (
-        <Card>
+        <div className={`${classes.list} ${classes.empty}`}>
           <Group>
-            <Text>{t('no_pending_invitations', 'You do not have any pending invitations.')}</Text>
+            <Text size="sm">{t('no_pending_invitations', 'You do not have any pending invitations.')}</Text>
             <Anchor
               size="sm"
+              mih={24}
               component="button"
               type="button"
               onClick={() => {
                 navigate('/');
               }}
             >
-              <Text>{t('view_all_trips', 'View All Trips')}</Text>
+              <Text span size="sm" fw={600}>
+                {t('view_all_trips', 'View All Trips')}
+              </Text>
             </Anchor>
           </Group>
-        </Card>
+        </div>
       )}
-      <Group align={'top'}>
-        {invitations?.map((invitation) => {
-          return (
-            <TripCollaborationInvitationCard
-              invitation={invitation}
-              onUpdate={refetchInvitations}
-              key={invitation.id}
-            />
-          );
-        })}
-      </Group>
+      {invitations && invitations.length > 0 && (
+        <div className={classes.list}>
+          {invitations?.map((invitation) => {
+            return (
+              <TripCollaborationInvitationCard
+                invitation={invitation}
+                onUpdate={refetchInvitations}
+                key={invitation.id}
+              />
+            );
+          })}
+        </div>
+      )}
     </Container>
   );
 };

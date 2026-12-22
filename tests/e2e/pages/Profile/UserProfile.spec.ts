@@ -37,7 +37,7 @@ test.describe('User profile', () => {
   test('refuses a new password that is not confirmed', async ({ page, user, signIn }) => {
     await signIn(page, user);
     await page.goto('/profile');
-    await page.getByRole('tab', { name: 'Security' }).click();
+    await page.getByRole('link', { name: 'Security', exact: true }).click();
 
     await page.getByLabel('Existing Password').fill(user.password);
     await page.getByLabel(/^New Password/).fill('a-much-longer-password');
@@ -53,7 +53,7 @@ test.describe('User profile', () => {
 
     await signIn(page, user);
     await page.goto('/profile');
-    await page.getByRole('tab', { name: 'Security' }).click();
+    await page.getByRole('link', { name: 'Security', exact: true }).click();
 
     await page.getByLabel('Existing Password').fill(user.password);
     await page.getByLabel(/^New Password/).fill(newPassword);

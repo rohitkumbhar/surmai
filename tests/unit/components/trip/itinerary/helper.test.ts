@@ -7,6 +7,7 @@ import {
   buildTransportationIndex,
   chunk,
   compareItineraryLine,
+  itineraryDays,
 } from '@src/components/trip/itinerary/helper';
 
 import type { Activity, ItineraryLine, Lodging, Transportation } from '@src/types/trips';
@@ -169,5 +170,77 @@ describe('compareItineraryLine', () => {
     const second = { id: 'b', startDate: '2026-06-01T08:00:00' } as unknown as ItineraryLine;
 
     expect(compareItineraryLine(first, second)).toBe(0);
+  });
+});
+
+describe('itineraryDays', () => {
+  const trip = { startDate: '2026-06-01T00:00:00', endDate: '2026-06-04T23:59:59' };
+  const hotel = {
+    id: 'hotel',
+    name: 'Harbour Hotel',
+    startDate: '2026-06-01T15:00:00',
+    endDate: '2026-06-04T11:00:00',
+  } as unknown as Lodging;
+  const flightHome = {
+    id: 'home',
+    type: 'flight',
+    departureTime: '2026-06-04T14:55:00',
+    arrivalTime: '2026-06-04T20:00:00',
+  } as unknown as Transportation;
+  const rental = {
+    id: 'car',
+    type: 'rental_car',
+    departureTime: '2026-06-01T10:00:00',
+    arrivalTime: '2026-06-04T09:00:00',
+  } as unknown as Transportation;
+  const museum = { id: 'museum', name: 'Museum', startDate: '2026-06-02T10:00:00' } as unknown as Activity;
+
+  const days = () =>
+    itineraryDays(
+      trip,
+      buildTransportationIndex([flightHome, rental]),
+      buildLodgingIndex([hotel]),
+      buildActivitiesIndex([museum])
+    );
+  const ids = (index: number) => days()[index].lines.map((line) => line.id);
+
+  it('lists every day of the trip, with nothing planned too', () => {
+    expect(days().map(({ day }) => day.format('YYYY-MM-DD'))).toEqual([
+      '2026-06-01',
+      '2026-06-02',
+      '2026-06-03',
+      '2026-06-04',
+    ]);
+    expect(ids(2)).toEqual(['hotel']);
+  });
+
+  it("puts the night of a stay after the day's plans", () => {
+    expect(ids(1)).toEqual(['museum', 'hotel']);
+  });
+
+  it('shows a rental car on the days it is picked up and returned only', () => {
+    expect(ids(0)).toEqual(['car', 'hotel']);
+    expect(ids(2)).not.toContain('car');
+  });
+
+  // A check-out at 11:00 comes before a flight at 14:55, though the stay began days earlier
+  it('orders a day by when each thing happens on it', () => {
+    expect(ids(3)).toEqual(['car', 'hotel', 'home']);
+  });
+
+  it('adds only the days on which something outside the trip begins or ends', () => {
+    const wrongYear = { id: 'typo', name: 'Typo', startDate: '2024-06-02T10:00:00' } as unknown as Activity;
+    const longStay = { ...hotel, id: 'long', startDate: '2025-01-01T15:00:00' } as unknown as Lodging;
+    const listed = itineraryDays(trip, {}, buildLodgingIndex([longStay]), buildActivitiesIndex([wrongYear, museum]));
+
+    expect(listed.map(({ day }) => day.format('YYYY-MM-DD'))).toEqual([
+      '2024-06-02',
+      '2025-01-01',
+      '2026-06-01',
+      '2026-06-02',
+      '2026-06-03',
+      '2026-06-04',
+    ]);
+    expect(listed[3].lines.map((line) => line.id)).toEqual(['museum', 'long']);
   });
 });

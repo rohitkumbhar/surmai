@@ -1,0 +1,141 @@
+/* Shared looks for Mantine components, applied through the theme so that every
+   page picks them up. The colours come from the variables in index.css. */
+
+.card,
+.paper {
+  border-color: var(--surmai-border);
+  /* Mantine paints dark cards with the same shade as inputs and switches */
+  background-color: var(--surmai-surface);
+
+  &:where([data-with-border]) {
+    box-shadow: var(--mantine-shadow-xs);
+  }
+}
+
+.button {
+  font-weight: 600;
+}
+
+/* Mantine's light badges put shade 6 text on its own tint, under 4.5:1 in
+   light mode; a darker mix of the same colour reads */
+:root[data-mantine-color-scheme='light'] .badge[data-variant='light'] {
+  color: color-mix(in srgb, var(--badge-color) 58%, #000);
+}
+
+/* The same for light buttons, which take a notch less to reach 4.5:1 */
+:root[data-mantine-color-scheme='light'] .button[data-variant='light'] {
+  color: color-mix(in srgb, var(--button-color) 80%, #000);
+}
+
+/* And initials in an avatar, on the tint of their own colour */
+:root[data-mantine-color-scheme='light'] .avatar {
+  color: color-mix(in srgb, var(--avatar-color) 65%, #000);
+}
+
+.badge {
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  /* Sentence case reads faster than capitals in a dense row */
+  text-transform: none;
+}
+
+.title {
+  letter-spacing: -0.015em;
+}
+
+.th {
+  font-size: var(--mantine-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mantine-color-dimmed);
+  font-weight: 700;
+}
+
+.accordionItem {
+  --item-border-color: var(--surmai-border);
+  --item-filled-color: var(--surmai-surface-2);
+}
+
+/* Separated items are cards of their own */
+.accordion[data-variant='separated'] .accordionItem {
+  background-color: var(--surmai-surface);
+  border-color: var(--surmai-border);
+  box-shadow: var(--mantine-shadow-xs);
+
+  & + .accordionItem {
+    margin-top: var(--mantine-spacing-sm);
+  }
+}
+
+/* Horizontal tabs read as one segmented control rather than an underline */
+.tabsList:where(:not([data-orientation='vertical'])) {
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 3px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+
+  &::before {
+    display: none;
+  }
+}
+
+.tab:where(:not([data-orientation='vertical'])) {
+  border: 0;
+  margin: 0;
+  border-radius: calc(var(--mantine-radius-lg) - 4px);
+  padding: 7px 12px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+
+  &:hover {
+    background: var(--surmai-hover);
+    color: var(--mantine-color-text);
+  }
+
+  &:where([data-active]) {
+    background: var(--surmai-tint);
+    color: var(--surmai-tint-text);
+  }
+}
+
+.modalTitle {
+  font-weight: 650;
+  font-size: var(--mantine-font-size-md);
+}
+
+/* Soft alerts get a hairline in their own colour, so they read as a notice
+   rather than a coloured hole in the page */
+.alert[data-variant='light'] {
+  border: 1px solid color-mix(in srgb, var(--alert-color) 22%, transparent);
+}
+
+.alertTitle {
+  font-weight: 650;
+}
+
+/* And their titles, in shade 6 on the alert's own tint, take the badges' darker mix to reach 4.5:1 */
+:root[data-mantine-color-scheme='light'] .alert[data-variant='light'] .alertTitle {
+  color: color-mix(in srgb, var(--alert-color) 58%, #000);
+}
+
+/* A ring, not only a border colour, shows which field has the focus */
+.input:focus,
+.input:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mantine-primary-color-filled) 35%, transparent);
+}
+
+.inputLabel {
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.inputDescription {
+  color: var(--mantine-color-dimmed);
+}

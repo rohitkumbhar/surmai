@@ -1,10 +1,9 @@
-import { Card, Group, Switch, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { getSmtpSettings, setEmailVerificationRequired } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
-import classes from '@src/pages/Settings/Settings.module.css';
 
 import type { UserModel } from '@src/types/auth.ts';
 
@@ -36,35 +35,24 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
   };
 
   return (
-    <Card w={'100%'}>
-      <Group justify="space-between" className={classes.item} gap="xl" wrap="nowrap">
-        <div>
-          <Text>{title}</Text>
-          <Text size="sm" c="dimmed">
-            {t(
-              'require_verified_email_description',
-              'Only verified addresses can sign in. Turning this on or off signs everyone out, and existing users verify at their next sign-in. Send a test email first.'
-            )}
-          </Text>
-          {!smtp?.enabled && (
-            <Text size="sm" c="dimmed">
-              {t('require_verified_email_needs_smtp', 'Set up email below to use this.')}
-            </Text>
+    <SettingCard
+      title={title}
+      description={
+        <>
+          {t(
+            'require_verified_email_description',
+            'Only verified addresses can sign in. Turning this on or off signs everyone out, and existing users verify at their next sign-in. Send a test email first.'
           )}
-        </div>
-
-        <Switch
-          aria-label={title}
-          onLabel="ON"
-          offLabel="OFF"
-          className={classes.switch}
-          size="lg"
-          checked={required}
-          // turning it off stays possible if mail has been switched off since
-          disabled={!required && !smtp?.enabled}
-          onChange={(event) => change(event.currentTarget.checked)}
-        />
-      </Group>
-    </Card>
+          {!smtp?.enabled && ` ${t('require_verified_email_needs_smtp', 'Set up email below to use this.')}`}
+        </>
+      }
+      toggle={{
+        'aria-label': title,
+        checked: required,
+        // turning it off stays possible if mail has been switched off since
+        disabled: !required && !smtp?.enabled,
+        onChange: (event) => change(event.currentTarget.checked),
+      }}
+    />
   );
 };

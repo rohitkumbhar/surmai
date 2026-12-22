@@ -1,4 +1,27 @@
-import { createTheme } from '@mantine/core';
+import {
+  Accordion,
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  createTheme,
+  Menu,
+  Modal,
+  Paper,
+  Table,
+  Tabs,
+  Input,
+  InputWrapper,
+  Title,
+  Tooltip,
+  v8CssVariablesResolver,
+} from '@mantine/core';
+
+import classes from '@src/app/theme.module.css';
+import i18n from '@src/lib/i18n.ts';
+
+import type { CSSVariablesResolver } from '@mantine/core';
 
 const availableColors: { [key: string]: string[] } = {
   shrimp: [
@@ -63,11 +86,98 @@ const availableColors: { [key: string]: string[] } = {
     '#6d4b40',
   ],
 };
+// A deep navy-charcoal rather than Mantine's neutral grey, so dark mode has a
+// colour of its own. Index 7 is the surface of cards, 8 the page behind them.
+const dark = [
+  '#e7e9ee',
+  '#c1c6d1',
+  '#9098aa',
+  '#6b7385',
+  '#474d5b',
+  '#373c49',
+  '#272b36',
+  '#1a1d25',
+  '#12141a',
+  '#0c0e12',
+];
+
+// Fonts already on the device: nothing is downloaded, and nothing is fetched from a third party
+const systemFonts =
+  "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+
+/**
+ * Mantine's own variables, with secondary text dark enough to read: its
+ * dimmed grey is 3.3:1 on white, and AA asks for 4.5:1.
+ */
+export const surmaiCssVariables: CSSVariablesResolver = (theme) => {
+  const resolved = v8CssVariablesResolver(theme);
+  return {
+    ...resolved,
+    light: { ...resolved.light, '--mantine-color-dimmed': '#5b6372' },
+    dark: { ...resolved.dark, '--mantine-color-dimmed': '#a3abbb' },
+  };
+};
+
 export const buildTheme = (primaryColor: string = 'blueGray') => {
   return createTheme({
-    fontFamily: 'Verdana, sans-serif',
+    fontFamily: systemFonts,
+    black: '#1d2330',
+    fontFamilyMonospace: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+    headings: {
+      fontFamily: systemFonts,
+      fontWeight: '700',
+      sizes: {
+        h1: { fontSize: '1.75rem', lineHeight: '1.2' },
+        h2: { fontSize: '1.375rem', lineHeight: '1.25' },
+        h3: { fontSize: '1.125rem', lineHeight: '1.3' },
+        h4: { fontSize: '1rem', lineHeight: '1.35' },
+      },
+    },
     // @ts-expect-error type not exposed
-    colors: availableColors,
+    colors: { ...availableColors, dark },
     primaryColor: availableColors[primaryColor] ? primaryColor : 'blueGray',
+    // Shade 7 keeps white text on filled buttons above 4.5:1; palettes too
+    // light for white text get dark text instead
+    primaryShade: { light: 7, dark: 7 },
+    autoContrast: true,
+    respectReducedMotion: true,
+    defaultRadius: 'md',
+    radius: { xs: '4px', sm: '6px', md: '10px', lg: '14px', xl: '20px' },
+    // A step tighter than Mantine's defaults, so pages hold more without crowding
+    spacing: { xs: '8px', sm: '10px', md: '14px', lg: '18px', xl: '24px' },
+    fontSizes: { xs: '12px', sm: '13px', md: '14px', lg: '16px', xl: '18px' },
+    lineHeights: { xs: '1.4', sm: '1.45', md: '1.5', lg: '1.55', xl: '1.6' },
+    shadows: {
+      xs: '0 1px 2px rgba(20, 25, 40, 0.06)',
+      sm: '0 1px 2px rgba(20, 25, 40, 0.05), 0 4px 14px rgba(20, 25, 40, 0.05)',
+      md: '0 2px 4px rgba(20, 25, 40, 0.06), 0 8px 24px rgba(20, 25, 40, 0.08)',
+      lg: '0 4px 8px rgba(20, 25, 40, 0.08), 0 16px 40px rgba(20, 25, 40, 0.12)',
+      xl: '0 8px 16px rgba(20, 25, 40, 0.1), 0 24px 56px rgba(20, 25, 40, 0.16)',
+    },
+    cursorType: 'pointer',
+    components: {
+      Card: Card.extend({ defaultProps: { radius: 'md', padding: 'md' }, classNames: { root: classes.card } }),
+      Paper: Paper.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.paper } }),
+      Button: Button.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.button } }),
+      Avatar: Avatar.extend({ classNames: { placeholder: classes.avatar } }),
+      Badge: Badge.extend({ defaultProps: { radius: 'xl' }, classNames: { root: classes.badge } }),
+      Tabs: Tabs.extend({ classNames: { list: classes.tabsList, tab: classes.tab } }),
+      Accordion: Accordion.extend({ classNames: { root: classes.accordion, item: classes.accordionItem } }),
+      Title: Title.extend({ classNames: { root: classes.title } }),
+      Modal: Modal.extend({
+        defaultProps: {
+          radius: 'lg',
+          overlayProps: { backgroundOpacity: 0.45, blur: 2 },
+          closeButtonProps: { 'aria-label': i18n.t('close', 'Close') },
+        },
+        classNames: { title: classes.modalTitle },
+      }),
+      Alert: Alert.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.alert, title: classes.alertTitle } }),
+      Menu: Menu.extend({ defaultProps: { radius: 'md', shadow: 'md' } }),
+      Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm' } }),
+      Table: Table.extend({ classNames: { th: classes.th } }),
+      Input: Input.extend({ classNames: { input: classes.input } }),
+      InputWrapper: InputWrapper.extend({ classNames: { label: classes.inputLabel, description: classes.inputDescription } }),
+    },
   });
 };

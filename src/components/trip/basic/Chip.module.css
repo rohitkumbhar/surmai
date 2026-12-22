@@ -1,0 +1,27 @@
+/* A person on a trip: small avatar, name, and an action if there is one */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 3px 6px 3px 4px;
+  border: 1px solid var(--surmai-border);
+  border-radius: 999px;
+  background: var(--surmai-surface);
+}
+
+button.chip:hover {
+  background: var(--surmai-hover);
+}
+
+.chipText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove:hover {
+  color: var(--mantine-color-red-filled);
+}

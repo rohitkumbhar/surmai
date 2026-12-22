@@ -1,6 +1,7 @@
-import { Anchor, Card, Group, RingProgress, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Progress, Text, Tooltip } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 
+import classes from '@src/components/trip/expenses/Expenses.module.css';
 import { formatCost, getRandomColor } from '@src/components/trip/expenses/helper.ts';
 
 import type { Trip } from '@src/types/trips.ts';
@@ -10,9 +11,15 @@ type CurrencyTotal = {
   convertedTotal: number;
 };
 
-// The totals are the server's (see useTripExpenses), so that the cards agree
-// with each other and with the trip overview, also while changes made on this
-// device wait to be synced.
+const categoryColor = (color: string) => `var(--mantine-color-${color}-6)`;
+
+/**
+ * The budget, the split by category and the currencies in one strip.
+ *
+ * The totals are the server's (see useTripExpenses), so that they agree with
+ * each other and with the trip overview, also while changes made on this
+ * device wait to be synced.
+ */
 export const ExpenseStatCards = ({
   trip,
   totalExpenses,
@@ -31,225 +38,102 @@ export const ExpenseStatCards = ({
   const { t } = useTranslation();
 
   const budgetAmount = trip.budget?.value || 0;
-  const budgetPercentage = budgetAmount > 0 ? Math.min((totalExpenses / budgetAmount) * 100, 100) : 0;
-
+  const spentShare = budgetAmount > 0 ? (totalExpenses / budgetAmount) * 100 : 0;
   const sortedCategories = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a);
+  const share = (amount: number) => (totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0);
 
   return (
-    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md" mb="md">
-      {/* Budget Usage Card */}
-      <Card withBorder padding="md" radius="md">
-        <Stack gap="md">
-          <Text size="lg" fw={600}>
-            {t('budget_overview', 'Budget Overview')}
-          </Text>
-
-          {budgetAmount > 0 ? (
-            <>
-              <Group justify="space-evenly" mt="xs">
-                <RingProgress
-                  size={200}
-                  thickness={32}
-                  sections={[
-                    {
-                      value: budgetPercentage,
-                      color: budgetPercentage > 90 ? 'red' : budgetPercentage > 75 ? 'orange' : 'blue',
-                    },
-                  ]}
-                  label={
-                    <Text size="xl" fw={700} ta="center">
-                      {budgetPercentage.toFixed(0)}%
-                    </Text>
-                  }
-                />
-                <Stack gap="xs">
-                  <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                      {t('used', 'Used')}:
-                    </Text>
-                    <Text size="sm" fw={600}>
-                      {formatCost({value: totalExpenses, currency: currency})}
-                    </Text>
-                  </Group>
-                  <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                      {t('budget', 'Budget')}:
-                    </Text>
-                    <Text size="sm" fw={600}>
-                      {formatCost({value: budgetAmount, currency: currency})}
-                    </Text>
-                  </Group>
-                  <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                      {t('remaining', 'Remaining')}:
-                    </Text>
-                    <Text size="sm" fw={600} c={budgetAmount - totalExpenses < 0 ? 'red' : 'green'}>
-                      {formatCost({value: budgetAmount - totalExpenses, currency: currency})}
-                    </Text>
-                  </Group>
-                </Stack>
-              </Group>
-            </>
-          ) : (
-            <Text size="sm" c="dimmed" ta="center" py="xl">
-              {t('no_budget_set', 'No budget set')}
+    <section className={classes.strip} aria-label={t('expenses_summary', 'Summary')}>
+      <div className={classes.cell}>
+        <div className={classes.label}>{t('budget_overview', 'Budget Overview')}</div>
+        <Text className={`${classes.big} surmai-numbers`}>{formatCost({ value: totalExpenses, currency })}</Text>
+        {budgetAmount > 0 ? (
+          <>
+            <Text size="sm" c="dimmed" className="surmai-numbers">
+              {t('budget_of', 'of {{budget}}', { budget: formatCost({ value: budgetAmount, currency }) })}
             </Text>
-          )}
-        </Stack>
-        <Card.Section px="md" mt={'xl'}>
-          <Anchor size="sm" href="https://www.exchangerate-api.com" ta="end" target="_blank">
-            conversionRates By Exchange Rate API
-          </Anchor>
-        </Card.Section>
-      </Card>
-
-      {/* Expenses by Category Card */}
-      <Card withBorder padding="lg" radius="md">
-        <Stack gap="md">
-          <Text size="lg" fw={600}>
-            {t('expenses_by_category', 'Expenses by Category')}
+            <Progress
+              value={Math.min(spentShare, 100)}
+              color={spentShare > 100 ? 'red' : spentShare > 90 ? 'orange' : undefined}
+              size="sm"
+              my={6}
+              aria-label={t('budget_percent_spent', '{{ percentage }}% spent', { percentage: spentShare.toFixed(0) })}
+            />
+            <Text size="xs" c={budgetAmount - totalExpenses < 0 ? 'red' : 'dimmed'} className="surmai-numbers">
+              <span>{`${spentShare.toFixed(0)}%`}</span>
+              {' · '}
+              <span>
+                {budgetAmount - totalExpenses < 0
+                  ? t('budget_over', '{{amount}} over', {
+                      amount: formatCost({ value: totalExpenses - budgetAmount, currency }),
+                    })
+                  : t('budget_left', '{{amount}} left', {
+                      amount: formatCost({ value: budgetAmount - totalExpenses, currency }),
+                    })}
+              </span>
+            </Text>
+          </>
+        ) : (
+          <Text size="sm" c="dimmed">
+            {t('no_budget_set', 'No budget set')}
           </Text>
+        )}
+      </div>
 
-          {sortedCategories.length > 0 ? (
-            <Group justify="center" mt="xs">
-              <RingProgress
-                size={200}
-                thickness={32}
-                sections={sortedCategories.map(([category, amount]) => {
-                  const percentage = (amount / totalExpenses) * 100;
-                  const color = categoryData[category]?.color || 'red';
-                  return {
-                    value: percentage,
-                    color: color,
-                    tooltip: `${formatCost({value: amount, currency: currency})}`
-                  };
-                })}
-                label={
-                  <Stack gap={0} align="center">
-                    <Text size="xs" c="dimmed" ta="center">
-                      {t('total', 'Total')}
-                    </Text>
-                    <Text size="lg" fw={700} ta="center">
-                      {totalExpenses.toFixed(0)}
-                    </Text>
-                    <Text size="xs" c="dimmed" ta="center">
-                      {currency}
-                    </Text>
-                  </Stack>
-                }
+      <div className={classes.cell}>
+        <div className={classes.label}>{t('expenses_by_category', 'Expenses by Category')}</div>
+        <div className={classes.stack} role="img" aria-label={t('expenses_by_category', 'Expenses by Category')}>
+          {sortedCategories.map(([category, amount]) => (
+            <Tooltip
+              key={category}
+              label={`${categoryData[category]?.label}: ${formatCost({ value: amount, currency })}`}
+            >
+              <span
+                style={{
+                  width: `${share(amount)}%`,
+                  background: categoryColor(categoryData[category]?.color || 'gray'),
+                }}
               />
-
-              <Stack gap="xs" mt="sm">
-                {sortedCategories.map(([category, amount]) => {
-                  const color = categoryData[category]?.color || 'red';
-                  const percentage = (amount / totalExpenses) * 100;
-                  return (
-                    <Group key={category} justify="space-between" wrap="nowrap">
-                      <Group gap="xs" wrap="nowrap">
-                        <div
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 2,
-                            backgroundColor: `var(--mantine-color-${color}-6)`,
-                            flexShrink: 0,
-                          }}
-                        />
-                        <Text size="sm" fw={500}>
-                          {categoryData[category]?.label}
-                        </Text>
-                      </Group>
-                      <Group gap="xs" wrap="nowrap">
-                        <Text size="sm" c="dimmed">
-                          {percentage.toFixed(1)}%
-                        </Text>
-                        <Text size="sm" fw={600}>
-                          {formatCost({value: amount, currency: currency})}
-                        </Text>
-                      </Group>
-                    </Group>
-                  );
-                })}
-              </Stack>
-            </Group>
-          ) : (
-            <Text size="sm" c="dimmed" ta="center" py="xl">
-              {t('no_expenses', 'No expenses yet')}
-            </Text>
-          )}
-        </Stack>
-      </Card>
-
-      {/* Expenses by Currency */}
-      <Card withBorder padding="lg" radius="md">
-        <Stack gap="md">
-          <Text size="lg" fw={600}>
-            {t('expenses_by_curency', 'Expenses by Currency')}
-          </Text>
-
-          {Object.keys(totalsByCurrency).length > 0 ? (
-            <Group justify="center" mt="xs">
-              <RingProgress
-                size={200}
-                thickness={32}
-                sections={Object.entries(totalsByCurrency).map(([currencyCode, amount]) => {
-                  const percentage = (amount.convertedTotal / totalExpenses) * 100;
-                  const color = getRandomColor(currencyCode) || 'red';
-                  return {
-                    value: percentage,
-                    color: color,
-                    tooltip: `${formatCost({value: amount.total, currency: currencyCode})}`
-                  };
-                })}
-                label={
-                  <Stack gap={0} align="center">
-                    <Text size="lg" fw={700} ta="center">
-                      {Object.keys(totalsByCurrency).length}
-                    </Text>
-                    <Text size="xs" c="dimmed" ta="center">
-                      {t('currencies', 'Currencies')}
-                    </Text>
-                  </Stack>
-                }
+            </Tooltip>
+          ))}
+        </div>
+        <ul className={`${classes.legend} surmai-numbers`}>
+          {sortedCategories.map(([category, amount]) => (
+            <li key={category}>
+              <span
+                className={classes.swatch}
+                style={{ background: categoryColor(categoryData[category]?.color || 'gray') }}
+                aria-hidden
               />
+              {categoryData[category]?.label} <b>{formatCost({ value: amount, currency })}</b>
+              <Text span size="xs" c="dimmed">
+                {` ${share(amount).toFixed(0)}%`}
+              </Text>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-              <Stack gap="xs" mt="sm">
-                {Object.entries(totalsByCurrency).map(([currencyCode, amount]) => {
-                  const color = getRandomColor(currencyCode) || 'red';
-                  const percentage = (amount.convertedTotal / totalExpenses) * 100;
-                  return (
-                    <Group key={currencyCode} justify="space-between" wrap="nowrap">
-                      <Group gap="xs" wrap="nowrap">
-                        <div
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 2,
-                            backgroundColor: `var(--mantine-color-${color}-6)`,
-                            flexShrink: 0,
-                          }}
-                        />
-                        <Text size="sm" fw={500}>
-                          {formatCost({value: amount.total, currency: currencyCode})}
-                        </Text>
-                      </Group>
-                      <Group gap="xs" wrap="nowrap">
-                        <Text size="sm" c="dimmed">
-                          {percentage.toFixed(1)}%
-                        </Text>
-                      </Group>
-                    </Group>
-                  );
-                })}
-              </Stack>
-            </Group>
-          ) : (
-            <Text size="sm" c="dimmed" ta="center" py="xl">
-              {t('no_expenses', 'No expenses yet')}
-            </Text>
-          )}
-        </Stack>
-      </Card>
-    </SimpleGrid>
+      <div className={classes.cell}>
+        <div className={classes.label}>{t('expenses_by_curency', 'Expenses by Currency')}</div>
+        <ul className={`${classes.currencies} surmai-numbers`}>
+          {Object.entries(totalsByCurrency).map(([currencyCode, amount]) => (
+            <li key={currencyCode}>
+              <span>
+                <span className={classes.swatch} style={{ background: getRandomColor(currencyCode) }} aria-hidden />
+                {currencyCode}
+              </span>
+              <b>{formatCost({ value: amount.total, currency: currencyCode })}</b>
+              <Text span size="xs" c="dimmed">
+                {`${share(amount.convertedTotal).toFixed(0)}%`}
+              </Text>
+            </li>
+          ))}
+        </ul>
+        <Text size="xs" c="dimmed" mt={6}>
+          {t('expenses_rates_source', 'Exchange rates from ExchangeRate-API, updated daily by your server')}
+        </Text>
+      </div>
+    </section>
   );
 };

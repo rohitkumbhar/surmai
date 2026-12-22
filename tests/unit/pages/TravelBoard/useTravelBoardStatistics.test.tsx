@@ -13,6 +13,8 @@ const getExpenseSummaryForYear = vi.fn();
 const listActivitiesByYear = vi.fn();
 
 vi.mock('@src/lib/api', () => ({
+  listAllTrips: async () => [],
+  listExpenseTripsByYear: async () => [],
   listTripsByYear: (...args: unknown[]) => listTripsByYear(...args),
   listTransportationsByYear: (...args: unknown[]) => listTransportationsByYear(...args),
   listLodgingsByYear: (...args: unknown[]) => listLodgingsByYear(...args),

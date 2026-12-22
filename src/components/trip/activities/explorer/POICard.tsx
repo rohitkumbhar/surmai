@@ -1,0 +1,61 @@
+import { ActionIcon, Badge, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconCheck, IconPlus } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
+
+import { categoryInfo } from '@src/components/trip/activities/explorer/categories.ts';
+import classes from '@src/components/trip/activities/explorer/Explorer.module.css';
+import { humanizeKind } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
+
+import type { ExplorePlace } from '@src/lib/api';
+
+export const POICard = ({
+  place,
+  isAdded,
+  isSaving,
+  onAdd,
+  onFocus,
+}: {
+  place: ExplorePlace;
+  isAdded: boolean;
+  isSaving: boolean;
+  onAdd: (place: ExplorePlace) => void;
+  onFocus: (place: ExplorePlace) => void;
+}) => {
+  const { t } = useTranslation();
+  const info = categoryInfo(place.category);
+  const addLabel = isAdded ? t('explorer_added', 'Added to the trip') : t('explorer_add_to_trip', 'Add to trip');
+
+  return (
+    <div className={classes.result} data-testid="explorer-result">
+      <UnstyledButton onClick={() => onFocus(place)} className={classes.resultText}>
+        <Text className={classes.resultName} lineClamp={1}>
+          {place.name}
+        </Text>
+        <Group gap={6} wrap="nowrap" mt={2}>
+          <Badge size="xs" variant="light" color={info.color} style={{ flex: 'none' }}>
+            {humanizeKind(place.kind) || t(info.labelKey, info.label)}
+          </Badge>
+          {place.address && (
+            <Text size="xs" c="dimmed" lineClamp={1}>
+              {place.address}
+            </Text>
+          )}
+        </Group>
+      </UnstyledButton>
+      <Tooltip label={addLabel}>
+        <ActionIcon
+          variant="light"
+          size="lg"
+          radius="md"
+          className={isAdded ? classes.added : undefined}
+          aria-label={`${addLabel}: ${place.name}`}
+          onClick={() => !isAdded && onAdd(place)}
+          loading={isSaving}
+          disabled={isAdded}
+        >
+          {isAdded ? <IconCheck size={18} /> : <IconPlus size={18} />}
+        </ActionIcon>
+      </Tooltip>
+    </div>
+  );
+};

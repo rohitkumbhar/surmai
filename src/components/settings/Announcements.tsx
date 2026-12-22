@@ -10,7 +10,6 @@ import {
   Text,
   TextInput,
   Textarea,
-  Title,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
@@ -89,10 +88,13 @@ export const Announcements = () => {
   ));
 
   return (
-    <Card withBorder radius="md" p="xl" mt={'md'}>
-      <Stack mt="md">
+    <Card withBorder radius="md" p="md">
+      <Stack gap="sm">
         <Group justify="space-between">
-          <Title order={4}>{t('announcements', 'Announcements')}</Title>
+          {/* The section header already says what this is; the card says how many */}
+          <Text size="sm" c="dimmed">
+            {t('announcements_count', '{{count}} announcements', { count: announcements.length })}
+          </Text>
           <Button onClick={open}>{t('create_announcement', 'Create Announcement')}</Button>
         </Group>
 
@@ -103,7 +105,7 @@ export const Announcements = () => {
           loaderProps={{ type: 'bars' }}
         />
 
-        <ScrollArea mt={'md'}>
+        <ScrollArea>
           <Table miw={800} verticalSpacing="sm" striped>
             <Table.Thead>
               <Table.Tr>

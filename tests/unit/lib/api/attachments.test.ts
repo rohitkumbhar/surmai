@@ -62,3 +62,13 @@ describe('deleteAttachment', () => {
     expect(attachments().delete).toHaveBeenCalledWith('a1');
   });
 });
+
+describe('attachmentFileName', () => {
+  it('gives a renamed file its type back', () => {
+    const file = 'ticket_x8f2k1.png';
+    expect(api.attachmentFileName({ name: 'Boarding pass', file })).toBe('Boarding pass.png');
+    expect(api.attachmentFileName({ name: 'ticket.PNG', file })).toBe('ticket.PNG');
+    expect(api.attachmentFileName({ name: 'Gate v1.2', file })).toBe('Gate v1.2.png');
+    expect(api.attachmentFileName({ name: 'notes', file: 'notes_abc' })).toBe('notes');
+  });
+});

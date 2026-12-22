@@ -1,58 +1,36 @@
-import { ActionIcon, Divider, Group, Menu, Tabs, Text } from '@mantine/core';
-import { IconChevronDown } from '@tabler/icons-react';
+import { Tabs } from '@mantine/core';
 
-import { useSurmaiContext } from '@src/app/useSurmaiContext';
+import classes from '@src/components/util/TabsList.module.css';
 
 export interface TabData {
   key: string;
   value: string;
+  /** A count or total shown after the label, such as the number of entries */
+  count?: string | number;
 }
 
-export const TabsList = ({
-  tabs,
-  changeTabFn,
-  activeTab,
-}: {
-  tabs: TabData[];
-  activeTab: string;
-  changeTabFn: (name: string) => void;
-}) => {
-  const { isMobile } = useSurmaiContext();
-
+/**
+ * The tabs of a page as one segmented strip. On a narrow screen the strip
+ * scrolls sideways, so every tab stays one tap away.
+ */
+export const TabsList = ({ tabs }: { tabs: TabData[]; activeTab?: string; changeTabFn?: (name: string) => void }) => {
   return (
-    <>
-      {isMobile && (
-        <>
-          <Group justify="space-between">
-            <Text>{tabs.find((t) => t.key === activeTab)?.value}</Text>
-            <Menu>
-              <Menu.Target>
-                <ActionIcon variant="subtle" aria-label="Settings">
-                  <IconChevronDown size={'var(--mantine-font-size-sm)'} />
-                </ActionIcon>
-              </Menu.Target>
-
-              <Menu.Dropdown>
-                {tabs.map((tab) => {
-                  return <Menu.Item onClick={() => changeTabFn(tab.key)}>{tab.value}</Menu.Item>;
-                })}
-              </Menu.Dropdown>
-            </Menu>
-          </Group>
-          <Divider mt="sm" />
-        </>
-      )}
-      {!isMobile && (
-        <Tabs.List>
-          {tabs.map((tab) => {
-            return (
-              <Tabs.Tab key={tab.key} value={tab.key}>
-                {tab.value}
-              </Tabs.Tab>
-            );
-          })}
-        </Tabs.List>
-      )}
-    </>
+    <Tabs.List>
+      {tabs.map((tab) => {
+        return (
+          <Tabs.Tab
+            key={tab.key}
+            value={tab.key}
+            rightSection={
+              tab.count !== undefined && tab.count !== '' ? (
+                <span className={classes.count}>{tab.count}</span>
+              ) : undefined
+            }
+          >
+            {tab.value}
+          </Tabs.Tab>
+        );
+      })}
+    </Tabs.List>
   );
 };

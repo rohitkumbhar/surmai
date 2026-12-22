@@ -117,8 +117,8 @@ test.describe('Time zones', () => {
     const view = new ViewTripPage(tokyo);
     await view.goto(trip.id);
     await view.openAccordionSection('Basic Information');
-    await tokyo.getByRole('button', { name: 'Actions' }).click();
-    await tokyo.getByRole('menuitem', { name: 'Edit' }).click();
+    // the trip band's Edit Trip button opens the trip's form
+    await tokyo.getByRole('button', { name: 'Edit Trip' }).click();
     const dialog = tokyo.getByRole('dialog', { name: 'Edit Trip' });
     await dialog.locator('[data-testid="trip-dates"]').click();
     await tokyo.click(`button[aria-label="${newFirst.format('D MMMM YYYY')}"]`);

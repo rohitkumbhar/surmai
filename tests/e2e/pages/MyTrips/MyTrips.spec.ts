@@ -8,7 +8,8 @@ test.describe('My Trips', () => {
 
     await page.goto('/');
 
-    const card = page.getByText(trip.name);
+    // A trip under way also shows in "Happening now", so open it from the list
+    const card = page.getByRole('region', { name: 'Upcoming Trips' }).getByRole('link', { name: trip.name });
     await expect(card).toBeVisible();
 
     await card.click();
@@ -31,13 +32,13 @@ test.describe('My Trips', () => {
     await signIn(page, user);
     await page.goto('/');
 
-    // The page renders one grid per section, upcoming first.
-    const grids = page.locator('.mantine-SimpleGrid-root');
-    await expect(grids.nth(0).getByText(upcoming.name)).toBeVisible();
-    await expect(grids.nth(1).getByText(past.name)).toBeVisible();
+    const upcomingTrips = page.getByRole('region', { name: 'Upcoming Trips' });
+    const pastTrips = page.getByRole('region', { name: 'Past Trips' });
+    await expect(upcomingTrips.getByText(upcoming.name)).toBeVisible();
+    await expect(pastTrips.getByText(past.name)).toBeVisible();
 
-    await expect(grids.nth(0).getByText(past.name)).toBeHidden();
-    await expect(grids.nth(1).getByText(upcoming.name)).toBeHidden();
+    await expect(upcomingTrips.getByText(past.name)).toBeHidden();
+    await expect(pastTrips.getByText(upcoming.name)).toBeHidden();
   });
 
   test('does not list a trip belonging to somebody else', async ({
@@ -54,18 +55,44 @@ test.describe('My Trips', () => {
     await signIn(page, user);
     await page.goto('/');
 
-    await expect(page.getByText(mine.name)).toBeVisible();
+    await expect(page.getByRole('link', { name: mine.name, exact: true })).toBeVisible();
     await expect(page.getByText(theirs.name)).toBeHidden();
+  });
+
+  test('opens a filled-in form from each button on the next trip', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({ name: `Plan ${unique()}`, startDate: isoDay(30), endDate: isoDay(34) });
+    await signIn(page, user);
+
+    for (const [button, title] of [
+      ['Flight', 'Add new flight'],
+      ['Train', 'Add new train'],
+      ['Car', 'Add new car'],
+      ['Hotel', 'Add Lodging'],
+      ['Activity', 'Add Activity'],
+    ]) {
+      await page.goto('/');
+      await page.getByRole('region', { name: trip.name }).getByRole('link', { name: button, exact: true }).click();
+      await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    }
+  });
+
+  test('sends you to your own travel info to add your traveler profile', async ({ page, user, signIn }) => {
+    await signIn(page, user);
+    await page.goto('/');
+
+    await page.getByRole('region', { name: 'Get set up' }).getByRole('link', { name: 'Add', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile#travel_info$/);
+    await expect(page.getByRole('heading', { name: 'Travel Info', exact: true })).toBeVisible();
   });
 
   test('offers to start a trip when there are none', async ({ page, user, signIn }) => {
     await signIn(page, user);
     await page.goto('/');
 
-    await expect(page.getByText('No upcoming trips.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Upcoming Trips' }).getByText('No upcoming trips.')).toBeVisible();
     await expect(page.getByText('No trips in the past year.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'New Trip' }).first().click();
+    await page.getByRole('button', { name: 'New Trip' }).click();
     await expect(page).toHaveURL(/\/trips\/create/);
   });
 });

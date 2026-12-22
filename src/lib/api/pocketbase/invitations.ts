@@ -1,4 +1,5 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { withLocalDates } from '@src/lib/api/pocketbase/trips.ts';
 
 import type { Invitation } from '@src/types/invitations.ts';
 
@@ -17,7 +18,12 @@ export const listInvitations = (): Promise<Invitation[]> => {
       filter: `status="open"`,
       sort: '-created',
     })
-    .then((result) => result.items as unknown as Invitation[]);
+    .then((result) =>
+      (result.items as unknown as Invitation[]).map((invitation) => ({
+        ...invitation,
+        metadata: { ...invitation.metadata, trip: withLocalDates(invitation.metadata?.trip) },
+      }))
+    );
 };
 
 export const invitationAction = ({ invitationId, accept }: { invitationId: string; accept: boolean }) => {

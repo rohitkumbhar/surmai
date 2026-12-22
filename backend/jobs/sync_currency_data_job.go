@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"backend/useragent"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -115,6 +116,7 @@ func (job *SyncCurrencyDataJob) fetchCurrencyDataForUsd() (*ExchangeApiResponse,
 		client = defaultCurrencyClient
 	}
 
+	useragent.Apply(req)
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("could not reach the exchange rate API: %w", err)

@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { outdatedZones } from '@src/lib/bookingZones.ts';
 import { storeGet, storeSet } from '@src/lib/offline/store.ts';
 
 import type { SavedTrip } from '@src/lib/offline/savedData.ts';
@@ -239,7 +240,8 @@ export const applyChanges = (saved: SavedTrip, changes: Change[]): SavedTrip => 
         trip: change.tripId,
       });
     } else if (change.action === 'update' && index >= 0) {
-      list[index] = { ...list[index], ...newValues(change), updated: stamp };
+      const values = newValues(change);
+      list[index] = { ...list[index], ...outdatedZones(list[index], values), ...values, updated: stamp };
     } else if (change.action === 'delete' && index >= 0) {
       list.splice(index, 1);
     }

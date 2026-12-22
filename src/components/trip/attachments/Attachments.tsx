@@ -1,4 +1,4 @@
-import { Anchor, Badge, CloseButton, Divider, Group, Text } from '@mantine/core';
+import { Anchor, Badge, CloseButton, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { openConfirmModal, openContextModal } from '@mantine/modals';
 import {
@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
-import { getAttachmentUrl } from '@src/lib/api';
+import { attachmentFileName, getAttachmentUrl } from '@src/lib/api';
 import { showDeleteNotification } from '@src/lib/notifications.tsx';
 
 import type { Attachment } from '@src/types/trips.ts';
@@ -45,19 +45,20 @@ export const Attachments = ({
     return <IconFile size={15} />;
   };
 
+  // Inline, so the files sit on the same line as the travelers under a row
   return (
     <>
-      <Divider />
       {attachments && attachments.length > 0 && (
-        <Group py={'sm'}>
+        <>
           {(attachments || []).map((entry: Attachment) => {
             return (
               <Badge
                 key={entry.id}
-                variant={'transparent'}
+                variant={'default'}
                 tt={'none'}
-                radius={0}
-                leftSection={getFileTypeIcon(entry.name)}
+                size="lg"
+                fw={500}
+                leftSection={getFileTypeIcon(attachmentFileName(entry))}
                 rightSection={
                   !offline && <CloseButton
                     size={20}
@@ -111,7 +112,7 @@ export const Attachments = ({
                       fullScreen: isMobile,
                       size: 'auto',
                       innerProps: {
-                        fileName: entry.name,
+                        fileName: attachmentFileName(entry),
                         attachmentUrl: url,
                       },
                     });
@@ -124,7 +125,7 @@ export const Attachments = ({
               </Badge>
             );
           })}
-        </Group>
+        </>
       )}
     </>
   );

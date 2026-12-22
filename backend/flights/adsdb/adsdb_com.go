@@ -3,6 +3,7 @@ package adsdb
 import (
 	"backend/flights"
 	"backend/types"
+	"backend/useragent"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -73,6 +74,7 @@ func (adsb AdsbDbCom) GetFlightRoute(flightNumber string, config *flights.Flight
 	}
 
 	// Send the request
+	useragent.Apply(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

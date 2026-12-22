@@ -1,4 +1,4 @@
-import { Button, Group } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import dayjs from 'dayjs';
 import { nanoid } from 'nanoid';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { EditTripBasicForm } from '@src/components/trip/basic/EditTripBasicForm.tsx';
 import { basicInfoFormValidation } from '@src/components/trip/basic/validation.ts';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { updateTrip } from '@src/lib/api';
 import { showErrorNotification } from '@src/lib/notifications.tsx';
 
@@ -95,9 +96,9 @@ export const EditBasicInfoForm = ({
       })}
     >
       <EditTripBasicForm form={form} />
-      <Group justify={'flex-end'}>
+      <FormActions>
         <Button
-          loading={saving}
+          disabled={saving}
           mt="xl"
           type={'button'}
           variant={'default'}
@@ -108,10 +109,10 @@ export const EditBasicInfoForm = ({
         >
           {t('cancel', 'Cancel')}
         </Button>
-        <Button mt="xl" type={'submit'}>
+        <Button loading={saving} mt="xl" type={'submit'}>
           {t('save', 'Save')}
         </Button>
-      </Group>
+      </FormActions>
     </form>
   );
 };

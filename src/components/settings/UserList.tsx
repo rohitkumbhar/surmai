@@ -130,14 +130,11 @@ export const UserList = () => {
   });
 
   return (
-    <Card withBorder radius="md" p="xl" mt={'md'}>
-      <Group justify={'space-between'}>
-        <Text size={'xl'} component={'div'}>
-          {t('users_section', 'Users')}
-
-          <Text fz="xs" c="dimmed" mt={3} mb="xl">
-            {t('users_section_description', 'Manage Users')}
-          </Text>
+    <Card withBorder radius="md" p="md">
+      <Group justify={'space-between'} mb="sm">
+        {/* The section header already says what this is; the card says how many */}
+        <Text size={'sm'} c="dimmed" component={'div'}>
+          {t('users_count', '{{count}} people', { count: users?.length || 0 })}
         </Text>
         <Button
           onClick={() => {
@@ -183,7 +180,15 @@ export const UserList = () => {
 
         <Group>
           {result && result.totalPages > 1 && (
-            <Pagination value={activePage} onChange={setPage} total={result.totalPages} />
+            <Pagination
+              value={activePage}
+              onChange={setPage}
+              total={result.totalPages}
+              getControlProps={(control) => ({
+                'aria-label':
+                  control === 'previous' ? t('previous_page', 'Previous page') : t('next_page', 'Next page'),
+              })}
+            />
           )}
         </Group>
 

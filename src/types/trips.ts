@@ -105,6 +105,9 @@ export type Transportation = Entity & {
   cost: Cost;
   departureTime: string;
   arrivalTime: string;
+  /** The IANA zones of the two ends, worked out by the server; see src/lib/bookingZones.ts */
+  departureTimezone?: string;
+  arrivalTimezone?: string;
   trip: string;
   metadata: { [key: string]: any };
   attachments?: string[];
@@ -209,6 +212,7 @@ export type Lodging = {
   cost?: Cost;
   startDate: string;
   endDate: string;
+  timezone?: string;
   trip: string;
   confirmationCode?: string;
   metadata?: { [key: string]: any };
@@ -250,12 +254,14 @@ export interface Activity extends RecordModel {
   address?: string;
   startDate: string;
   endDate?: string;
+  timezone?: string;
   cost?: Cost;
   trip: string;
   attachments?: string[];
   attachmentReferences?: string[];
   expenseId?: string;
   travellers?: string[];
+  metadata?: { [key: string]: any };
 }
 
 export type CreateActivity = Omit<Activity, 'id'>;
@@ -301,10 +307,21 @@ export type TravellerProfileManager = {
   name?: string;
 };
 
+/** One passport a traveler holds. Dates are YYYY-MM-DD; countries are ISO 3166-1 alpha-2 codes. */
+export type TravellerPassport = {
+  id: string;
+  number: string;
+  issuingCountry?: string;
+  nationality?: string;
+  issueDate?: string;
+  expiryDate?: string;
+};
+
 export type TravellerProfile = Entity & {
   email: string;
   legalName: string;
-  passportId?: string;
+  /** null when none were ever saved */
+  passports?: TravellerPassport[] | null;
   ownerId?: string;
   managers?: TravellerProfileManager[];
   attachments?: string[];

@@ -4,6 +4,7 @@ import (
 	"backend/app"
 	"backend/cache"
 	_ "backend/migrations"
+	"backend/useragent"
 
 	"fmt"
 	"log"
@@ -37,6 +38,7 @@ func main() {
 		Version:    GetRevisionInfo(),
 	}
 
+	useragent.SetVersion(surmai.Version.Tag)
 	cache.InitCache()
 	surmai.BuildTimezoneFinder()
 	surmai.BindMigrations(isGoRun)

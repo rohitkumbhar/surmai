@@ -1,11 +1,14 @@
-import { Card, Container, Flex, LoadingOverlay, Modal, Stack, Text, Title } from '@mantine/core';
+import { Modal } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { IconPlane } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { AddTransportationMenu } from '@src/components/trip/transportation/AddTransportationMenu.tsx';
+import classes from '@src/components/trip/Section.module.css';
+import { AddTypeButtons, SectionEmpty, SectionItem, SectionRows } from '@src/components/trip/Section.tsx';
+import { transportationAddTypes } from '@src/components/trip/transportation/addTypes.ts';
 import { BikeData } from '@src/components/trip/transportation/BikeData.tsx';
 import { BikeForm } from '@src/components/trip/transportation/BikeForm.tsx';
 import { CarRentalData } from '@src/components/trip/transportation/CarRentalData.tsx';
@@ -17,6 +20,8 @@ import { GenericTransportationModeForm } from '@src/components/trip/transportati
 import { ParkingData } from '@src/components/trip/transportation/ParkingData.tsx';
 import { ParkingForm } from '@src/components/trip/transportation/ParkingForm.tsx';
 import { listTransportations } from '@src/lib/api';
+import { duplicateOf } from '@src/lib/duplicate.ts';
+import { atTime, useAddFromLink } from '@src/lib/hooks/useAddFromLink.ts';
 
 import type { Attachment, Expense, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
 
@@ -41,16 +46,14 @@ export const TransportationPanel = ({
   const [parkingFormOpened, { open: openParkingForm, close: closeParkingForm }] = useDisclosure(false);
 
   const [newTransportationType, setNewTransportationType] = useState<string>('flight');
+  // What a new entry starts from: a copy of another, or the dates from a link
+  const [prefill, setPrefill] = useState<Transportation | undefined>(undefined);
   const { isMobile } = useSurmaiContext();
   const tripId = trip.id;
   const { isPending, isError, data, error, refetch } = useQuery<Transportation[]>({
     queryKey: ['listTransportations', tripId],
     queryFn: () => listTransportations(tripId || ''),
   });
-
-  if (isPending) {
-    return <LoadingOverlay visible={true} zIndex={1000} overlayProps={{ radius: 'sm', blur: 2 }} />;
-  }
 
   if (isError && !data) {
     throw new Error(error.message);
@@ -65,8 +68,44 @@ export const TransportationPanel = ({
     return refetchTrip();
   };
 
+  const addEntry = (type: string, from?: Transportation) => {
+    setPrefill(from);
+    if (type === 'car_rental' || type === 'rental_car') {
+      openRentalForm();
+    } else if (type === 'flight') {
+      openFlightForm();
+    } else if (type === 'bike') {
+      openBikeForm();
+    } else if (type === 'parking') {
+      openParkingForm();
+    } else {
+      setNewTransportationType(type);
+      openForm();
+    }
+  };
+
+  useAddFromLink('transportation', !isPending, !!trip.canUpdate, ({ type, from, to }) =>
+    addEntry(type || 'flight', {
+      departureTime: atTime(from, '09:00'),
+      arrivalTime: atTime(to || from, '12:00'),
+    } as Transportation)
+  );
+
+  const duplicate = (entry: Transportation) => addEntry(entry.type, duplicateOf(entry));
+
   return (
-    <Container p={'xs'} size="xl">
+    <SectionItem
+      value="transportation"
+      icon={<IconPlane size={18} stroke={1.6} />}
+      title={t('transportation_section_name', 'Transportation')}
+      count={data?.length}
+      loading={isPending}
+      actions={
+        trip.canUpdate && (
+          <AddTypeButtons items={transportationAddTypes(t)} onAdd={addEntry} testId="add-transportation-button" />
+        )
+      }
+    >
       <Modal
         opened={formOpened}
         fullScreen={isMobile}
@@ -77,6 +116,7 @@ export const TransportationPanel = ({
         }}
       >
         <GenericTransportationModeForm
+          transportation={prefill}
           transportationType={newTransportationType}
           trip={trip}
           expenseMap={expenseMap}
@@ -100,6 +140,7 @@ export const TransportationPanel = ({
         }}
       >
         <FlightForm
+          transportation={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -122,6 +163,7 @@ export const TransportationPanel = ({
         }}
       >
         <CarRentalForm
+          carRental={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -138,12 +180,13 @@ export const TransportationPanel = ({
         opened={bikeFormOpened}
         size="xl"
         fullScreen={isMobile}
-        title={t('transportation_edit_bike', 'Edit Bike `Transportation')}
+        title={t('transportation_add_bike', 'Add bike ride')}
         onClose={() => {
           closeBikeForm();
         }}
       >
         <BikeForm
+          transportation={prefill}
           transportationType={'bike'}
           trip={trip}
           expenseMap={expenseMap}
@@ -169,6 +212,7 @@ export const TransportationPanel = ({
         }}
       >
         <ParkingForm
+          parking={prefill}
           trip={trip}
           expenseMap={expenseMap}
           tripTravellers={tripTravellers}
@@ -181,36 +225,15 @@ export const TransportationPanel = ({
         />
       </Modal>
 
-      {trip.canUpdate && (
-        <Flex mih={50} gap="md" justify="flex-end" align="center" direction="row" wrap="wrap">
-          <AddTransportationMenu
-            onClick={(type) => {
-              if (type === 'car_rental') {
-                openRentalForm();
-              } else if (type === 'flight') {
-                openFlightForm();
-              } else if (type === 'bike') {
-                openBikeForm();
-              } else if (type === 'parking') {
-                openParkingForm();
-              } else {
-                setNewTransportationType(type);
-                openForm();
-              }
-            }}
-          />
-        </Flex>
+      {(data || []).length === 0 && (
+        <SectionEmpty>
+          {t('transportation_none', 'No travel booked yet. Add a flight, train, car or anything else above.')}
+        </SectionEmpty>
       )}
-      <Stack mt={'sm'}>
-        <Title order={5}>{t('transportation_travel_timeline', 'Travel Timeline')}</Title>
-        {tickets.length === 0 && (
-          <Card withBorder>
-            <Text c={'dimmed'}>{t('transportation_no_tickets', 'No Tickets')}</Text>
-          </Card>
-        )}
+      <SectionRows>
         {tickets.map((t: Transportation) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               {t.type === 'flight' && (
                 <FlightData
                   refetch={refetchData}
@@ -219,6 +242,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'rental_car' && (
@@ -229,6 +253,7 @@ export const TransportationPanel = ({
                   rental={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'bus' && (
@@ -239,6 +264,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'boat' && (
@@ -249,6 +275,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'train' && (
@@ -259,6 +286,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'car' && (
@@ -269,6 +297,7 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
               {t.type === 'bike' && (
@@ -279,23 +308,21 @@ export const TransportationPanel = ({
                   transportation={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
                 />
               )}
-            </Fragment>
+            </div>
           );
         })}
-      </Stack>
+      </SectionRows>
 
-      <Stack mt={'sm'}>
-        <Title order={5}>{t('transportation_travel_rentals', 'Rentals')}</Title>
-        {rentalAgreements.length === 0 && (
-          <Card withBorder>
-            <Text c={'dimmed'}>{t('transportation_no_rentals', 'No Rentals')}</Text>
-          </Card>
-        )}
+      {rentalAgreements.length > 0 && (
+        <div className={classes.groupLabel}>{t('transportation_travel_rentals', 'Rentals')}</div>
+      )}
+      <SectionRows>
         {rentalAgreements.map((t: Transportation) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               <CarRentalData
                 refetch={refetchData}
                 trip={trip}
@@ -303,22 +330,18 @@ export const TransportationPanel = ({
                 tripAttachments={tripAttachments}
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
+                onDuplicate={() => duplicate(t)}
               />
-            </Fragment>
+            </div>
           );
         })}
-      </Stack>
+      </SectionRows>
 
-      <Stack mt={'sm'}>
-        <Title order={5}>{t('transportation_parking', 'Parking')}</Title>
-        {parkingEntries.length === 0 && (
-          <Card withBorder>
-            <Text c={'dimmed'}>{t('transportation_no_parking', 'No Parking')}</Text>
-          </Card>
-        )}
+      {parkingEntries.length > 0 && <div className={classes.groupLabel}>{t('transportation_parking', 'Parking')}</div>}
+      <SectionRows>
         {parkingEntries.map((t: Transportation) => {
           return (
-            <Fragment key={t.id}>
+            <div key={t.id} id={`trip-entry-${t.id}`}>
               <ParkingData
                 refetch={refetchData}
                 trip={trip}
@@ -326,11 +349,12 @@ export const TransportationPanel = ({
                 tripAttachments={tripAttachments}
                 expenseMap={expenseMap}
                 tripTravellers={tripTravellers}
+                onDuplicate={() => duplicate(t)}
               />
-            </Fragment>
+            </div>
           );
         })}
-      </Stack>
-    </Container>
+      </SectionRows>
+    </SectionItem>
   );
 };

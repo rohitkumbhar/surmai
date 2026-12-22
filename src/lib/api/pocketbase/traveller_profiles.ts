@@ -1,6 +1,7 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrips } from '@src/lib/offline/savedData.ts';
+import { mergePassports } from '@src/lib/passports.ts';
 
 import type { NewTravellerProfile, TravellerProfile, TravellerProfileManager } from '@src/types/trips.ts';
 
@@ -39,7 +40,8 @@ export const upsertMyTravellerProfile = async (
   email: string,
   ownerId: string,
   data: Partial<NewTravellerProfile>,
-  files: File[]
+  files: File[],
+  before?: TravellerProfile
 ): Promise<TravellerProfile> => {
   let existing: TravellerProfile | null = null;
   try {
@@ -50,7 +52,7 @@ export const upsertMyTravellerProfile = async (
 
   let profile: TravellerProfile;
   if (existing) {
-    await collection.update(existing.id, data);
+    await updateTravellerProfile(existing.id, data, before);
     profile = await collection.getOne<TravellerProfile>(existing.id);
   } else {
     profile = (await collection.create({ ...data, email, ownerId })) as TravellerProfile;
@@ -95,17 +97,15 @@ export const listTripTravellerProfiles = async (travellerIds: string[]): Promise
   );
 };
 
-export const listOtherTravellerProfiles = async (excludeEmail: string): Promise<TravellerProfile[]> => {
-  return (
-    await collection.getFullList<TravellerProfile>({
-      sort: '-created',
-      filter: `email != "${excludeEmail}"`,
-    })
-  ).map(normalizeManagers);
-};
-
-export const updateTravellerProfile = (id: string, data: Partial<TravellerProfile>) => {
-  return collection.update(id, data);
+/**
+ * Saves changes to a profile. The passports are one list, so with `before`,
+ * the profile as it was opened, only what was changed in them is saved.
+ */
+export const updateTravellerProfile = async (id: string, data: Partial<TravellerProfile>, before?: TravellerProfile) => {
+  if (!data.passports || !before) return collection.update(id, data);
+  const current = await collection.getOne<TravellerProfile>(id);
+  const passports = mergePassports(before.passports, data.passports, current.passports);
+  return collection.update(id, { ...data, passports });
 };
 
 export const deleteTravellerProfile = (id: string) => {

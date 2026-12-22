@@ -1,0 +1,40 @@
+/* The address an assistant connects to, as a field to copy */
+.endpoint {
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--surmai-surface-2);
+  max-width: 100%;
+  width: fit-content;
+}
+
+.endpointLabel {
+  flex: none;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}
+
+.endpointValue.endpointValue {
+  background: transparent;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.config.config {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  max-width: 100%;
+}
+
+/* A long token or configuration scrolls inside the alert rather than
+   pushing it wider than a phone's screen */
+.createdWrapper,
+.createdBody {
+  min-width: 0;
+}
+
+.config.config {
+  overflow-x: auto;
+}

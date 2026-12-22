@@ -3,11 +3,14 @@ package flightaware
 import (
 	"backend/flights"
 	"backend/types"
+	"backend/useragent"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/ringsaturn/tzf"
@@ -114,6 +117,7 @@ func (fa FlightAware) GetFlightRoute(flightNumber string, config *flights.Flight
 
 	// Add the API key to the request headers
 	req.Header.Add("x-apikey", config.ApiKey)
+	useragent.Apply(req)
 
 	// Send the request
 	resp, err := client.Do(req)
@@ -220,4 +224,169 @@ func (fa FlightAware) GetFlightRoute(flightNumber string, config *flights.Flight
 	}
 
 	return flightRoute, nil
+}
+
+// GetFlightStatus returns where a booked flight stands: gates, terminals and
+// delays.
+func (fa FlightAware) GetFlightStatus(leg flights.Leg, config *flights.FlightInfoProviderConfig) (*flights.FlightStatus, error) {
+	date := time.Date(leg.Departure.Year(), leg.Departure.Month(), leg.Departure.Day(), 0, 0, 0, 0, time.UTC)
+	// A window wide enough for a local day anywhere; the right one is picked below
+	query := url.Values{}
+	query.Set("ident_type", "designator")
+	query.Set("start", date.Add(-14*time.Hour).Format(time.RFC3339))
+	query.Set("end", date.Add(38*time.Hour).Format(time.RFC3339))
+	address := fmt.Sprintf("%s/flights/%s?%s", flights.BaseURL(fa.BaseURL, DefaultBaseURL), url.PathEscape(leg.FlightNumber), query.Encode())
+
+	req, err := http.NewRequest("GET", address, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %v", err)
+	}
+	req.Header.Add("x-apikey", config.ApiKey)
+	useragent.Apply(req)
+
+	resp, err := flights.Client(fa.Client).Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to FlightAware API: %v", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response from FlightAware API: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("FlightAware API returned error: %s (status code: %d)", string(body), resp.StatusCode)
+	}
+
+	var result FlightAwareResponse
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, fmt.Errorf("failed to parse FlightAware API response: %v", err)
+	}
+
+	flight := pickLeg(result.Flights, leg)
+	if flight == nil {
+		return nil, errors.New("no flight with that number leaves on that day from the booked airport")
+	}
+	status := statusOf(*flight)
+	if !flight.Destination.mayBe(leg.Destination) {
+		// The booking flies on from where this leg lands, so its arrival is
+		// not the one booked
+		status.ArrivalGate, status.ArrivalTerminal, status.BaggageClaim = "", "", ""
+		status.ArrivalDelayMinutes = 0
+		status.ScheduledArrival, status.EstimatedArrival, status.ActualArrival = nil, nil, nil
+		if status.Status == flights.StatusLanded {
+			status.Status = flights.StatusDeparted
+		}
+	}
+	return status, nil
+}
+
+// pickLeg returns the flight a booking is for: one that leaves on the day from
+// the booked airport, going to the booked destination if any does, and nearest
+// the booked time. A flight from another airport is another leg, and no
+// status is better than that one's.
+func pickLeg(candidates []Flight, leg flights.Leg) *Flight {
+	var best *Flight
+	bestLands, bestOff := false, time.Duration(0)
+	for i := range candidates {
+		flight := &candidates[i]
+		departs, ok := flight.departs()
+		if !ok || departs.Format(time.DateOnly) != leg.Departure.Format(time.DateOnly) || !flight.Origin.mayBe(leg.Origin) {
+			continue
+		}
+		lands := flight.Destination.mayBe(leg.Destination)
+		off := departs.Sub(leg.Departure).Abs()
+		if best == nil || (lands && !bestLands) || (lands == bestLands && off < bestOff) {
+			best, bestLands, bestOff = flight, lands, off
+		}
+	}
+	return best
+}
+
+// mayBe reports whether the airport has the code, or could: a code that is not
+// known on either side does not rule it out.
+func (airport Airport) mayBe(code string) bool {
+	known := false
+	for _, own := range []string{airport.CodeIata, airport.CodeIcao, airport.CodeLid, airport.Code} {
+		if own == "" {
+			continue
+		}
+		known = true
+		if strings.EqualFold(own, code) {
+			return true
+		}
+	}
+	return !known || code == ""
+}
+
+// departs returns when the flight is scheduled to leave, as the local time at
+// its origin marked UTC.
+func (flight Flight) departs() (time.Time, bool) {
+	scheduled, err := time.Parse(time.RFC3339, flight.ScheduledOut)
+	if err != nil {
+		return time.Time{}, false
+	}
+	location, err := time.LoadLocation(flight.Origin.Timezone)
+	if err != nil {
+		location = time.UTC
+	}
+	local := scheduled.In(location)
+	return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, time.UTC), true
+}
+
+func parseTime(value string) *time.Time {
+	if value == "" {
+		return nil
+	}
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return nil
+	}
+	return &parsed
+}
+
+// statusOf turns a FlightAware flight into a FlightStatus. FlightAware gives
+// delays in seconds.
+func statusOf(flight Flight) *flights.FlightStatus {
+	status := &flights.FlightStatus{
+		DepartureGate:         flight.GateOrigin,
+		DepartureTerminal:     flight.TerminalOrigin,
+		ArrivalGate:           flight.GateDestination,
+		ArrivalTerminal:       flight.TerminalDestination,
+		BaggageClaim:          flight.BaggageClaim,
+		DepartureDelayMinutes: flight.DepartureDelay / 60,
+		ArrivalDelayMinutes:   flight.ArrivalDelay / 60,
+		ScheduledDeparture:    parseTime(flight.ScheduledOut),
+		EstimatedDeparture:    parseTime(flight.EstimatedOut),
+		ActualDeparture:       firstTime(flight.ActualOut, flight.ActualOff),
+		ScheduledArrival:      parseTime(flight.ScheduledIn),
+		EstimatedArrival:      parseTime(flight.EstimatedIn),
+		ActualArrival:         firstTime(flight.ActualIn, flight.ActualOn),
+		CheckedAt:             time.Now().UTC(),
+	}
+
+	switch {
+	case flight.Cancelled:
+		status.Status = flights.StatusCancelled
+	case flight.Diverted:
+		status.Status = flights.StatusDiverted
+	case status.ActualArrival != nil:
+		status.Status = flights.StatusLanded
+	case status.ActualDeparture != nil:
+		status.Status = flights.StatusDeparted
+	case time.Duration(flight.DepartureDelay)*time.Second >= flights.DelayedAfter:
+		status.Status = flights.StatusDelayed
+	default:
+		status.Status = flights.StatusScheduled
+	}
+	return status
+}
+
+func firstTime(values ...string) *time.Time {
+	for _, value := range values {
+		if parsed := parseTime(value); parsed != nil {
+			return parsed
+		}
+	}
+	return nil
 }

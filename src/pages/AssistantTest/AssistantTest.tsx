@@ -17,7 +17,15 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
-import { IconAlertTriangle, IconCheck, IconCopy, IconFlask, IconInfoCircle, IconLock } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconChevronLeft,
+  IconCopy,
+  IconFlask,
+  IconInfoCircle,
+  IconLock,
+} from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +34,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Header } from '@src/components/nav/Header.tsx';
 import { adminAuthRefresh, dryRunAssistantEmail, logoutCurrentUser } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
+import classes from '@src/pages/AssistantTest/AssistantTest.module.css';
 
 import type { AssistantDryRun, BookingPlan, TimestampTrace } from '@src/types/assistant.ts';
 import type { TFunction } from 'i18next';
@@ -100,7 +109,7 @@ const ModelResponseCard = ({ result }: { result: AssistantDryRun }) => {
 
   return (
     <Card withBorder data-testid="model-response">
-      <Title order={4}>{t('assistant_test_model_response', 'Model response')}</Title>
+      <Title order={3} size="h5">{t('assistant_test_model_response', 'Model response')}</Title>
       <Text size="sm" c="dimmed" mb="sm">
         {t(
           'assistant_test_model_response_desc',
@@ -264,7 +273,7 @@ const BookingCard = ({ booking, index }: { booking: BookingPlan; index: number }
   return (
     <Card withBorder data-testid={`booking-${index}`}>
       <Group justify="space-between" mb="sm">
-        <Title order={4}>
+        <Title order={3} size="h5">
           {kindLabel(t, booking.kind)} {index + 1}
         </Title>
         {booking.wouldSave ? (
@@ -413,7 +422,7 @@ const DryRunResult = ({ result }: { result: AssistantDryRun }) => {
       <ModelResponseCard result={result} />
 
       <Card withBorder>
-        <Title order={4}>{t('assistant_test_model_input', 'Text sent to the model')}</Title>
+        <Title order={3} size="h5">{t('assistant_test_model_input', 'Text sent to the model')}</Title>
         <Text size="sm" c="dimmed" mb="sm">
           {t(
             'assistant_test_model_input_desc',
@@ -446,30 +455,31 @@ const AssistantTest = () => {
   });
 
   return (
-    <Container size={'xl'} py={'sm'}>
+    <Container size={'xl'}>
       <Header>
-        <Text size={'md'} mt={'md'}>
+        <Text size={'md'} fw={650}>
           {t('assistant_test', 'Assistant test')}
         </Text>
       </Header>
 
       <Stack>
-        <Card withBorder>
-          <Group justify="space-between">
-            <Title order={3} fw={500}>
-              {t('assistant_test', 'Assistant test')}
-            </Title>
-            <Anchor component={Link} to="/settings#assistant" size="sm">
-              {t('assistant_test_back', 'Back to assistant settings')}
-            </Anchor>
-          </Group>
-          <Text fz="sm" c="dimmed" mt={3} mb="md">
+        <div>
+          <Anchor component={Link} to="/settings#assistant" size="sm" fw={600} className={classes.back}>
+            <IconChevronLeft size={16} />
+            {t('assistant_test_back', 'Back to assistant settings')}
+          </Anchor>
+          <Title order={2} size="h3">
+            {t('assistant_test', 'Assistant test')}
+          </Title>
+          <Text size="sm" c="dimmed">
             {t(
               'assistant_test_desc',
               'Paste an email to see what the email import assistant would extract from it and import. This is a dry run: nothing is saved and no email is sent.'
             )}
           </Text>
+        </div>
 
+        <Card withBorder>
           <Alert variant="light" color="yellow" icon={<IconLock />} mb="md">
             {t(
               'assistant_test_privacy',

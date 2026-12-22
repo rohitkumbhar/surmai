@@ -234,4 +234,49 @@ test.describe('Trip expenses', () => {
 
     expect(file.suggestedFilename()).toBe(`trip-${trip.name}-expenses.csv`);
   });
+
+  test('saves once when Ctrl+Enter is pressed twice', async ({ page, user, createTrip, signIn, api }) => {
+    const trip = await createTrip();
+    await signIn(page, user);
+    // Slow enough for the second press to come while the first is being saved
+    await page.route('**/api/collections/trip_expenses/records*', async (route) => {
+      if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+    await openExpenses(page, trip.id);
+
+    await page.getByRole('button', { name: 'Add Expense' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Dinner');
+    await dialog.getByLabel('Amount').fill('40');
+    await page.keyboard.press('Control+Enter');
+    await page.keyboard.press('Control+Enter');
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('row', { name: /Dinner/ })).toHaveCount(1);
+    const saved = await api.listRecords('trip_expenses', { filter: `trip="${trip.id}"` });
+    expect(saved.totalItems).toBe(1);
+  });
+
+  test('keeps the amount under its heading when an expense has no details', async ({
+    page,
+    user,
+    createTrip,
+    signIn,
+    api,
+  }) => {
+    const trip = await createTrip();
+    await api.createRecord('trip_expenses', {
+      trip: trip.id,
+      name: 'Coffee',
+      cost: { value: 4, currency: 'USD' },
+      occurredOn: isoDay(1),
+    });
+    await signIn(page, user);
+    await openExpenses(page, trip.id);
+
+    const heading = await page.getByRole('columnheader', { name: 'Amount' }).boundingBox();
+    const amount = await page.getByRole('row', { name: /Coffee/ }).getByRole('cell', { name: /4/ }).last().boundingBox();
+    expect(Math.abs(heading!.x - amount!.x)).toBeLessThan(2);
+  });
 });

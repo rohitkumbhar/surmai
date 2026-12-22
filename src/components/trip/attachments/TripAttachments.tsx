@@ -1,14 +1,137 @@
-import { ActionIcon, Button, Card, FileButton, Grid, Group, Stack, Text } from '@mantine/core';
+import { ActionIcon, Button, FileButton, Group, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { openConfirmModal, openContextModal } from '@mantine/modals';
-import { IconTrash, IconUpload } from '@tabler/icons-react';
+import {
+  IconFile,
+  IconFileTypeHtml,
+  IconFileTypePdf,
+  IconPencil,
+  IconPhoto,
+  IconTrash,
+  IconUpload,
+} from '@tabler/icons-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
-import { deleteAttachment, getAttachmentUrl, uploadAttachments } from '@src/lib/api';
+import classes from '@src/components/trip/attachments/TripAttachments.module.css';
+import { attachmentFileName, deleteAttachment, getAttachmentUrl, renameAttachment, uploadAttachments } from '@src/lib/api';
 import { showDeleteNotification, showErrorNotification } from '@src/lib/notifications.tsx';
 
 import type { Attachment, Trip } from '@src/types/trips.ts';
+
+const fileIcon = (name: string) => {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.pdf')) return <IconFileTypePdf size={17} stroke={1.6} />;
+  if (/\.(png|jpe?g|gif|webp|bmp)$/.test(lower)) return <IconPhoto size={17} stroke={1.6} />;
+  if (lower.endsWith('.html')) return <IconFileTypeHtml size={17} stroke={1.6} />;
+  return <IconFile size={17} stroke={1.6} />;
+};
+
+/** One file: its name opens it, and it can be renamed in place or deleted. */
+const AttachmentRow = ({
+  attachment,
+  canChange,
+  onOpen,
+  onDelete,
+  onRenamed,
+}: {
+  attachment: Attachment;
+  canChange: boolean;
+  onOpen: () => void;
+  onDelete: (event: React.MouseEvent) => void;
+  onRenamed: () => void;
+}) => {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(attachment.name);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const next = name.trim();
+    if (!next || next === attachment.name) {
+      setName(attachment.name);
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      await renameAttachment(attachment.id, next);
+      setEditing(false);
+      onRenamed();
+    } catch (error) {
+      showErrorNotification({
+        error,
+        title: t('attachments', 'Attachments'),
+        message: t('attachment_rename_failed', 'Could not rename the file'),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <li className={classes.row}>
+      <span className={classes.icon} aria-hidden>
+        {fileIcon(attachmentFileName(attachment))}
+      </span>
+      {editing ? (
+        <TextInput
+          className={classes.name}
+          size="sm"
+          autoFocus
+          aria-label={t('attachment_file_name', 'File name')}
+          value={name}
+          disabled={saving}
+          onChange={(event) => setName(event.currentTarget.value)}
+          onBlur={save}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              save();
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              setName(attachment.name);
+              setEditing(false);
+            }
+          }}
+        />
+      ) : (
+        <UnstyledButton className={classes.name} onClick={onOpen}>
+          <Text size="sm" fw={600} truncate>
+            {attachment.name}
+          </Text>
+        </UnstyledButton>
+      )}
+      <span className={classes.actions}>
+        {canChange && !editing && (
+          <Tooltip label={t('rename', 'Rename')} openDelay={400}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={t('rename', 'Rename')}
+              onClick={() => setEditing(true)}
+            >
+              <IconPencil size={17} stroke={1.6} />
+            </ActionIcon>
+          </Tooltip>
+        )}
+        {canChange && (
+          <Tooltip label={t('delete_attachment', 'Delete Attachment')} openDelay={400}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={t('delete_attachment', 'Delete Attachment')}
+              onClick={onDelete}
+            >
+              <IconTrash size={17} stroke={1.6} />
+            </ActionIcon>
+          </Tooltip>
+        )}
+      </span>
+    </li>
+  );
+};
 
 export const TripAttachments = ({
   trip,
@@ -33,7 +156,7 @@ export const TripAttachments = ({
       fullScreen: isMobile,
       size: 'auto',
       innerProps: {
-        fileName: attachment.name,
+        fileName: attachmentFileName(attachment),
         attachmentUrl: url,
       },
     });
@@ -108,44 +231,26 @@ export const TripAttachments = ({
         )}
       </Group>
       {(!tripAttachments || tripAttachments.length === 0) && (
-        <Card withBorder padding="lg" radius="md" mt={'sm'}>
-          <Text size="sm" c="dimmed" ta="center" py="xl">
+        <div className={classes.list}>
+          <Text size="sm" c="dimmed" p="md">
             {t('no_attachments', 'No attachments yet')}
           </Text>
-        </Card>
+        </div>
       )}
-      <Grid gap="md" mt={'sm'}>
-        {(tripAttachments || []).map((attachment: Attachment) => (
-          <Grid.Col key={attachment.id} span={{ base: 12, sm: 6, md: 4 }}>
-            <Card
-              withBorder
-              padding="md"
-              radius="md"
-              style={{ cursor: 'pointer' }}
-              onClick={() => openAttachmentViewer(attachment)}
-            >
-              <Group justify="space-between" align="flex-start">
-                <Stack gap={4} style={{ flex: 1, overflow: 'hidden' }}>
-                  <Text fw={500} size="sm" lineClamp={2}>
-                    {attachment.name}
-                  </Text>
-                </Stack>
-                {trip.canUpdate && !offline && (
-                  <ActionIcon
-                    variant="default"
-                    color="red"
-                    aria-label={t('delete_attachment', 'Delete Attachment')}
-                    onClick={(event) => handleDelete(attachment, event)}
-                    title={t('delete_attachment', 'Delete Attachment')}
-                  >
-                    <IconTrash size={18} />
-                  </ActionIcon>
-                )}
-              </Group>
-            </Card>
-          </Grid.Col>
-        ))}
-      </Grid>
+      {tripAttachments && tripAttachments.length > 0 && (
+        <ul className={classes.list}>
+          {tripAttachments.map((attachment: Attachment) => (
+            <AttachmentRow
+              key={attachment.id}
+              attachment={attachment}
+              canChange={!!trip.canUpdate && !offline}
+              onOpen={() => openAttachmentViewer(attachment)}
+              onDelete={(event) => handleDelete(attachment, event)}
+              onRenamed={refetchTrip}
+            />
+          ))}
+        </ul>
+      )}
     </>
   );
 };

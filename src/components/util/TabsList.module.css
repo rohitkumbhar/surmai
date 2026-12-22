@@ -1,0 +1,10 @@
+.count {
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+
+  [data-active] & {
+    color: inherit;
+    opacity: 0.8;
+  }
+}

@@ -1,0 +1,35 @@
+.actions {
+  position: sticky;
+  bottom: calc(var(--mb-padding, 0px) * -1);
+  z-index: 3;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+  margin-top: var(--mantine-spacing-md);
+  margin-bottom: calc(var(--mb-padding, 0px) * -1);
+  padding: var(--mantine-spacing-sm) 0 var(--mb-padding, var(--mantine-spacing-sm));
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--surmai-border);
+
+  /* Cancel, then Save: the main action always ends the row */
+  & > :global([type='submit']) {
+    order: 1;
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    & > * {
+      flex: 1;
+    }
+  }
+}
+
+/* Descriptions stay as the fields' accessible descriptions, out of sight */
+:global(form[data-compact-form]) :global(.mantine-InputWrapper-description:not(.surmai-keep-description)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

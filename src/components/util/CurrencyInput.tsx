@@ -21,6 +21,7 @@ export const CurrencyInput = ({
   const select = (
     <Select
       key={currencyCodeKey}
+      aria-label="Currency"
       {...currencyCodeProps}
       data={currencyCodes}
       searchable

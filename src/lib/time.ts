@@ -62,6 +62,9 @@ export const travelMinutes = (
   return dayjs(arrivalTime).diff(dayjs(departureTime), 'minute');
 };
 
+/** Stands for every year, where a year is asked for: the Travel Board's All time. */
+export const ALL_YEARS = 'all';
+
 // Trip dates are saved in UTC from the browser's midnight, so the year has to start and
 // end at the browser's midnight too, or 1 January falls into the previous year east of UTC.
 const yearRange = (year: string): [Dayjs, Dayjs] => {
@@ -127,4 +130,28 @@ export const convertSavedToBrowserDate = (dateString: string | undefined) => {
     return undefined;
   }
   return fromStored(dateString);
+};
+
+/**
+ * When an entry happens, for a row: the day (or days) on one line and the
+ * times on the next, as "Tue, Dec 22, 2026" / "2:35 PM – 5:50 PM".
+ */
+export const formatSpan = (start?: string, end?: string, user?: User) => {
+  if (!start || !dayjs(start).isValid()) {
+    return { when: undefined, whenMeta: undefined };
+  }
+  const from = dayjs(start);
+  const time = getFormatTimeString(user);
+  if (!end || !dayjs(end).isValid()) {
+    return { when: from.format('ddd, ll'), whenMeta: from.format(time) };
+  }
+  const to = dayjs(end);
+  if (from.isSame(to, 'day')) {
+    return { when: from.format('ddd, ll'), whenMeta: `${from.format(time)} – ${to.format(time)}` };
+  }
+  const sameYear = from.isSame(to, 'year');
+  return {
+    when: `${from.format(sameYear ? 'ddd, MMM D' : 'ddd, ll')} → ${to.format('ddd, ll')}`,
+    whenMeta: `${from.format(time)} → ${to.format(time)}`,
+  };
 };

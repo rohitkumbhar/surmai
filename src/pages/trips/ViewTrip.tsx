@@ -11,16 +11,36 @@ import { TripOfflineStatus } from '@src/components/offline/TripOfflineStatus.tsx
 import { TripAttachments } from '@src/components/trip/attachments/TripAttachments.tsx';
 import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
 import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx';
+import { TripMap } from '@src/components/trip/map/TripMap.tsx';
 import { TripNotes } from '@src/components/trip/notes/TripNotes.tsx';
 import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
+import { TripBand } from '@src/components/trip/TripBand.tsx';
 import { TabsList } from '@src/components/util/TabsList.tsx';
-import { getTrip, getTripAttachments, listExpenses, listTripTravellerProfiles } from '@src/lib/api';
+import {
+  getTrip,
+  getTripAttachments,
+  listActivities,
+  listExpenses,
+  listLodgings,
+  listTransportations,
+  listTripTravellerProfiles,
+} from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
+import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
 import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
 import { saveTrip } from '@src/lib/offline/sync.ts';
 import { formatDate } from '@src/lib/time.ts';
+import { tripDays } from '@src/lib/tripPhase.ts';
 
-import type { Attachment, Expense, TravellerProfile, Trip } from '@src/types/trips.ts';
+import type {
+  Activity,
+  Attachment,
+  Expense,
+  Lodging,
+  Transportation,
+  TravellerProfile,
+  Trip,
+} from '@src/types/trips.ts';
 
 import '@src/pages/trips/ViewTrip.module.css';
 
@@ -87,28 +107,35 @@ export const ViewTrip = () => {
     enabled: !!trip,
   });
 
-  const tabs = [
-    {
-      key: 'organization',
-      value: t('organization', 'Organization'),
-    },
+  // The same lists the Organization tab reads, so the counts cost nothing extra
+  const { data: transportations } = useQuery<Transportation[]>({
+    queryKey: ['listTransportations', tripId],
+    queryFn: () => listTransportations(tripId || ''),
+  });
+  const { data: lodgings } = useQuery<Lodging[]>({
+    queryKey: ['listLodgings', tripId],
+    queryFn: () => listLodgings(tripId || ''),
+  });
+  const { data: activities } = useQuery<Activity[]>({
+    queryKey: ['listActivities', tripId],
+    queryFn: () => listActivities(tripId || ''),
+  });
+  const entryCount =
+    transportations && lodgings && activities
+      ? transportations.length + lodgings.length + activities.length
+      : undefined;
 
+  const tabs = [
+    { key: 'organization', value: t('organization', 'Organization'), count: entryCount },
     {
       key: 'itinerary',
       value: t('itinerary', 'Itinerary'),
+      count: trip ? t('trip_days_count', '{{count}} days', { count: tripDays(trip).length }) : undefined,
     },
-    {
-      key: 'attachments',
-      value: t('attachments', 'Attachments'),
-    },
-    {
-      key: 'expenses',
-      value: t('expenses', 'Expenses'),
-    },
-    {
-      key: 'notes',
-      value: t('notes', 'Notes'),
-    },
+    { key: 'map', value: t('trip_map', 'Map') },
+    { key: 'attachments', value: t('attachments', 'Attachments'), count: tripAttachments?.length },
+    { key: 'expenses', value: t('expenses', 'Expenses'), count: expenses?.length },
+    { key: 'notes', value: t('notes', 'Notes') },
   ];
 
   const { hash } = useLocation();
@@ -116,6 +143,9 @@ export const ViewTrip = () => {
   const fragment = hash.slice(1);
   const activeTab = tabs.some((tab) => tab.key === fragment) ? fragment : tabs[0].key;
   const setActiveTab = (tab: string) => navigate({ hash: tab }, { replace: true });
+
+  // 1 to 6 switch tabs
+  useShortcuts(Object.fromEntries(tabs.map((tab, index) => [String(index + 1), () => setActiveTab(tab.key)])), !!trip);
 
   useEffect(() => {
     if (trip) {
@@ -143,8 +173,8 @@ export const ViewTrip = () => {
   return (
     <Container py={'sm'} size="xl" px={0}>
       <Header>
-        <Group mt={'md'} wrap="nowrap">
-          <Text size={'md'} lineClamp={1}>
+        <Group wrap="nowrap">
+          <Text size={'md'} fw={650} lineClamp={1}>
             {trip?.name}
           </Text>
           <Text size={'sm'} visibleFrom={'sm'} c={'dimmed'}>
@@ -155,10 +185,18 @@ export const ViewTrip = () => {
         </Group>
       </Header>
 
-      <TripOfflineStatus tripId={trip.id} />
+      <TripBand
+        trip={trip}
+        refetch={async () => {
+          await refetchTrip();
+          await refetchAttachments();
+          await refetchExpenses();
+        }}
+      />
+      <TripOfflineStatus tripId={trip.id} banner />
 
       <Tabs value={activeTab} onChange={(tabValue) => setActiveTab(tabValue || 'organization')} keepMounted={false}>
-        <TabsList tabs={tabs} changeTabFn={setActiveTab} activeTab={activeTab} />
+        <TabsList tabs={tabs} />
         <Tabs.Panel value="organization">
           <OrganizationTab
             trip={trip}
@@ -174,6 +212,9 @@ export const ViewTrip = () => {
         </Tabs.Panel>
         <Tabs.Panel value="itinerary">
           <ItineraryView trip={trip} tripTravellers={tripTravellers} />
+        </Tabs.Panel>
+        <Tabs.Panel value="map">
+          <TripMap trip={trip} />
         </Tabs.Panel>
         <Tabs.Panel value="attachments">
           <TripAttachments

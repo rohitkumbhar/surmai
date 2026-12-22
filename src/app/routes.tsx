@@ -8,12 +8,18 @@ import App from '@src/App.tsx';
 import { SecureRoute } from '@src/auth/SecureRoute.tsx';
 import { SignIn } from '@src/pages/SignIn/SignIn.tsx';
 import { SignUp } from '@src/pages/SignUp/SignUp.tsx';
-import { CreateNewTrip } from '@src/pages/trips/CreateNewTrip.tsx';
 import { MyTrips } from '@src/pages/trips/MyTrips.tsx';
 import { TripsContainer } from '@src/pages/trips/TripsContainer.tsx';
-import { ViewTrip } from '@src/pages/trips/ViewTrip.tsx';
-import { UserProfile } from '@src/pages/UserProfile/UserProfile.tsx';
 
+// Only the home page is in the first download: the others load when opened,
+// and the service worker keeps them all for when there is no connection.
+const ViewTrip = lazy(() => import('@src/pages/trips/ViewTrip.tsx').then((module) => ({ default: module.ViewTrip })));
+const CreateNewTrip = lazy(() =>
+  import('@src/pages/trips/CreateNewTrip.tsx').then((module) => ({ default: module.CreateNewTrip }))
+);
+const UserProfile = lazy(() =>
+  import('@src/pages/UserProfile/UserProfile.tsx').then((module) => ({ default: module.UserProfile }))
+);
 const Settings = lazy(() => import('@src/pages/Settings/Settings.tsx'));
 const AssistantTest = lazy(() => import('@src/pages/AssistantTest/AssistantTest.tsx'));
 const ManageTravellerProfiles = lazy(() => import('@src/pages/TravellerProfiles/ManageTravellerProfiles.tsx'));

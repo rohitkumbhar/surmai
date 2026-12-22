@@ -1,4 +1,4 @@
-import { Button, Card, Collapse, Grid, Group, Modal, PasswordInput, Switch, Text, TextInput } from '@mantine/core';
+import { Button, Grid, Modal, PasswordInput, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDeviceFloppy } from '@tabler/icons-react';
@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { TestPromptModal } from '@src/components/settings/TestPromptModal.tsx';
 import { getSettingsForKey, setSettingsForKey } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
@@ -109,61 +110,18 @@ export const OpenAIEndpointConfiguration = () => {
       >
         <TestPromptModal />
       </Modal>
-      <Card withBorder>
-        <div style={{ width: '100%' }}>
-          <form onSubmit={form.onSubmit(handleSubmission)}>
-            <Group justify="space-between">
-              <div>
-                <Text>{t('enable_openai_endpoint', 'OpenAI Compatible Endpoint')}</Text>
-                <Text size="sm" c="dimmed">
-                  {t(
-                    'enable_openai_endpoint_desc',
-                    'Configure the URL and credentials of an OpenAI compatible LLM provider'
-                  )}
-                </Text>
-              </div>
-              <Switch
-                mb={'sm'}
-                onLabel="ON"
-                offLabel="OFF"
-                size="lg"
-                key={form.key('enabled')}
-                {...form.getInputProps('enabled', { type: 'checkbox' })}
-              />
-            </Group>
-            <Collapse expanded={opened}>
-              <Grid mt={'sm'}>
-                <Grid.Col span={{ base: 12, md: 4 }}>
-                  <TextInput
-                    key={form.key('endpoint')}
-                    {...form.getInputProps('endpoint')}
-                    label={t('endpoint_url', 'OpenAI Compatible Endpoint')}
-                    description={t('endpoint_url_desc', 'Base url for the OpenAI compatible endpoint')}
-                    placeholder="http://ollama:11434/v1"
-                  />
-                </Grid.Col>
-                <Grid.Col span={{ base: 12, md: 4 }}>
-                  <PasswordInput
-                    key={form.key('apiKey')}
-                    {...form.getInputProps('apiKey')}
-                    label={t('api_key', 'API Key')}
-                    description={t('ai_api_key_desc', 'Set your API Key if required')}
-                    placeholder="sk_32323..."
-                  />
-                </Grid.Col>
-                <Grid.Col span={{ base: 12, md: 4 }}>
-                  <TextInput
-                    required={true}
-                    key={form.key('model')}
-                    {...form.getInputProps('model')}
-                    label={t('llm_model', 'Model')}
-                    description={t('llm_model_desc', 'LLM Model of your choice.')}
-                    placeholder="gpt-oss:20b"
-                  />
-                </Grid.Col>
-              </Grid>
-            </Collapse>
-            <Group mt={'xl'} justify="flex-end">
+      <form onSubmit={form.onSubmit(handleSubmission)}>
+        <SettingCard
+          title={t('enable_openai_endpoint', 'AI provider')}
+          description={t(
+            'enable_openai_endpoint_desc',
+            'The URL, key and model of an OpenAI-compatible endpoint, such as Ollama or a hosted provider'
+          )}
+          toggleKey={form.key('enabled')}
+          toggle={form.getInputProps('enabled', { type: 'checkbox' })}
+          expanded={opened}
+          actions={
+            <>
               <Button
                 variant={'outline'}
                 onClick={() => {
@@ -175,10 +133,41 @@ export const OpenAIEndpointConfiguration = () => {
               <Button type={'submit'} leftSection={<IconDeviceFloppy size={14} />}>
                 {t('save', 'Save')}
               </Button>
-            </Group>
-          </form>
-        </div>
-      </Card>
+            </>
+          }
+        >
+          <Grid>
+            <Grid.Col span={{ base: 12, md: 4 }}>
+              <TextInput
+                key={form.key('endpoint')}
+                {...form.getInputProps('endpoint')}
+                label={t('endpoint_url', 'Endpoint URL')}
+                description={t('endpoint_url_desc', 'Base url for the OpenAI compatible endpoint')}
+                placeholder="http://ollama:11434/v1"
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 4 }}>
+              <PasswordInput
+                key={form.key('apiKey')}
+                {...form.getInputProps('apiKey')}
+                label={t('api_key', 'API Key')}
+                description={t('ai_api_key_desc', 'Set your API Key if required')}
+                placeholder="sk_32323..."
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 4 }}>
+              <TextInput
+                required={true}
+                key={form.key('model')}
+                {...form.getInputProps('model')}
+                label={t('llm_model', 'Model')}
+                description={t('llm_model_desc', 'LLM Model of your choice.')}
+                placeholder="gpt-oss:20b"
+              />
+            </Grid.Col>
+          </Grid>
+        </SettingCard>
+      </form>
     </>
   );
 };

@@ -14,6 +14,13 @@ export type SmtpSettings = {
   applicationUrl?: string;
 };
 
+export type MapTilesSettings = {
+  url: string;
+  attribution: string;
+  /** An administrator saved this, rather than it being the default a new server starts with */
+  chosen?: boolean;
+};
+
 export type SiteSettings = {
   demoMode: boolean;
   emailEnabled: boolean;
@@ -21,4 +28,6 @@ export type SiteSettings = {
   emailVerificationRequired?: boolean;
   offline: boolean;
   version: VersionInfo;
+  mapTiles?: MapTilesSettings;
+  placesExplorerEnabled?: boolean;
 };

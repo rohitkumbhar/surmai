@@ -2,7 +2,7 @@ import { deleteAttachment } from '@src/lib/api/pocketbase/attachments.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
 import { queueDelete, writeOrQueue } from '@src/lib/offline/writes.ts';
-import { convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
+import { ALL_YEARS, convertSavedToBrowserDate, startDateInYearFilter } from '@src/lib/time.ts';
 
 import type { CreateLodging, Lodging } from '@src/types/trips.ts';
 
@@ -29,12 +29,12 @@ export const listLodgings = async (tripId?: string): Promise<Lodging[]> => {
   });
 };
 
+// The entries of the trips that start in a year, or of every trip with 'all'
 export const listLodgingsByYear = async (year: string): Promise<Lodging[]> => {
-  const filter = startDateInYearFilter('trip.startDate', year);
-  const results = await lodgings.getList(1, 1000, {
-    filter,
-    sort: 'startDate',
-  });
+  const results =
+    year === ALL_YEARS
+      ? { items: await lodgings.getFullList({ sort: 'startDate' }) }
+      : await lodgings.getList(1, 1000, { filter: startDateInYearFilter('trip.startDate', year), sort: 'startDate' });
 
   return results.items.map((entry) => {
     return {

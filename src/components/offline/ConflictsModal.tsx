@@ -1,10 +1,12 @@
 import { Alert, Button, Card, Group, Modal, Stack, Table, Text } from '@mantine/core';
+import { IconAlertTriangle, IconBed, IconNotes, IconReceipt, IconRoute, IconTicket } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import classes from '@src/components/offline/Offline.module.css';
 import { refreshTrips } from '@src/components/offline/refreshTrips.ts';
 import { useOutbox } from '@src/lib/offline/outbox.ts';
 import { keepMine, keepTheirs, tryAgain } from '@src/lib/offline/upload.ts';
@@ -84,6 +86,14 @@ const explanation = (conflict: Conflict, t: TFunction) => {
   return t('conflict_changed', 'Someone else changed the same fields while you were offline.');
 };
 
+const ICONS = {
+  trip_expenses: IconReceipt,
+  transportations: IconRoute,
+  lodgings: IconBed,
+  activities: IconTicket,
+  trips: IconNotes,
+};
+
 // Kept as one value, so two people's edits to them are not combined
 const WHOLE_FIELDS = new Set(['notes', 'metadata']);
 
@@ -113,17 +123,27 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
   const showFields = conflict.status === 'conflict' && !conflict.deleted && conflict.fields.length > 0;
   const wholeFields = showFields && conflict.fields.some((field) => WHOLE_FIELDS.has(field.field));
   const values = conflict.status === 'rejected' ? changedValues(conflict) : [];
+  const Icon = ICONS[conflict.change.collection] || IconNotes;
 
   return (
-    <Card withBorder data-testid="conflict">
-      <Stack gap="xs">
-        <Text fw={500}>{describe(conflict, t)}</Text>
-        <Text size="sm" c="dimmed">
-          {explanation(conflict, t)}
-        </Text>
+    <Card withBorder data-testid="conflict" className={classes.conflict}>
+      <Stack gap="sm">
+        <Group gap="sm" wrap="nowrap" align="flex-start">
+          <div className={classes.conflictIcon} data-tone={conflict.status === 'rejected' ? 'danger' : undefined}>
+            {conflict.status === 'rejected' ? <IconAlertTriangle size={17} /> : <Icon size={17} />}
+          </div>
+          <div>
+            <Text fw={600} size="sm">
+              {describe(conflict, t)}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {explanation(conflict, t)}
+            </Text>
+          </div>
+        </Group>
 
         {wholeFields && (
-          <Text size="sm" c="dimmed">
+          <Text size="xs" c="dimmed">
             {t(
               'conflict_whole_field',
               'Notes and details are compared as a whole, so keeping one version replaces the other. Copy anything you want to keep from the other version first.'
@@ -136,7 +156,7 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
         )}
 
         {values.length > 0 && (
-          <Table withTableBorder layout="fixed">
+          <Table withTableBorder layout="fixed" className={classes.compare}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th w="25%">{t('conflict_field', 'Field')}</Table.Th>
@@ -146,7 +166,7 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
             <Table.Tbody>
               {values.map(([field, value]) => (
                 <Table.Tr key={field}>
-                  <Table.Td>{field}</Table.Td>
+                  <Table.Td className={classes.fieldName}>{field}</Table.Td>
                   <Table.Td style={{ whiteSpace: 'pre-wrap' }}>{formatValue(value, t)}</Table.Td>
                 </Table.Tr>
               ))}
@@ -155,19 +175,19 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
         )}
 
         {showFields && (
-          <Table withTableBorder layout="fixed">
+          <Table withTableBorder withColumnBorders layout="fixed" className={classes.compare}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th w="25%">{t('conflict_field', 'Field')}</Table.Th>
-                <Table.Th>{t('conflict_mine', 'Mine')}</Table.Th>
+                <Table.Th className={classes.mine}>{t('conflict_mine', 'Mine')}</Table.Th>
                 <Table.Th>{t('conflict_theirs', 'Theirs')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {conflict.fields.map((field) => (
                 <Table.Tr key={field.field}>
-                  <Table.Td>{field.field}</Table.Td>
-                  <Table.Td style={{ whiteSpace: 'pre-wrap' }}>
+                  <Table.Td className={classes.fieldName}>{field.field}</Table.Td>
+                  <Table.Td className={classes.mine} style={{ whiteSpace: 'pre-wrap' }}>
                     {conflict.change.action === 'delete'
                       ? t('conflict_deleted_mine', '(deleted)')
                       : formatValue(field.mine, t)}
@@ -179,7 +199,7 @@ const ConflictCard = ({ conflict }: { conflict: Conflict }) => {
           </Table>
         )}
 
-        <Group justify="flex-end">
+        <Group justify="flex-end" gap="xs" className={classes.actions}>
           {conflict.status === 'rejected' ? (
             <>
               <Button variant="default" loading={busy} onClick={() => resolve(keepTheirs)}>

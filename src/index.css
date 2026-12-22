@@ -1,72 +1,63 @@
-/*@tailwind base;*/
-/*@tailwind components;*/
-/*@tailwind utilities;*/
+/* Colours the theme and the layout share. Light and dark each get their own
+   page, surface and border colour instead of Mantine's neutral defaults. */
+:root {
+  --surmai-app-bg: #f3f4f7;
+  --surmai-surface: #ffffff;
+  --surmai-surface-2: #f7f8fa;
+  --surmai-border: #e3e6ec;
+  --surmai-hover: color-mix(in srgb, var(--mantine-primary-color-6) 6%, transparent);
+  --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-6) 11%, #ffffff);
+  --surmai-tint-text: var(--mantine-primary-color-8);
+  /* Warm, and dark enough for text on white and on its soft tint */
+  --surmai-accent: #9c5428;
+  --surmai-accent-soft: #fbeee6;
+  --surmai-hero: linear-gradient(135deg, var(--mantine-primary-color-6) 0%, var(--mantine-primary-color-9) 100%);
+  --surmai-rail: linear-gradient(180deg, var(--mantine-primary-color-7), var(--mantine-primary-color-9));
+  --surmai-header-bg: rgba(255, 255, 255, 0.85);
+}
 
-/*:root {*/
-/*  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;*/
-/*  line-height: 1.5;*/
-/*  font-weight: 400;*/
+:root[data-mantine-color-scheme='dark'] {
+  --surmai-app-bg: var(--mantine-color-dark-8);
+  --surmai-surface: var(--mantine-color-dark-7);
+  --surmai-surface-2: var(--mantine-color-dark-6);
+  --surmai-border: #2b303c;
+  --surmai-hover: rgba(255, 255, 255, 0.04);
+  --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-4) 16%, var(--mantine-color-dark-7));
+  --surmai-tint-text: var(--mantine-primary-color-2);
+  --surmai-accent: #e29a6c;
+  --surmai-accent-soft: #3a2a20;
+  --surmai-hero: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--mantine-primary-color-7) 70%, #12141a) 0%,
+    color-mix(in srgb, var(--mantine-primary-color-9) 45%, #12141a) 100%
+  );
+  --surmai-rail: linear-gradient(180deg, var(--mantine-color-dark-7), var(--mantine-color-dark-8));
+  --surmai-header-bg: color-mix(in srgb, var(--mantine-color-dark-7) 85%, transparent);
+}
 
-/*  color-scheme: light dark;*/
-/*  color: rgba(255, 255, 255, 0.87);*/
-/*  background-color: #2F42424;*/
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
+}
 
-/*  font-synthesis: none;*/
-/*  text-rendering: optimizeLegibility;*/
-/*  -webkit-font-smoothing: antialiased;*/
-/*  -moz-osx-font-smoothing: grayscale;*/
-/*}*/
+/* Times, dates and counts line up when the digits are all one width */
+.surmai-numbers {
+  font-variant-numeric: tabular-nums;
+}
 
-/*a {*/
-/*  font-weight: 500;*/
-/*  color: #646cff;*/
-/*  text-decoration: inherit;*/
-/*}*/
-/*a:hover {*/
-/*  color: #535bf2;*/
-/*}*/
+/* Keyboard focus is always drawn, on every control */
+:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
 
-/*body {*/
-/*  margin: 0;*/
-/*  display: flex;*/
-/*  place-items: center;*/
-/*  min-width: 320px;*/
-/*  min-height: 100vh;*/
-/*}*/
-
-/*h1 {*/
-/*  font-size: 3.2em;*/
-/*  line-height: 1.1;*/
-/*}*/
-
-/*button {*/
-/*  border-radius: 8px;*/
-/*  border: 1px solid transparent;*/
-/*  padding: 0.6em 1.2em;*/
-/*  font-size: 1em;*/
-/*  font-weight: 500;*/
-/*  font-family: inherit;*/
-/*  background-color: #1a1a1a;*/
-/*  cursor: pointer;*/
-/*  transition: border-color 0.25s;*/
-/*}*/
-/*button:hover {*/
-/*  border-color: #646cff;*/
-/*}*/
-/*button:focus,*/
-/*button:focus-visible {*/
-/*  outline: 4px auto -webkit-focus-ring-color;*/
-/*}*/
-
-/*@media (prefers-color-scheme: light) {*/
-/*  :root {*/
-/*    color: #213547;*/
-/*    background-color: #ffffff;*/
-/*  }*/
-/*  a:hover {*/
-/*    color: #747bff;*/
-/*  }*/
-/*  button {*/
-/*    background-color: #f9f9f9;*/
-/*  }*/
-/*}*/
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

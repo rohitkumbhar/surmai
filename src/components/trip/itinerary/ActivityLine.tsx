@@ -1,10 +1,11 @@
-import { Anchor, Badge, Box, Group, rem, Stack, Text } from '@mantine/core';
-import { IconActivity, IconMap2 } from '@tabler/icons-react';
+import { Badge } from '@mantine/core';
+import { IconTicket } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { ItineraryRow, MapsLink, MetaLine } from '@src/components/trip/itinerary/ItineraryRow.tsx';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
-import { getMapsLink } from '@src/lib/places.ts';
 import { formatTime } from '@src/lib/time.ts';
 
 import type { Activity, TravellerProfile } from '@src/types/trips.ts';
@@ -19,40 +20,35 @@ export const ActivityLine = ({
   day: Dayjs;
   tripTravellers?: TravellerProfile[];
 }) => {
-  const showStartTime = dayjs(activity.startDate).startOf('day').isSame(day);
-  const showEndTime = activity.endDate ? dayjs(activity.endDate).startOf('day').isSame(day) : false;
   const { user } = useCurrentUser();
+  const { t } = useTranslation();
+  const startsToday = dayjs(activity.startDate).startOf('day').isSame(day);
+  const endsToday = activity.endDate ? dayjs(activity.endDate).startOf('day').isSame(day) : false;
 
   return (
-    <Stack bd={'1px solid var(--mantine-primary-color-light)'} gap={0}>
-      <Group p={'sm'}>
-        <Box visibleFrom={'md'}>
-          <IconActivity
-            title={activity.type}
-            style={{
-              color: 'var(--mantine-primary-color-4)',
-              width: rem(20),
-              height: rem(20),
-            }}
-          />
-        </Box>
-        {showStartTime && <Badge radius={'xs'}>{formatTime(activity.startDate, user)}</Badge>}
-        {<Text>{`${activity.name}`}</Text>}
-        {showEndTime && activity.endDate && <Badge radius={'xs'}>{formatTime(activity.endDate, user)}</Badge>}
-      </Group>
-
-      {activity.address && (
-        <Group p={'sm'}>
-          <Text size={'sm'} c={'dimmed'}>{`Address:`}</Text>
-          <Anchor href={getMapsLink(user, activity.address)} target={'_blank'}>
-            <Group gap={0}>
-              <Text size={'sm'} c={'var(--mantine-primary-color-9)'}>{`${activity.address}`}</Text>
-              <IconMap2 height={14} />
-            </Group>
-          </Anchor>
-        </Group>
-      )}
-      <TravellerBadges travellerIds={activity.travellers} tripTravellers={tripTravellers} />
-    </Stack>
+    <ItineraryRow
+      time={startsToday ? formatTime(activity.startDate, user) : undefined}
+      icon={<IconTicket size={15} stroke={1.6} />}
+      tone="teal"
+      title={activity.name}
+      badge={
+        activity.metadata?.isDraft && (
+          <Badge color="orange" size="sm" variant="light">
+            {t('activity_draft', 'Draft')}
+          </Badge>
+        )
+      }
+      meta={
+        <MetaLine
+          parts={[
+            activity.address && <MapsLink address={activity.address} />,
+            endsToday &&
+              activity.endDate &&
+              t('itinerary_until', 'until {{time}}', { time: formatTime(activity.endDate, user) }),
+          ]}
+        />
+      }
+      details={<TravellerBadges travellerIds={activity.travellers} tripTravellers={tripTravellers} />}
+    />
   );
 };

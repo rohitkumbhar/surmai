@@ -75,3 +75,17 @@ func FetchFlightInfoProvider(app core.App) (*flights.FlightInfoProviderConfig, f
 
 	return &config, flightsDataProvider, nil
 }
+
+// FetchFlightStatusProvider returns the flight provider when it is turned on
+// and can look up a flight's status on the day it flies, and nil otherwise.
+func FetchFlightStatusProvider(app core.App) (*flights.FlightInfoProviderConfig, flights.StatusProvider) {
+	config, provider, err := FetchFlightInfoProvider(app)
+	if err != nil || !config.Enabled {
+		return nil, nil
+	}
+	statusProvider, ok := provider.(flights.StatusProvider)
+	if !ok {
+		return nil, nil
+	}
+	return config, statusProvider
+}

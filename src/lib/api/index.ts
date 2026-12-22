@@ -104,19 +104,33 @@ export {
   deleteLodgingAttachments,
 } from '@src/lib/api/pocketbase/lodgings.ts';
 
-export { getTripAttachments, deleteAttachment, uploadAttachments, getHtmlFile } from '@src/lib/api/pocketbase/attachments.ts';
+export {
+  getTripAttachments,
+  deleteAttachment,
+  renameAttachment,
+  uploadAttachments,
+  getHtmlFile,
+  attachmentFileName,
+} from '@src/lib/api/pocketbase/attachments.ts';
 
 export {
   listExpenses,
   getTripExpenseSummary,
   getExpenseSummaryForYear,
+  listExpenseTripsByYear,
   createExpense,
   updateExpense,
   deleteExpense,
   addAttachmentsToExpense,
 } from '@src/lib/api/pocketbase/expenses.ts';
 
-export { getFlightRoute, type FlightRoute } from '@src/lib/api/pocketbase/flights.ts';
+export {
+  getFlightRoute,
+  getFlightStatus,
+  type FlightRoute,
+  type FlightStatus,
+  type FlightStatusState,
+} from '@src/lib/api/pocketbase/flights.ts';
 
 export {
   saveTransportation,
@@ -133,7 +147,6 @@ export {
   upsertMyTravellerProfile,
   listTravellerProfiles,
   listTripTravellerProfiles,
-  listOtherTravellerProfiles,
   updateTravellerProfile,
   deleteTravellerProfile,
   uploadTravellerAttachments,
@@ -147,3 +160,11 @@ export {
 } from '@src/lib/api/pocketbase/notifications.ts';
 
 export * from '@src/lib/api/pocketbase/assistant.ts';
+
+export {
+  explorePlaces,
+  type ExploreArea,
+  type ExplorePlace,
+  type ExplorePoint,
+  type ExploreSearch,
+} from '@src/lib/api/pocketbase/explore.ts';

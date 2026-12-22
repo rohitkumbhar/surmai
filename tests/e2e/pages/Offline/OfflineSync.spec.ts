@@ -35,7 +35,7 @@ test.describe('Offline changes', () => {
     await dialog.getByLabel('Amount').fill('12');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
-    const card = page.locator('.mantine-Card-root', { hasText: 'Street food' });
+    const card = page.getByRole('row', { name: /Street food/ });
     await expect(card).toBeVisible();
     await expect(card.getByText('Not synced')).toBeVisible();
     await expect(header(page).getByText('Offline · 1 change waiting')).toBeVisible();

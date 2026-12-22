@@ -77,7 +77,7 @@ test.describe('Announcements', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Announcements' }).click();
+    await page.getByRole('link', { name: 'Announcements', exact: true }).click();
 
     await page.getByRole('button', { name: 'Create Announcement' }).click();
 

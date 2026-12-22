@@ -5,11 +5,13 @@ import (
 	"backend/jobs"
 	"backend/mcpserver"
 	"backend/middleware"
+	"backend/passports"
 	R "backend/routes"
 	"backend/timezones"
 	"backend/tripdates"
 	"backend/types"
 	"os"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
@@ -82,6 +84,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/save-lodging", R.SaveLodging)
 		tripRoutes.POST("/save-activity", R.SaveActivity)
 		tripRoutes.POST("/sync", R.SyncTrip)
+		tripRoutes.POST("/explore-places", R.ExplorePlaces)
 
 		// MCP server, for connecting an AI assistant to the user's trips. It
 		// authenticates with personal access tokens rather than sessions, and
@@ -111,6 +114,9 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 				return R.GetFlightRoute(e, surmai.TimezoneFinder)
 			},
 		).Bind(apis.RequireAuth())
+		se.Router.GET("/api/surmai/transportations/{id}/flight-status", func(e *core.RequestEvent) error {
+			return R.GetFlightStatus(e, time.Now)
+		}).Bind(apis.RequireAuth("users"))
 
 		// Public routes
 		se.Router.GET("/site-settings.json", func(e *core.RequestEvent) error {
@@ -175,6 +181,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 
 	app.OnRecordUpdateRequest("traveller_profiles").BindFunc(hooks.RestrictManagersUpdate)
 	app.OnRecordEnrich("traveller_profiles").BindFunc(hooks.EnrichTravellerProfileManagers)
+	passports.BindHooks(app)
 }
 
 func (surmai *SurmaiApp) StartJobs() {
@@ -221,8 +228,15 @@ func (surmai *SurmaiApp) startDemoModeSetupJob() {
 			AdminEmail:   surmai.AdminEmail,
 			DemoEmail:    "demo@surmai.app",
 			DemoPassword: password,
+			DemoTripsDir: jobs.FindDemoTripsDir(),
 		}
 
+		// A new demo server gets its demo user and trips as it starts, not at
+		// the next full hour; the reset then repeats every hour
+		surmai.Pb.OnServe().BindFunc(func(se *core.ServeEvent) error {
+			go job.Execute()
+			return se.Next()
+		})
 		surmai.Pb.Cron().MustAdd("ImportDemoDataJob", "0 * * * *", func() {
 			job.Execute()
 		})

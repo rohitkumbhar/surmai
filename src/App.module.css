@@ -1,0 +1,72 @@
+.shell {
+  background: var(--surmai-app-bg);
+}
+
+.header {
+  background: var(--surmai-header-bg);
+  backdrop-filter: saturate(160%) blur(10px);
+  border-bottom: 1px solid var(--surmai-border);
+}
+
+/* Pages put their title here through <Header> */
+.headerTitle {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+}
+
+.navbar {
+  border-inline-end: 0;
+  background: transparent;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.page {
+  flex: 1;
+  width: 100%;
+  margin: 0 auto;
+  max-width: 1320px;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg) var(--mantine-spacing-xl);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  }
+}
+
+.jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  width: 270px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--surmai-surface-2);
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+
+  span {
+    flex: 1;
+    text-align: start;
+  }
+
+  &:hover {
+    border-color: var(--mantine-color-default-border);
+    color: var(--mantine-color-text);
+  }
+}
+
+/* The page already sets the width and the gutters */
+.page > :global(.mantine-Container-root) {
+  max-width: none;
+  padding-inline: 0;
+}

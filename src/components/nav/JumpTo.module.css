@@ -1,0 +1,45 @@
+.body {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+}
+
+.list {
+  display: grid;
+  gap: 1px;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-sm);
+  min-height: 40px;
+
+  &[data-active] {
+    background: var(--surmai-tint);
+    color: var(--surmai-tint-text);
+  }
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--surmai-surface-2);
+  color: var(--mantine-color-dimmed);
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+}
+
+.hint {
+  border-top: 1px solid var(--surmai-border);
+  padding-top: var(--mantine-spacing-xs);
+}

@@ -1,0 +1,182 @@
+/* A row: icon | what | when | fields | actions, with details underneath */
+.entry {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 2.3fr) minmax(0, 1.7fr) minmax(0, 3.2fr) auto;
+  grid-template-areas:
+    'icon main when fields actions'
+    '. details details details details';
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 4px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  min-height: 52px;
+
+  &:hover,
+  &:focus-within {
+    background: var(--surmai-hover);
+  }
+
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icon main actions'
+      '. when when'
+      '. fields fields'
+      '. details details';
+    align-items: start;
+    padding: 10px 6px 10px 12px;
+  }
+}
+
+.icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--surmai-tint);
+  color: var(--surmai-tint-text);
+
+  &[data-tone='grape'] {
+    background: light-dark(var(--mantine-color-grape-0), color-mix(in srgb, var(--mantine-color-grape-4) 16%, var(--surmai-surface)));
+    color: light-dark(var(--mantine-color-grape-8), var(--mantine-color-grape-2));
+  }
+
+  &[data-tone='teal'] {
+    background: light-dark(var(--mantine-color-teal-0), color-mix(in srgb, var(--mantine-color-teal-4) 16%, var(--surmai-surface)));
+    color: light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-2));
+  }
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Read out before the title, shown by the icon */
+.typeLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.meta {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.when {
+  grid-area: when;
+  min-width: 0;
+
+  /* One line on a phone: the day, then the times */
+  @media (max-width: $mantine-breakpoint-md) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+}
+
+.whenMain {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+
+.fields {
+  grid-area: fields;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 4px var(--mantine-spacing-md);
+  margin: 0;
+  min-width: 0;
+
+  @media (max-width: $mantine-breakpoint-md) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+}
+
+.field {
+  min-width: 0;
+
+  dt {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--mantine-color-dimmed);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: $mantine-breakpoint-md) {
+    display: flex;
+    gap: 5px;
+    align-items: baseline;
+
+    /* A dash in a column keeps rows aligned; stacked, it only takes room */
+    &[data-empty] {
+      display: none;
+    }
+
+    dt {
+      font-size: var(--mantine-font-size-xs);
+      font-weight: 500;
+    }
+
+    dd {
+      font-size: var(--mantine-font-size-xs);
+      font-weight: 600;
+    }
+  }
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+
+.delete:hover {
+  color: var(--mantine-color-red-filled);
+}
+
+.details {
+  grid-area: details;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.notes {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  white-space: pre-wrap;
+}

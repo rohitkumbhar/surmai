@@ -1,5 +1,6 @@
-import { Blockquote, Button, Card, Group, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { IconMail } from '@tabler/icons-react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import classes from '@src/components/invitations/TripCollaborationInvitationCard.module.css';
@@ -8,6 +9,7 @@ import { showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
 import type { Invitation } from '@src/types/invitations.ts';
 
+/** An invitation to plan a trip together, as a row with its two answers. */
 export const TripCollaborationInvitationCard = ({
   invitation,
   onUpdate,
@@ -30,49 +32,38 @@ export const TripCollaborationInvitationCard = ({
     });
   };
 
+  const dates =
+    trip.startDate && trip.endDate
+      ? `${dayjs(trip.startDate).format('ll')} – ${dayjs(trip.endDate).format('ll')}`
+      : undefined;
+
   return (
-    <Card withBorder radius="md" p="md" className={classes.card} maw={'400px'}>
-      <Card.Section className={classes.section} mt="xs">
-        <Group justify="apart">
-          <Text fz="lg" fw={500} truncate={'end'}>
-            {trip.name}
-          </Text>
-        </Group>
-        <Text fz="sm" mt="xs" lineClamp={4} mah={90} mih={90}>
-          {trip.description}
+    <article className={classes.row} aria-label={trip.name}>
+      <span className={classes.icon} aria-hidden>
+        <IconMail size={17} stroke={1.6} />
+      </span>
+      <div className={classes.text}>
+        <Text fw={650} size="sm">
+          {trip.name}
         </Text>
-      </Card.Section>
-
-      <Card.Section className={classes.section} mah={255} mih={255}>
-        <Blockquote cite={sender.name} icon={<IconMail />} mt="sm">
-          {invitation.message}
-        </Blockquote>
-      </Card.Section>
-
-      <Group mt="xs">
-        <Button
-          radius="md"
-          c={'green'}
-          variant={'subtle'}
-          style={{ flex: 1 }}
-          onClick={() => {
-            updateInvitation(true);
-          }}
-        >
+        <Text size="xs" c="dimmed" className="surmai-numbers">
+          {[sender?.name, dates].filter(Boolean).join(' · ')}
+        </Text>
+        {trip.description && (
+          <Text size="sm" lineClamp={2}>
+            {trip.description}
+          </Text>
+        )}
+        {invitation.message && <blockquote className={classes.message}>{invitation.message}</blockquote>}
+      </div>
+      <Group gap="xs" className={classes.actions}>
+        <Button size="sm" onClick={() => updateInvitation(true)}>
           {t('accept', 'Accept')}
         </Button>
-        <Button
-          radius="md"
-          c={'red'}
-          variant={'subtle'}
-          style={{ flex: 1 }}
-          onClick={() => {
-            updateInvitation(false);
-          }}
-        >
+        <Button size="sm" variant="default" onClick={() => updateInvitation(false)}>
           {t('reject', 'Reject')}
         </Button>
       </Group>
-    </Card>
+    </article>
   );
 };

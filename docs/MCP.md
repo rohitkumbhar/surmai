@@ -12,8 +12,8 @@ service, so connect only assistants you trust with your travel plans.
 
 The MCP server is **off** by default.
 
-1. Sign in as the administrator and open **Site Settings → Assistant**.
-2. Under **MCP Server**, turn on **Allow AI assistants to connect**.
+1. Sign in as the administrator and open **Site Settings → MCP Server**.
+2. Turn on **Allow AI assistants to connect**.
 3. Optionally turn on **Allow assistants to make changes**. This adds tools that add expenses and notes to trips, for
    tokens whose users created them to allow changes. Without it, assistants can only read. See "Shared trips and
    prompt injection" below before you turn it on.

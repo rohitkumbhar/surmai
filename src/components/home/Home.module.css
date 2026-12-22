@@ -1,0 +1,763 @@
+/* The home page: two columns on a wide screen, one on a phone, with the
+   cards that need attention first. */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-areas:
+    'next side'
+    'trips side'
+    'recent side';
+  align-items: start;
+
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'next' 'side' 'trips' 'recent';
+  }
+
+  /* With nothing for the side column, the trips take the whole width */
+  &:not(:has(.side > *)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'next' 'trips' 'recent';
+  }
+}
+
+.next {
+  grid-area: next;
+  display: grid;
+  gap: var(--mantine-spacing-md);
+
+  &:empty {
+    display: none;
+  }
+}
+.trips {
+  grid-area: trips;
+}
+.recent {
+  grid-area: recent;
+}
+.side {
+  grid-area: side;
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  align-content: start;
+}
+
+.greeting {
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+/* Small capitals at the top of a card */
+.cardTitle {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}
+
+.sectionTitle {
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 9px 0;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mantine-radius-md);
+  display: grid;
+  place-items: center;
+  background: var(--surmai-tint);
+  color: var(--surmai-tint-text);
+}
+
+.warn {
+  background: var(--surmai-accent-soft);
+  color: var(--surmai-accent);
+}
+
+/* Up next, or the next trip */
+.hero {
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  overflow: hidden;
+  color: var(--mantine-color-white);
+  background: var(--surmai-hero);
+  border: 0;
+  border-radius: var(--mantine-radius-lg);
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  box-shadow: var(--mantine-shadow-sm);
+  text-decoration: none;
+  display: block;
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: -70px;
+    top: -70px;
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    pointer-events: none;
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-md);
+  }
+}
+
+/* A cover photo under a shade, so the white text stays readable */
+.heroCover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 12, 18, 0.25) 0%, rgba(10, 12, 18, 0.75) 100%);
+}
+
+.heroContent {
+  position: relative;
+  z-index: 1;
+}
+
+.heroEyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.pass {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  margin: var(--mantine-spacing-sm) 0 var(--mantine-spacing-xs);
+}
+
+.code {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    font-size: 30px;
+  }
+}
+
+.place {
+  font-size: 12.5px;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+
+.end {
+  min-width: 0;
+  max-width: 42%;
+}
+
+.place {
+  font-weight: 600;
+}
+
+.placeName {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.path {
+  flex: 1;
+  min-width: 30px;
+  height: 2px;
+  position: relative;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0 6px, transparent 6px 12px);
+}
+
+.pathIcon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 6px;
+}
+
+.heroTitle {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: var(--mantine-spacing-xs) 0 2px;
+  color: inherit;
+}
+
+.countdown {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  margin-top: var(--mantine-spacing-sm);
+}
+
+.unit {
+  min-width: 48px;
+  padding: 4px 8px;
+  border-radius: var(--mantine-radius-md);
+  background: rgba(255, 255, 255, 0.13);
+  text-align: center;
+
+  & b {
+    display: block;
+    font-size: 18px;
+    line-height: 1.1;
+  }
+
+  & span {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.8;
+  }
+}
+
+.heroMeta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 2px;
+  margin-top: var(--mantine-spacing-sm);
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+/* The days of a trip under way */
+.days {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  margin-bottom: var(--mantine-spacing-xs);
+}
+
+.day {
+  flex: none;
+  min-width: 54px;
+  padding: 5px 8px;
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--surmai-border);
+  background: var(--surmai-surface-2);
+  text-align: center;
+  color: var(--mantine-color-text);
+  cursor: pointer;
+
+  & b {
+    display: block;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  & span {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mantine-color-dimmed);
+  }
+
+  &[data-past] {
+    background: transparent;
+
+    & b {
+      color: var(--mantine-color-dimmed);
+    }
+  }
+
+  &[data-today] {
+    border-color: var(--mantine-primary-color-filled);
+  }
+
+  &[data-selected] {
+    background: var(--mantine-primary-color-filled);
+    border-color: var(--mantine-primary-color-filled);
+    color: var(--mantine-color-white);
+    opacity: 1;
+
+    & span {
+      color: rgba(255, 255, 255, 0.85);
+    }
+  }
+}
+
+
+.stat {
+  & b {
+    display: block;
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+}
+
+/* A panel: header row, then rows with hairlines (the shared vocabulary) */
+.panel {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 42px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--surmai-border);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}
+
+.count {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.grow {
+  flex: 1;
+}
+
+.panelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 8px 14px;
+  min-height: 48px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.rowEnd {
+  text-align: end;
+  flex: none;
+}
+
+.empty {
+  padding: 12px 14px;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+.teal {
+  background: light-dark(var(--mantine-color-teal-0), color-mix(in srgb, var(--mantine-color-teal-4) 16%, var(--surmai-surface)));
+  color: light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-2));
+}
+
+.done {
+  background: light-dark(var(--mantine-color-green-0), color-mix(in srgb, var(--mantine-color-green-4) 16%, var(--surmai-surface)));
+  color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-3));
+}
+
+.warnText {
+  color: var(--surmai-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* The next trip as a plan */
+.plan {
+  composes: panel;
+}
+
+.planHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 10px 12px 10px 14px;
+  border-bottom: 1px solid var(--surmai-border);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    flex-wrap: wrap;
+
+    /* the name takes the first line; the countdown and button share the next */
+    & > .rowText {
+      flex-basis: calc(100% - 46px - var(--mantine-spacing-sm));
+    }
+
+    & > .planCount {
+      text-align: start;
+      margin-inline-start: calc(46px + var(--mantine-spacing-sm));
+    }
+
+    & > :last-child {
+      margin-inline-start: auto;
+    }
+  }
+}
+
+.swatch {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--mantine-radius-md);
+}
+
+.swatchSmall {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.planName {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.planCount {
+  text-align: end;
+  flex: none;
+}
+
+.big {
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+
+  span {
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    color: var(--mantine-color-dimmed);
+    letter-spacing: 0;
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tile {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px 14px;
+  border-inline-end: 1px solid var(--surmai-border);
+  border-bottom: 1px solid var(--surmai-border);
+
+  &:nth-child(3n) {
+    border-inline-end: 0;
+  }
+
+  &:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--surmai-border);
+    padding: 10px 12px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+.tileHead {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+}
+
+.tileActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.nights {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 8px;
+  margin-bottom: 2px;
+
+  span {
+    flex: 1;
+    border-radius: 2px;
+    background: var(--surmai-accent-soft);
+    border: 1px solid color-mix(in srgb, var(--surmai-accent) 35%, transparent);
+  }
+
+  span[data-covered] {
+    background: var(--mantine-primary-color-filled);
+    border-color: transparent;
+  }
+}
+
+/* Trips as rows */
+.tripRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tripRow {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 2.2fr) minmax(0, 1.5fr) auto minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  padding: 7px 14px;
+  min-height: 48px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  &:hover,
+  &:focus-within {
+    background: var(--surmai-hover);
+  }
+
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'swatch name phase'
+      '. dates dates'
+      '. booked booked';
+    row-gap: 2px;
+    align-items: start;
+
+    & > :nth-child(1) {
+      grid-area: swatch;
+    }
+    .tripName {
+      grid-area: name;
+    }
+    .tripDates {
+      grid-area: dates;
+      font-size: var(--mantine-font-size-xs);
+    }
+    .tripPhase {
+      grid-area: phase;
+    }
+    .tripBooked {
+      grid-area: booked;
+    }
+    .tripSaved {
+      display: none;
+    }
+  }
+}
+
+.tripName {
+  min-width: 0;
+}
+
+.tripLink {
+  font-weight: 650;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-text);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  /* The whole row opens the trip */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.tripRow {
+  position: relative;
+}
+
+.tripBooked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+}
+
+/* The next twelve months */
+.strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  min-height: calc(34px + var(--lanes, 1) * 28px);
+  margin: 6px 10px 10px;
+}
+
+.month {
+  border-inline-start: 1px solid var(--surmai-border);
+  padding: 2px 0 0 4px;
+}
+
+.monthName {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+.monthShort {
+  display: none;
+}
+
+/* On a phone there is only room for initials */
+@media (max-width: $mantine-breakpoint-sm) {
+  .monthLong,
+  .monthYear {
+    display: none;
+  }
+
+  .monthShort {
+    display: inline;
+  }
+}
+
+.bar {
+  position: absolute;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 12px;
+  padding: 0 6px;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 22px;
+  text-decoration: none;
+  background: var(--surmai-tint);
+  color: var(--surmai-tint-text);
+  border: 1px solid color-mix(in srgb, var(--mantine-primary-color-filled) 30%, transparent);
+
+  /* The name runs on past a short bar */
+  span {
+    position: relative;
+    z-index: 1;
+  }
+
+  &[data-phase='underway'] {
+    background: light-dark(var(--mantine-color-green-1), color-mix(in srgb, var(--mantine-color-green-4) 20%, var(--surmai-surface)));
+    color: light-dark(color-mix(in srgb, var(--mantine-color-green-9) 70%, #000), var(--mantine-color-green-2));
+  }
+
+  &[data-phase='past'] {
+    background: var(--surmai-surface-2);
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--surmai-accent);
+}
+
+/* The quick form hides the descriptions the full form shows */
+.planForm :global(.mantine-InputWrapper-description) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Plan a trip in place */
+.planForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.2fr) auto;
+  gap: var(--mantine-spacing-sm);
+  align-items: end;
+  padding: 12px 14px;
+
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.planSubmit {
+  @media (max-width: $mantine-breakpoint-md) {
+    justify-self: start;
+  }
+}
+
+.planFoot {
+  padding: 0 14px 12px;
+}
+
+.stepDone {
+  color: var(--mantine-color-green-filled);
+  display: inline-flex;
+}
+
+.stepOpen {
+  color: var(--mantine-color-dimmed);
+  display: inline-flex;
+}
+
+/* A link at the top of a card: a 24px target */
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.heroStatus {
+  margin-top: var(--mantine-spacing-xs);
+}

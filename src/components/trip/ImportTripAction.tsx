@@ -1,4 +1,5 @@
 import { Button, FileButton } from '@mantine/core';
+import { IconFileImport } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -41,7 +42,7 @@ export const ImportTripAction = () => {
     >
       {(props) => {
         return (
-          <Button {...props} loading={importing} variant={'subtle'}>
+          <Button {...props} loading={importing} variant={'default'} leftSection={<IconFileImport size={16} />}>
             {t('import_trip', 'Import Trip')}
           </Button>
         );

@@ -41,13 +41,17 @@ test.describe('Create New Trip Page', () => {
   test('should attach a traveller profile to the trip', async ({ page, api, user }) => {
     // profile emails are unique across the instance, so this one has to be too
     const legalName = `Ada Lovelace ${unique()}`;
-    await api.createTravellerProfile(user, { legalName, email: `ada-${unique()}@example.com` });
+    const profile = await api.createTravellerProfile(user, { legalName, email: `ada-${unique()}@example.com` });
     await page.reload();
 
     await createNewTripPage.fillTripForm({ ...tripForm, travellers: [legalName] });
     await createNewTripPage.clickCreateTripButton();
 
     await expect(page.locator('#app-header').getByText('Test Trip')).toBeVisible();
+    // The profile is on the trip, not only picked in the form
+    const tripId = page.url().split('/trips/')[1].split(/[?#]/)[0];
+    const trips = await api.listRecords('trips', { filter: `id="${tripId}"` });
+    expect((trips.items[0] as { travellers?: string[] }).travellers).toContain(profile.id);
   });
 
   test('should show error notification when trip creation fails', async ({ page }) => {

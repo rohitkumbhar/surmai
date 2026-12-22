@@ -1,4 +1,4 @@
-import { Button, Grid, Group, Textarea, TextInput } from '@mantine/core';
+import { Button, Grid, Textarea, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { saveActivity } from '@src/lib/api';
 import i18n from '@src/lib/i18n.ts';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
@@ -112,6 +113,7 @@ export const GenericActivityForm = ({
             name={'name'}
             label={t('activity_name', 'Name')}
             description={t('activity_name_desc', 'Name of the activity e.g. Hike to Diamond Head')}
+            placeholder={t('activity_name_placeholder', 'e.g. Hike to Diamond Head')}
             required
             key={form.key('name')}
             {...form.getInputProps('name')}
@@ -225,7 +227,7 @@ export const GenericActivityForm = ({
         </Grid.Col>
       </Grid>
 
-      <Group justify={'flex-end'} pt={'lg'}>
+      <FormActions>
         <Button type={'submit'} loading={saving} w={'min-content'}>
           {t('save', 'Save')}
         </Button>
@@ -239,7 +241,7 @@ export const GenericActivityForm = ({
         >
           {t('cancel', 'Cancel')}
         </Button>
-      </Group>
+      </FormActions>
     </form>
   );
 };

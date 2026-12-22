@@ -61,7 +61,7 @@ func seed(t testing.TB, app core.App) {
 	// the traveller is on the trip through their traveller profile
 	testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
 		"id": profileId, "email": "traveller@example.com", "legalName": "Tia Traveller", "ownerId": ownerId,
-		"passportId": "P-0000-SECRET",
+		"passports": []map[string]any{{"id": "pp1", "number": "P-0000-SECRET", "expiryDate": "2099-01-01"}},
 	})
 	users[travellerId] = testutil.CreateRecord(t, app, "users", map[string]any{
 		"id": travellerId, "email": "traveller@example.com", "name": "traveller", "password": testutil.DefaultPassword,

@@ -21,7 +21,7 @@ export const MyTravelProfile = () => {
 
   const upsertMutation = useMutation({
     mutationFn: async ({ data, files }: { data: Partial<NewTravellerProfile>; files: File[] }) => {
-      return upsertMyTravellerProfile(currentUser!.email, currentUser!.id, data, files);
+      return upsertMyTravellerProfile(currentUser!.email, currentUser!.id, data, files, profile || undefined);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my_traveller_profile', currentUser?.email] });
@@ -54,6 +54,7 @@ export const MyTravelProfile = () => {
       onSubmit={(data, files) => upsertMutation.mutate({ data, files })}
       onCancel={() => {}}
       hideCancelButton
+      saving={upsertMutation.isPending}
       hideEmail
       isOwner={!profile || profile.ownerId === currentUser.id}
     />

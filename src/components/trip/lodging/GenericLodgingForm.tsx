@@ -1,4 +1,4 @@
-import { Button, Grid, Group, Textarea, TextInput } from '@mantine/core';
+import { Button, Grid, Textarea, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import dayjs from 'dayjs';
@@ -10,6 +10,7 @@ import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { FormActions } from '@src/components/util/FormActions.tsx';
 import { saveLodging } from '@src/lib/api';
 import i18n from '@src/lib/i18n.ts';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
@@ -118,6 +119,7 @@ export const GenericLodgingForm = ({
             name={'name'}
             label={t('lodging_name', 'Name')}
             description={t('lodging_name_desc', 'Name of the hotel, residence etc')}
+            placeholder={t('lodging_name_placeholder', 'Hotel, rental or home')}
             required
             key={form.key('name')}
             {...form.getInputProps('name')}
@@ -196,6 +198,7 @@ export const GenericLodgingForm = ({
             name={'confirmationCode'}
             label={t('lodging_confirmation_code', 'Confirmation Code')}
             description={t('lodging_confirmation_code_desc', 'Booking Id, Reservation code etc')}
+            placeholder={t('booking_code_placeholder', 'Booking or reservation code')}
             key={form.key('confirmationCode')}
             {...form.getInputProps('confirmationCode')}
           />
@@ -243,7 +246,7 @@ export const GenericLodgingForm = ({
         </Grid.Col>
       </Grid>
 
-      <Group justify={'flex-end'} pt={'md'}>
+      <FormActions>
         <Button type={'submit'} w={'min-content'} loading={saving}>
           {t('save', 'Save')}
         </Button>
@@ -257,7 +260,7 @@ export const GenericLodgingForm = ({
         >
           {t('cancel', 'Cancel')}
         </Button>
-      </Group>
+      </FormActions>
     </form>
   );
 };

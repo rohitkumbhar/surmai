@@ -1,0 +1,414 @@
+/* The traveler profiles page: one panel of travelers, each with its passports */
+.panel {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 42px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--surmai-border);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}
+
+.count {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.grow {
+  flex: 1;
+}
+
+.empty {
+  padding: var(--mantine-spacing-md) 14px;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+/* One traveler: who, how to reach them, actions; their documents underneath */
+.traveller {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'avatar main actions'
+    '. documents documents';
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 6px;
+  padding: 10px 8px 12px 14px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.avatar {
+  grid-area: avatar;
+  margin-top: 2px;
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.meta {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.delete:hover {
+  color: var(--mantine-color-red-7);
+}
+
+.documents {
+  grid-area: documents;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mantine-color-dimmed);
+}
+
+/* One passport: country, number, nationality, issued, expiry, actions */
+.passports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  /* the passport rows fit the space they are in, the page or a dialog */
+  container-type: inline-size;
+}
+
+.passport {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 2px;
+  padding: 6px 6px 6px 10px;
+  font-size: var(--mantine-font-size-sm);
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  @container (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+.country {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.flag {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.number {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+
+  @container (max-width: 720px) {
+    grid-column: 1;
+  }
+}
+
+/* Nationality, issued and expiry: columns on a wide screen, one wrapping line on a phone */
+.facts {
+  display: contents;
+
+  @container (max-width: 720px) {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+  }
+}
+
+.cell {
+  min-width: 0;
+
+  @container (max-width: 720px) {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+
+    &[data-empty] {
+      display: none;
+    }
+  }
+}
+
+.cellLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+  line-height: 1.3;
+}
+
+.passportActions {
+  display: flex;
+  gap: 2px;
+
+  @container (max-width: 720px) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The directory: travelers listed beside the one open, as in the site settings */
+.layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+.sidebar {
+  position: sticky;
+  top: calc(52px + var(--mantine-spacing-md));
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+}
+
+.sidebarHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 0 10px;
+}
+
+.navList {
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    max-height: none;
+  }
+}
+
+.link {
+  border-radius: var(--mantine-radius-md);
+  font-weight: 550;
+
+  &[data-active] {
+    background: var(--surmai-tint);
+    color: var(--surmai-tint-text);
+  }
+}
+
+.warn {
+  color: var(--mantine-color-orange-7);
+}
+
+.danger {
+  color: var(--mantine-color-red-7);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  margin-bottom: 6px;
+}
+
+/* One traveler, open */
+.detail {
+  background: var(--surmai-surface);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-xs);
+  min-width: 0;
+}
+
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-sm);
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--surmai-border);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    flex-wrap: wrap;
+  }
+}
+
+.detailName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.detailActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.section {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.trips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.trip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+
+  /* a link in a list, not in a sentence, so a 24px target */
+  & a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+}
+
+.content {
+  min-width: 0;
+}
+
+/* Other IDs: a tile each, the name of the ID above its value, set apart from the passports */
+.idGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.idTile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label copy'
+    'value copy';
+  align-items: center;
+  column-gap: 4px;
+  padding: 6px 4px 6px 10px;
+  border-radius: var(--mantine-radius-md);
+  background: light-dark(
+    var(--mantine-color-gray-0),
+    color-mix(in srgb, var(--mantine-color-dark-4) 40%, var(--surmai-surface))
+  );
+  border: 1px solid var(--surmai-border);
+  min-width: 0;
+}
+
+.idLabel {
+  grid-area: label;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idValue {
+  grid-area: value;
+  margin: 0;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.idCopy {
+  grid-area: copy;
+}

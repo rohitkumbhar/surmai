@@ -1,16 +1,4 @@
-import {
-  Anchor,
-  Button,
-  Card,
-  Collapse,
-  Grid,
-  Group,
-  NumberInput,
-  PasswordInput,
-  Switch,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Anchor, Button, Grid, NumberInput, PasswordInput, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDeviceFloppy } from '@tabler/icons-react';
@@ -19,6 +7,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { getSettingsForKey, setSettingsForKey, testImapConnectivity, triggerImportBookingsJob } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
@@ -117,88 +106,26 @@ export const ImportBookingsConfiguration = () => {
   };
 
   return (
-    <Card withBorder>
-      <div style={{ width: '100%' }}>
-        <form onSubmit={form.onSubmit(handleSubmission)}>
-          <Group justify="space-between">
-            <div>
-              <Text>{t('enable_import_bookings', 'Import Bookings From Email')}</Text>
-              <Text size="sm" c="dimmed">
-                {t(
-                  'enable_email_sync_description',
-                  'Configure the server and credentials of the monitored email address to import bookings. Once configured, Surmai will check unread emails every 15 minutes.'
-                )}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {t('openai_endpoint_required', 'This features requires the OenAI endpoint to be enabled as well.')}
-              </Text>
-              <Anchor component={Link} to="/settings/assistant-test" size="sm">
-                {t('assistant_test_link', 'Test the assistant with an email, without importing anything')}
-              </Anchor>
-            </div>
-            <Switch
-              mb={'sm'}
-              onLabel="ON"
-              offLabel="OFF"
-              size="lg"
-              key={form.key('enabled')}
-              {...form.getInputProps('enabled', { type: 'checkbox' })}
-            />
-          </Group>
-          <Collapse expanded={opened}>
-            <Grid mt={'md'}>
-              <Grid.Col span={{ base: 12, md: 6 }}>
-                <TextInput
-                  required={true}
-                  key={form.key('imapHost')}
-                  {...form.getInputProps('imapHost')}
-                  label={t('imap_host', 'IMAP Host')}
-                  description={t('imap_host_desc', 'FQDN of your IMAP server')}
-                  placeholder="imap.example.com"
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 3 }}>
-                <NumberInput
-                  required={true}
-                  key={form.key('imapPort')}
-                  {...form.getInputProps('imapPort')}
-                  label={t('imap_port', 'Port')}
-                  description={t('imap_port_desc', 'Port for the IMAP server')}
-                  placeholder="993"
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6 }}>
-                <TextInput
-                  required={true}
-                  key={form.key('imapUser')}
-                  {...form.getInputProps('imapUser')}
-                  label={t('imap_username', 'Username')}
-                  description={t('imap_user_desc', 'Username for the account')}
-                  placeholder="user@example.com"
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6 }}>
-                <PasswordInput
-                  required={true}
-                  key={form.key('imapPassword')}
-                  {...form.getInputProps('imapPassword')}
-                  label={t('imap_password', 'Password')}
-                  description={t('imap_password_desc', 'Password for the user')}
-                  placeholder="••••••••"
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6 }}>
-                <TextInput
-                  key={form.key('filterEmailAddress')}
-                  {...form.getInputProps('filterEmailAddress')}
-                  label={t('recipient_email_address', 'Recipient Email Address')}
-                  description={t('recipient_email_address_desc', 'Import bookings sent to this email address only.')}
-                  placeholder="user@example.com"
-                />
-              </Grid.Col>
-            </Grid>
-          </Collapse>
-          <Group mt={'xl'} justify="flex-end">
+    <form onSubmit={form.onSubmit(handleSubmission)}>
+      <SettingCard
+        title={t('enable_import_bookings', 'Import Bookings From Email')}
+        description={
+          <>
+            {t(
+              'enable_email_sync_description',
+              'Configure the server and credentials of the monitored email address to import bookings. Once configured, Surmai will check unread emails every 15 minutes.'
+            )}{' '}
+            {t('openai_endpoint_required', 'This also needs the AI provider above to be on.')}{' '}
+            <Anchor component={Link} to="/settings/assistant-test" size="sm">
+              {t('assistant_test_link', 'Test the assistant with an email, without importing anything')}
+            </Anchor>
+          </>
+        }
+        toggleKey={form.key('enabled')}
+        toggle={form.getInputProps('enabled', { type: 'checkbox' })}
+        expanded={opened}
+        actions={
+          <>
             <Button
               variant={'outline'}
               onClick={() => {
@@ -248,9 +175,61 @@ export const ImportBookingsConfiguration = () => {
             <Button type={'submit'} w={'min-content'} leftSection={<IconDeviceFloppy size={14} />}>
               {t('save', 'Save')}
             </Button>
-          </Group>
-        </form>
-      </div>
-    </Card>
+          </>
+        }
+      >
+        <Grid>
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <TextInput
+              required={true}
+              key={form.key('imapHost')}
+              {...form.getInputProps('imapHost')}
+              label={t('imap_host', 'IMAP Host')}
+              description={t('imap_host_desc', 'FQDN of your IMAP server')}
+              placeholder="imap.example.com"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 3 }}>
+            <NumberInput
+              required={true}
+              key={form.key('imapPort')}
+              {...form.getInputProps('imapPort')}
+              label={t('imap_port', 'Port')}
+              description={t('imap_port_desc', 'Port for the IMAP server')}
+              placeholder="993"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <TextInput
+              required={true}
+              key={form.key('imapUser')}
+              {...form.getInputProps('imapUser')}
+              label={t('imap_username', 'Username')}
+              description={t('imap_user_desc', 'Username for the account')}
+              placeholder="user@example.com"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <PasswordInput
+              required={true}
+              key={form.key('imapPassword')}
+              {...form.getInputProps('imapPassword')}
+              label={t('imap_password', 'Password')}
+              description={t('imap_password_desc', 'Password for the user')}
+              placeholder="••••••••"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <TextInput
+              key={form.key('filterEmailAddress')}
+              {...form.getInputProps('filterEmailAddress')}
+              label={t('recipient_email_address', 'Recipient Email Address')}
+              description={t('recipient_email_address_desc', 'Import bookings sent to this email address only.')}
+              placeholder="user@example.com"
+            />
+          </Grid.Col>
+        </Grid>
+      </SettingCard>
+    </form>
   );
 };
