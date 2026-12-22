@@ -37,6 +37,13 @@
   letter-spacing: 0.01em;
   /* Sentence case reads faster than capitals in a dense row */
   text-transform: none;
+
+  /* Mantine's small badges are 9 to 11px, too small to read on a phone */
+  @media (max-width: $mantine-breakpoint-sm), (pointer: coarse) {
+    --badge-fz-xs: 0.625rem;
+    --badge-fz-sm: 0.6875rem;
+    --badge-fz-md: 0.75rem;
+  }
 }
 
 .title {

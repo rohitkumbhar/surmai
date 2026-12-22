@@ -35,6 +35,30 @@
   --surmai-header-bg: color-mix(in srgb, var(--mantine-color-dark-7) 85%, transparent);
 }
 
+/* Every text size is in rem, so this one size moves them all. The base is the
+   browser's own text size, and data-text-size is the reader's choice on this
+   device (src/lib/textSize.ts). */
+:root {
+  --surmai-text-base: 100%;
+  --surmai-text-scale: 1;
+  font-size: calc(var(--surmai-text-base) * var(--surmai-text-scale));
+}
+
+/* The sizes suit a desktop at arm's length; on a phone or tablet they are a step up */
+@media (max-width: $mantine-breakpoint-sm), (pointer: coarse) {
+  :root {
+    --surmai-text-base: 112.5%;
+  }
+}
+
+:root[data-text-size='large'] {
+  --surmai-text-scale: 1.125;
+}
+
+:root[data-text-size='larger'] {
+  --surmai-text-scale: 1.25;
+}
+
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

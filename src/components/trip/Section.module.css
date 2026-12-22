@@ -5,7 +5,9 @@
 .header {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  /* Buttons that leave the name no room take a line of their own */
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-xs);
   padding-inline-end: var(--mantine-spacing-sm);
   border-bottom: 1px solid transparent;
 
@@ -14,17 +16,20 @@
   }
 
   @media (max-width: $mantine-breakpoint-sm) {
-    flex-wrap: wrap;
     padding-inline-end: var(--mantine-spacing-xs);
   }
 }
 
 .control {
-  flex: 1;
+  flex: 1 1 11rem;
   min-width: 0;
   padding-block: 8px;
   padding-inline-start: var(--mantine-spacing-sm);
   background: transparent;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    flex-basis: 0;
+  }
 
   &:hover {
     background: transparent;
@@ -65,6 +70,8 @@
 .actions {
   display: flex;
   align-items: center;
+  margin-inline-start: auto;
+  padding-block: 4px;
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;

@@ -11,7 +11,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: rem(30px) minmax(0, 1fr) auto;
   gap: var(--mantine-spacing-sm);
   align-items: center;
   padding: 6px 8px 6px 14px;

@@ -18,6 +18,7 @@ import { apiUrl } from '@src/lib/api';
 import { configureI18next } from '@src/lib/i18n.ts';
 import { watchConnectivity } from '@src/lib/offline/connectivity.ts';
 import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
+import { applyTextSize, savedTextSize } from '@src/lib/textSize.ts';
 
 import type { SiteSettings } from '@src/types/settings.ts';
 
@@ -56,6 +57,9 @@ const loadSiteSettings = async (): Promise<SiteSettings> => {
       : { demoMode: false, emailEnabled: false, signupsEnabled: false, offline: false, version: { tag: 'dev' } };
   }
 };
+
+// Before anything is drawn, so the page does not jump
+applyTextSize(savedTextSize());
 
 watchConnectivity();
 // Left behind by earlier versions, which cached API responses

@@ -145,7 +145,9 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
     radius: { xs: '4px', sm: '6px', md: '10px', lg: '14px', xl: '20px' },
     // A step tighter than Mantine's defaults, so pages hold more without crowding
     spacing: { xs: '8px', sm: '10px', md: '14px', lg: '18px', xl: '24px' },
-    fontSizes: { xs: '12px', sm: '13px', md: '14px', lg: '16px', xl: '18px' },
+    // 12, 13, 14, 16 and 18px at the standard text size. In rem, so they follow
+    // the text size set in index.css and the browser's own setting
+    fontSizes: { xs: '0.75rem', sm: '0.8125rem', md: '0.875rem', lg: '1rem', xl: '1.125rem' },
     lineHeights: { xs: '1.4', sm: '1.45', md: '1.5', lg: '1.55', xl: '1.6' },
     shadows: {
       xs: '0 1px 2px rgba(20, 25, 40, 0.06)',

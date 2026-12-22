@@ -1,7 +1,7 @@
 /* A row: icon | what | when | fields | actions, with details underneath */
 .entry {
   display: grid;
-  grid-template-columns: 30px minmax(0, 2.3fr) minmax(0, 1.7fr) minmax(0, 3.2fr) auto;
+  grid-template-columns: rem(30px) minmax(0, 2.3fr) minmax(0, 1.7fr) minmax(0, 3.2fr) auto;
   grid-template-areas:
     'icon main when fields actions'
     '. details details details details';
@@ -17,7 +17,7 @@
   }
 
   @media (max-width: $mantine-breakpoint-md) {
-    grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-columns: rem(30px) minmax(0, 1fr) auto;
     grid-template-areas:
       'icon main actions'
       '. when when'
@@ -99,7 +99,7 @@
 .fields {
   grid-area: fields;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(rem(84px), 1fr));
   gap: 4px var(--mantine-spacing-md);
   margin: 0;
   min-width: 0;

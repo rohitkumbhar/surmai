@@ -94,7 +94,7 @@
  */
 .mapRow {
   /* the map, its heading and the borders */
-  --row-cap: calc(340px + 43px);
+  --row-cap: calc(rem(340px) + rem(43px));
 }
 
 .chartRow {
@@ -236,6 +236,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
 }
 
 .legendDot,
@@ -394,7 +395,7 @@
 
 .trip {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 0.8fr) minmax(6.5rem, auto);
+  grid-template-columns: rem(28px) minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 0.8fr) minmax(6.5rem, auto);
   align-items: center;
   gap: 12px;
   padding: 7px 14px;
@@ -404,7 +405,7 @@
   }
 
   @media (max-width: $mantine-breakpoint-sm) {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-columns: rem(28px) minmax(0, 1fr) auto;
   }
 }
 

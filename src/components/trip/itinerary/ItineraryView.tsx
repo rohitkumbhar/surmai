@@ -140,7 +140,7 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
                     {day.format('dddd')}, {day.format('LL')}
                   </h3>
                   {inTrip(day) && (
-                    <Text span size="xs" c="dimmed" fw={600}>
+                    <Text span size="xs" c="dimmed" fw={600} style={{ whiteSpace: 'nowrap' }}>
                       {t('trip_day_n', 'Day {{day}}', { day: dayNumber(day) })}
                     </Text>
                   )}
