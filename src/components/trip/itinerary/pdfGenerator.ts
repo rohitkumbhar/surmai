@@ -74,7 +74,7 @@ const travellerNames = (ids: string[] | undefined, tripTravellers: TravellerProf
     : '';
 
 const cost = (value?: { value?: number; currency?: string }) =>
-  value?.value ? `${t('cost', 'Cost')} ${formatCost(value as { value: number; currency: string })}` : '';
+  value?.value ? `${t('cost', 'Cost')} ${formatCost(value)}` : '';
 
 const sameDay = (date: string | undefined, day: Dayjs) => !!date && dayjs(date).startOf('day').isSame(day, 'day');
 

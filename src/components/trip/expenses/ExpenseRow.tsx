@@ -47,9 +47,9 @@ export const ExpenseRow = ({
 
   // In its own currency when there is no converted cost, such as for an
   // expense changed on this device and not yet synced
-  const shownCost = expense.convertedCost || (expense.cost?.currency ? expense.cost : undefined);
+  const shownCost = expense.convertedCost || expense.cost;
   const converted =
-    expense.convertedCost && expense.cost && expense.convertedCost.currency !== expense.cost.currency
+    expense.convertedCost && expense.cost?.currency && expense.convertedCost.currency !== expense.cost.currency
       ? formatCost(expense.cost)
       : undefined;
   const sharedWith = (expense.splits || [])

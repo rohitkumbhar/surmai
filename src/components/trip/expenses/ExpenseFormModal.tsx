@@ -11,6 +11,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { refreshQueries } from '@src/components/offline/refreshTrips.ts';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { ExpenseSplitSection } from '@src/components/trip/expenses/ExpenseSplitSection.tsx';
+import { defaultCurrency } from '@src/components/trip/expenses/helper.ts';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
 import { createExpense, deleteExpense, updateExpense, uploadAttachments } from '@src/lib/api';
@@ -66,13 +67,13 @@ export const ExpenseFormModal = ({
   const [files, setFiles] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<Attachment[]>([]);
 
-  const defaultCurrency = trip.budget?.currency || user?.currencyCode || 'USD';
+  const currencyOfTrip = defaultCurrency(trip, user);
 
   const form = useForm<ExpenseFormSchema>({
     initialValues: {
       name: '',
       amount: '',
-      currency: defaultCurrency,
+      currency: currencyOfTrip,
       occurredOn: null,
       notes: '',
       category: null,
@@ -106,7 +107,7 @@ export const ExpenseFormModal = ({
         form.setValues({
           name: expense.name,
           amount: expense.cost?.value || '',
-          currency: expense.cost?.currency || defaultCurrency,
+          currency: expense.cost?.currency || currencyOfTrip,
           occurredOn: expense.occurredOn || null,
           notes: expense.notes || '',
           category: expense.category || null,

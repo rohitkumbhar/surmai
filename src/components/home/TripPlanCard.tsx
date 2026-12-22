@@ -19,7 +19,7 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/home/Home.module.css';
 import { openEditTrip } from '@src/components/trip/basic/tripActions.ts';
-import { formatCost } from '@src/components/trip/expenses/helper.ts';
+import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
 import { stayOnNight, tripTodos } from '@src/lib/agenda.ts';
 import { travelPassport } from '@src/lib/passports.ts';
 import { tripSwatch } from '@src/lib/tripCover.ts';
@@ -274,7 +274,7 @@ export const TripPlanCard = ({
           done={!!trip.budget?.value}
           status={
             trip.budget?.value
-              ? formatCost({ value: trip.budget.value, currency: trip.budget.currency })
+              ? formatCost({ value: trip.budget.value, currency: defaultCurrency(trip, user) })
               : t('no_budget_set', 'No budget set')
           }
         >

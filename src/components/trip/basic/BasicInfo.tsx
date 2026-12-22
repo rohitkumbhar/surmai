@@ -10,7 +10,7 @@ import classes from '@src/components/trip/basic/BasicInfo.module.css';
 import { CollaboratorButton } from '@src/components/trip/basic/collaborators/CollaboratorCard.tsx';
 import { TravellerCard } from '@src/components/trip/basic/TravellerCard.tsx';
 import { openCollaborators, openEditTrip } from '@src/components/trip/basic/tripActions.ts';
-import { formatCost } from '@src/components/trip/expenses/helper.ts';
+import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
 import { useTripExpenses } from '@src/components/trip/expenses/useTripExpenses.ts';
 import { SectionItem } from '@src/components/trip/Section.tsx';
 import { listCollaborators, listTravellerProfiles } from '@src/lib/api';
@@ -84,6 +84,7 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
   } = useTripExpenses({ trip });
 
   const budget = trip.budget?.value && trip.budget.value > 0 ? trip.budget : undefined;
+  const currency = defaultCurrency(trip, user);
   const budgetPercentage = budget ? (totalExpenses / budget.value) * 100 : 0;
 
   const addLink = (label: string, onClick: () => void) =>
@@ -136,10 +137,10 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
           {budget ? (
             <>
               <Text size="sm" fw={650} className="surmai-numbers">
-                {formatCost({ value: totalExpenses, currency: budget.currency })}{' '}
+                {formatCost({ value: totalExpenses, currency })}{' '}
                 <Text span size="sm" c="dimmed" fw={500}>
                   {t('budget_of', 'of {{budget}}', {
-                    budget: formatCost({ value: budget.value, currency: budget.currency }),
+                    budget: formatCost({ value: budget.value, currency }),
                   })}
                 </Text>
               </Text>
@@ -155,10 +156,10 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
               <Text size="xs" c="dimmed" className="surmai-numbers">
                 {budgetPercentage > 100
                   ? t('budget_over', '{{amount}} over', {
-                      amount: formatCost({ value: totalExpenses - budget.value, currency: budget.currency }),
+                      amount: formatCost({ value: totalExpenses - budget.value, currency }),
                     })
                   : t('budget_left', '{{amount}} left', {
-                      amount: formatCost({ value: budget.value - totalExpenses, currency: budget.currency }),
+                      amount: formatCost({ value: budget.value - totalExpenses, currency }),
                     })}
                 {` · ${t('budget_percent_spent', '{{ percentage }}% spent', { percentage: budgetPercentage.toFixed(0) })}`}
               </Text>
@@ -184,7 +185,7 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
                   {t(
                     'expenses_missing_rates',
                     'There is no exchange rate for {{currencies}}, so expenses in it are left out of the totals in {{currency}}.',
-                    { currencies: missingRates.join(', '), currency: budget.currency }
+                    { currencies: missingRates.join(', '), currency }
                   )}
                 </Text>
               )}
