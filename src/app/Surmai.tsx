@@ -21,6 +21,9 @@ export const SurmaiApp = ({ settings }: { settings: SiteSettings }) => {
   const reachable = useReachable();
   const theme = buildTheme(primaryColor);
   const isMobile = useMediaQuery('(max-width: 50em)');
+  // Built once: a dialog opened before a rebuild would keep the old router and
+  // navigate nowhere
+  const [router] = useState(buildRouter);
   useAppUpdates();
 
   const value = {
@@ -41,7 +44,7 @@ export const SurmaiApp = ({ settings }: { settings: SiteSettings }) => {
         <DatesProvider settings={{ locale: i18n.language }}>
           <Notifications position={'top-right'} autoClose={5000} />
           <ModalsProvider modals={modals}>
-            <RouterProvider router={buildRouter()} />
+            <RouterProvider router={router} />
           </ModalsProvider>
         </DatesProvider>
       </MantineProvider>

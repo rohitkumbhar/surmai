@@ -64,7 +64,7 @@ export const travelMinutes = (
 
 // Trip dates are saved in UTC from the browser's midnight, so the year has to start and
 // end at the browser's midnight too, or 1 January falls into the previous year east of UTC.
-export const yearRange = (year: string): [Dayjs, Dayjs] => {
+const yearRange = (year: string): [Dayjs, Dayjs] => {
   const start = dayjs(`${year}-01-01T00:00:00`);
   return [start, start.add(1, 'year')];
 };

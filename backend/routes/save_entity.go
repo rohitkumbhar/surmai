@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"backend/timezones"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -212,6 +213,7 @@ func saveEntity(e *core.RequestEvent, collectionName string) error {
 		for key, value := range req.EntityData {
 			entityRecord.Set(key, value)
 		}
+		timezones.Confirm(entityRecord, req.EntityData)
 
 		// Set trip, attachmentReferences, and expenseId
 		entityRecord.Set("trip", tripId)

@@ -119,7 +119,7 @@ func listTrips(_ context.Context, c *caller, in ListTripsInput) (ListTripsOutput
 	}
 	limit = min(limit, maxTripLimit)
 
-	records, err := c.find("trips", nil, "startDate DESC")
+	records, err := c.find("trips", nil, "startDay DESC")
 	if err != nil {
 		return ListTripsOutput{}, err
 	}

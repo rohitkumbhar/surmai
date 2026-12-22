@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"backend/timezones"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -438,6 +439,10 @@ func syncDelete(txApp core.App, collection *core.Collection, tripId string, chan
 	// Deleting a record someone has changed since would throw their change away
 	var conflicts []syncConflict
 	for _, name := range sortedKeys(change.Seen) {
+		if timezones.WorkedOut(record, name) {
+			// Surmai changed this itself, such as when the trip's destinations did
+			continue
+		}
 		field, err := editableField(collection, name)
 		if err != nil {
 			// The device sends the record as it saw it, which may include fields it cannot set

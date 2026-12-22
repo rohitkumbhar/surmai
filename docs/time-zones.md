@@ -44,6 +44,11 @@ the days, stored like every other date, and `daysSource` says how they were foun
   covers both the create form's `23:59:59.000` and the edit form's `23:59:59.999`.
 - **`fallback`:** legacy dates that are midnight nowhere, such as from a script, read in the owner's zone or UTC.
 
+Days a client sends are kept as sent, even when they are not a change, and never replaced by days worked out from the
+dates sent with them: far enough apart, two zones have midnight at the same instant on different days. How the days were
+found is the server's to say, so a client cannot set `daysSource`. A day that is not a date, or a last day sent before
+the first, is refused; when a client moves only one end of a trip past the other, the other end goes with it.
+
 A hook works the days out again whenever an older app, an offline device, an import, a script or the dashboard changes
 the legacy dates, and the server fills in the days of existing trips when it starts, writing only the new fields and
 leaving `updated` alone. The web app shows a trip's days as its own local midnight and end of day, so the rest of the
@@ -108,6 +113,7 @@ Still to do:
 iCalendar event does with `DTSTART;TZID=Europe/Paris:20270410T081500`.
 
 - A time with a zone is a real instant: durations, calendar export, reminders and "now" all work.
+- A journey with a zone at only one end is exported with both times floating, so that it keeps its length.
 - A time without a zone stays a **floating** local time. It is shown as entered, exported to calendars without a
   `TZID` (which RFC 5545 allows), and left out of durations instead of guessed.
 - No stored time value changes, so display, sorting by day, offline copies and exports keep working through every
@@ -207,15 +213,21 @@ per collection), and the project was a few weeks old. An instance owner who has 
 
 The same rules run whenever a booking is saved, by a hook on the three collections, so zones stay right whichever
 client saves it: the current app, an older app still open in someone's browser, an offline device syncing, the email
-importer, an MCP client, a trip import or the REST API. A zone is worked out again only when the booking's place,
-type, name or trip changes, and the bookings of a trip follow when its destinations change. A zone a client sets
-directly is recorded as `picked`.
+importer, an MCP client, a trip import or the REST API. A zone is worked out again only when the end of the booking it
+is for changes: its place or airport, the booking's type or trip, or a stay's or an activity's name. When a trip's
+destinations change, only the zones that came from them, or that nothing gave, are worked out again. A valid zone a
+client sets directly is recorded as `picked`, also when it is the one Surmai had worked out, unless the client sends
+`timezoneSource` too; one that is cleared, or is not a zone, is worked out again.
+
+Zones Surmai worked out are not edits. An offline device deleting a booking gets no conflict because its zone changed
+meanwhile, unless someone picked that zone.
 
 Around the backfill:
 
 - **Back up first.** Litestream already replicates the database; the release notes should still say to take a copy.
 - **Report:** the server logs what the backfill found on start: how many bookings it checked, the zones found from
-  each source and how many bookings were left with floating times. `Backfill` also has a dry run that only reports.
+  each source and how many bookings were left with floating times. A booking that cannot be saved is logged and tried
+  again on the next start, without holding up the rest. `Backfill` also has a dry run that only reports.
 - **Ask users to confirm guesses:** a banner on a trip with guessed or unknown zones, opening a list with a zone
   picker for each. Confirming records `picked`. This comes with the zone picker in phase 4.
 - **Down migration:** removes the fields. The calendar export and the MCP tools then treat every booking time as
@@ -245,27 +257,33 @@ Each phase ships on its own and leaves the data readable by the one before it.
 in booking `metadata` stay, since that is what the place and airport pickers save.
 
 The web app is Surmai's only client, and the server serves it, so a page loaded fresh always matches the server. The one
-case to handle is a page left open, or an installed app left running, while the server is upgraded: it keeps running
-the old code. The app uses vite-plugin-pwa's own update helper for that (`src/lib/offline/appUpdates.ts`): it checks
-for a new version when the page is looked at again, when the connection comes back and once an hour, and the service
-worker, in `autoUpdate` mode, takes over and reloads the page once, with nothing to click. Changes made offline wait on
-the device and are sent after the reload. There is no version protocol between the app and the server.
+case to handle is a page left open, or an installed app left running, while the server is upgraded: it keeps running the
+old code. The app uses vite-plugin-pwa's own update helper for that (`src/lib/offline/appUpdates.ts`): it checks for a
+new version when the page is looked at again, when the connection comes back and once an hour, and the service worker,
+in `autoUpdate` mode, takes over and reloads the page once, with nothing to click. The reload waits while a dialog is
+open, while a form or field that was used is still on the page and not saved, and until the page has been left alone for
+a few seconds, so nothing half typed is lost. The new version takes the old one's files away, so a screen opened for the
+first time meanwhile cannot load its code; the page then reloads as soon as nothing half typed is on it, without waiting
+to be left alone. Changes made offline wait on the device and are sent after the reload. There is no version protocol
+between the app and the server.
 
 That makes two releases enough:
 
 1. **The release with this work:** keep both, in step, as described in "Trip dates", and ship the update helper.
 2. **The next release: drop the columns.**
-   - The migration refuses to run while any trip has no days.
+   - The migration first fills in the days of any trip that still has none, as the backfill does. That always gives a
+     day, since both dates are required, so it never has to stop the server from starting.
    - It copies the original values into a small hidden table before dropping the columns, so the down migration
      restores them exactly.
    - Drop `startDate`, `endDate` and the `endDate` index, and add indexes on `startDay` and `endDay`.
    - Remove every fallback for trips without days: in the trip API, the list and year filters, `tripdates.Days`, the
-     yearly expense summary, the email importer's trip matcher and the calendar export.
+     yearly expense summary, the email importer's trip matcher and the calendar export. Invitations carry the days
+     next to the dates since this work; stop sending the dates, and show the days.
    - Exports write only days. Importing an old archive keeps reading its `startDate` and `endDate` into days, for good.
 
 What this leaves uncovered, and why it is acceptable:
 
-- **A page from the first release, in the minutes before it reloads.** Its writes still save the days, since PocketBase
+- **A page from the first release, before it reloads**, which is minutes unless a form is left open on it. Its writes still save the days, since PocketBase
   ignores the fields it no longer has. Its trip lists fail, because their filters fall back to `endDate`, until the
   reload a moment later. Leaving that fallback out of the first release's filters would avoid even this.
 - **An instance served over plain HTTP.** Browsers only run service workers over HTTPS or on localhost, so a page left

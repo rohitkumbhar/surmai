@@ -1,6 +1,7 @@
 package timezones_test
 
 import (
+	"net/http"
 	"testing"
 
 	"backend/testutil"
@@ -334,4 +335,143 @@ func TestTheServerBackfillsBeforeServing(t *testing.T) {
 	testutil.NewClient(t, app)
 
 	expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Destination)
+}
+
+// Zones that came with an archive are not lost on an instance without the
+// airport list when the trip's destinations change: they do not depend on
+// the destinations, and nothing better is known.
+func TestAnImportedZoneSurvivesANewDestination(t *testing.T) {
+	app, trip := newTrip(t)
+	flight := testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"trip": trip.Id, "type": "flight", "origin": "JFK", "destination": "CDG",
+		"departureTime": "2027-01-12 09:00:00.000Z", "arrivalTime": "2027-01-12 21:15:00.000Z",
+		"departureTimezone": "America/New_York", "arrivalTimezone": "Europe/Paris",
+		"timezoneSource": map[string]any{"departureTimezone": "airport", "arrivalTimezone": "airport"},
+	})
+
+	trip = reload(t, app, trip)
+	trip.Set("destinations", []map[string]any{lyon()})
+	if err := app.Save(trip); err != nil {
+		t.Fatal(err)
+	}
+	flight = reload(t, app, flight)
+	expectZone(t, flight, "departureTimezone", "America/New_York", timezones.Airport)
+	expectZone(t, flight, "arrivalTimezone", "Europe/Paris", timezones.Airport)
+
+	// Changing one end works that end out again and leaves the other alone
+	flight.Set("destination", "XXX")
+	if err := app.Save(flight); err != nil {
+		t.Fatal(err)
+	}
+	flight = reload(t, app, flight)
+	expectZone(t, flight, "departureTimezone", "America/New_York", timezones.Airport)
+	expectZone(t, flight, "arrivalTimezone", "", timezones.Unknown)
+}
+
+// Clearing a zone, or sending something that is not one, is not a choice.
+func TestOnlyAValidZoneCountsAsPicked(t *testing.T) {
+	app, trip := newTrip(t, paris())
+	activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+		"trip": trip.Id, "name": "Cooking class", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		"timezone": "Not/AZone",
+	})
+	expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Destination)
+
+	for _, step := range []struct {
+		set, zone string
+		source    timezones.Source
+	}{
+		{"Europe/London", "Europe/London", timezones.Picked},
+		{"", "Europe/Paris", timezones.Destination},
+		{"nonsense", "Europe/Paris", timezones.Destination},
+	} {
+		activity = reload(t, app, activity)
+		activity.Set("timezone", step.set)
+		if err := app.Save(activity); err != nil {
+			t.Fatal(err)
+		}
+		expectZone(t, reload(t, app, activity), "timezone", step.zone, step.source)
+	}
+
+	// Nor is a source Surmai does not know
+	activity = reload(t, app, activity)
+	activity.Set("timezoneSource", map[string]any{"timezone": "zzz"})
+	if err := app.Save(activity); err != nil {
+		t.Fatal(err)
+	}
+	if got := timezones.Sources(reload(t, app, activity))["timezone"]; got == "zzz" {
+		t.Errorf("source = %s", got)
+	}
+}
+
+// One booking that cannot be saved does not keep the rest from their zones.
+func TestBackfillCarriesOnAfterAFailure(t *testing.T) {
+	app, trip := newTrip(t, paris())
+	var bookings []*core.Record
+	for _, name := range []string{"First", "Broken", "Last"} {
+		booking := testutil.CreateRecord(t, app, "activities", map[string]any{
+			"trip": trip.Id, "name": name, "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		})
+		legacy(t, app, booking)
+		bookings = append(bookings, booking)
+	}
+	if _, err := app.DB().NewQuery(`CREATE TRIGGER broken BEFORE UPDATE ON activities WHEN OLD.name = 'Broken'
+		BEGIN SELECT RAISE(FAIL, 'broken'); END`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := timezones.Backfill(app, testutil.TimezoneFinder(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Failed != 1 {
+		t.Errorf("failed = %d, want 1", report.Failed)
+	}
+	expectZone(t, reload(t, app, bookings[0]), "timezone", "Europe/Paris", timezones.Destination)
+	expectZone(t, reload(t, app, bookings[2]), "timezone", "Europe/Paris", timezones.Destination)
+}
+
+// Sending the zone Surmai worked out says that it is right, so it is kept from
+// then on. Sending it back along with its source, or saving something else,
+// does not.
+func TestSendingAZoneConfirmsIt(t *testing.T) {
+	app, trip := newTrip(t, paris())
+	owner, err := app.FindRecordById("users", trip.GetString("ownerId"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := testutil.NewClient(t, app)
+
+	for _, tc := range []struct {
+		body   string
+		source timezones.Source
+	}{
+		{`{"timezone":"Europe/Paris"}`, timezones.Picked},
+		{`{"timezone":"Europe/Paris","timezoneSource":{"timezone":"destination"}}`, timezones.Destination},
+		{`{"description":"Bring an apron"}`, timezones.Destination},
+		{`{"timezone":""}`, timezones.Destination},
+	} {
+		activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+			"trip": trip.Id, "name": "Cooking class", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		})
+		expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Destination)
+
+		recorder := client.Request(http.MethodPatch, "/api/collections/activities/records/"+activity.Id, tc.body, owner)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s returned %d: %s", tc.body, recorder.Code, testutil.Body(t, recorder))
+		}
+		expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", tc.source)
+	}
+
+	// The save route the forms use
+	activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+		"trip": trip.Id, "name": "Wine tasting", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+	})
+	recorder := client.RequestMultipart(http.MethodPost, "/api/surmai/trip/"+trip.Id+"/save-activity", testutil.Multipart{
+		Values: map[string]string{"payload": `{"entityId":"` + activity.Id + `","entityData":{"timezone":"Europe/Paris"}}`},
+	}, owner)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("save-activity returned %d: %s", recorder.Code, testutil.Body(t, recorder))
+	}
+	expectZone(t, reload(t, app, activity), "timezone", "Europe/Paris", timezones.Picked)
 }

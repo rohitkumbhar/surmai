@@ -300,6 +300,45 @@ func TestSyncDelete(t *testing.T) {
 		expectStatus(t, results[0], "applied")
 	})
 
+	// Surmai works a booking's zone out again when the trip's destinations
+	// change. Nobody edited the booking, so deleting it is not a conflict.
+	t.Run("applies when only a worked out zone changed", func(t *testing.T) {
+		place := func(name, zone string) []map[string]any {
+			return []map[string]any{{"id": name, "name": name, "timezone": zone}}
+		}
+		trip, _ := app.FindRecordById("trips", trip.Id)
+		trip.Set("destinations", place("Paris", "Europe/Paris"))
+		if err := app.Save(trip); err != nil {
+			t.Fatal(err)
+		}
+		activity := testutil.CreateRecord(t, app, "activities", map[string]any{
+			"trip": trip.Id, "name": "Class", "address": "Somewhere", "startDate": "2027-04-12 10:00:00.000Z",
+		})
+		removeActivity := map[string]any{"id": "op-activity", "collection": "activities", "recordId": activity.Id, "action": "delete",
+			"seen": map[string]any{"name": "Class", "timezone": "Europe/Paris", "timezoneSource": map[string]any{"timezone": "destination"}}}
+		trip.Set("destinations", place("Tokyo", "Asia/Tokyo"))
+		if err := app.Save(trip); err != nil {
+			t.Fatal(err)
+		}
+
+		// A zone someone picked is an edit like any other
+		activity, _ = app.FindRecordById("activities", activity.Id)
+		activity.Set("timezone", "Asia/Seoul")
+		if err := app.Save(activity); err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, mustSync(t, app, trip.Id, owner, removeActivity)[0], "conflict")
+		activity.Set("timezone", "")
+		if err := app.Save(activity); err != nil {
+			t.Fatal(err)
+		}
+		if got := activity.GetString("timezone"); got != "Asia/Tokyo" {
+			t.Fatalf("timezone = %q, want the trip's", got)
+		}
+
+		expectStatus(t, mustSync(t, app, trip.Id, owner, removeActivity)[0], "applied")
+	})
+
 	t.Run("is a conflict when someone changed the record", func(t *testing.T) {
 		mustSync(t, app, trip.Id, owner, createExpenseChange(expenseId))
 		expense, _ := app.FindRecordById("trip_expenses", expenseId)

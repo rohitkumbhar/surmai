@@ -198,6 +198,9 @@ func buildMetadata(e *core.RecordRequestEvent, info *core.RequestInfo, trip *cor
 	tripMetadata["description"] = trip.GetString("description")
 	tripMetadata["startDate"] = trip.GetDateTime("startDate")
 	tripMetadata["endDate"] = trip.GetDateTime("endDate")
+	// The days read the same wherever the invitation is opened
+	tripMetadata["startDay"] = trip.GetDateTime("startDay")
+	tripMetadata["endDay"] = trip.GetDateTime("endDay")
 	metadata["trip"] = tripMetadata
 
 	senderMetadata["name"] = sender.GetString("name")

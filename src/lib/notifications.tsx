@@ -15,7 +15,11 @@ export const showInfoNotification = ({ title, message }: { title: string; messag
   });
 };
 
+/** Sent on the window when something was saved, for what waits on that. */
+export const SAVED_EVENT = 'surmai:saved';
+
 export const showSaveSuccessNotification = ({ title, message }: { title: string; message: string }) => {
+  window.dispatchEvent(new Event(SAVED_EVENT));
   notifications.show({
     title,
     message,

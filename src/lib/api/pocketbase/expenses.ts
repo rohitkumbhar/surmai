@@ -3,7 +3,7 @@ import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { newRecordId } from '@src/lib/offline/outbox.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
 import { queueCreate, queueDelete, queueUpdate, writeOrQueue } from '@src/lib/offline/writes.ts';
-import { convertSavedToBrowserDate, yearRange } from '@src/lib/time.ts';
+import { convertSavedToBrowserDate } from '@src/lib/time.ts';
 
 import type { ExpenseSummary } from '@src/types/expenses.ts';
 import type { Attachment, CreateExpense, Expense } from '@src/types/trips.ts';
@@ -41,10 +41,9 @@ export const getTripExpenseSummary = (tripId: string): Promise<ExpenseSummary> =
 
 // The expenses of the trips that start in a year, in the user's currency.
 export const getExpenseSummaryForYear = (year: string): Promise<ExpenseSummary> => {
-  const [start, end] = yearRange(year);
   return pb.send('/api/surmai/expenses/summary', {
     method: 'GET',
-    query: { tripStartFrom: start.toISOString(), tripStartTo: end.toISOString() },
+    query: { tripStartFrom: `${year}-01-01`, tripStartTo: `${Number(year) + 1}-01-01` },
   });
 };
 
