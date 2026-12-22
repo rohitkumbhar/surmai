@@ -8,6 +8,7 @@ import (
 	"backend/passports"
 	R "backend/routes"
 	"backend/timezones"
+	"backend/travellers"
 	"backend/tripdates"
 	"backend/types"
 	"os"
@@ -48,6 +49,11 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		adminRoutes.POST("/datasets", func(e *core.RequestEvent) error {
 			return R.LoadDataset(e, surmai.TimezoneFinder)
 		})
+		adminRoutes.GET("/travellers", R.ListTravellers)
+		adminRoutes.POST("/travellers/merge/preview", R.PreviewTravellerMerge)
+		adminRoutes.POST("/travellers/merge", R.MergeTravellers)
+		adminRoutes.GET("/travellers/{id}/deletion", R.PreviewTravellerDeletion)
+		adminRoutes.DELETE("/travellers/{id}", R.DeleteTraveller)
 
 		assistantRoutes := se.Router.Group("/api/surmai/assistant")
 		assistantRoutes.Bind(apis.RequireSuperuserAuth())
@@ -182,6 +188,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordUpdateRequest("traveller_profiles").BindFunc(hooks.RestrictManagersUpdate)
 	app.OnRecordEnrich("traveller_profiles").BindFunc(hooks.EnrichTravellerProfileManagers)
 	passports.BindHooks(app)
+	travellers.BindHooks(app)
 }
 
 func (surmai *SurmaiApp) StartJobs() {

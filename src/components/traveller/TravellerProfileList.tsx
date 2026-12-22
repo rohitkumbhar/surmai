@@ -31,6 +31,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Header } from '@src/components/nav/Header.tsx';
+import { ProfileInUseModal } from '@src/components/traveller/ProfileInUseModal.tsx';
 import classes from '@src/components/traveller/Traveller.module.css';
 import { TravellerDetail } from '@src/components/traveller/TravellerDetail.tsx';
 import { TravellerProfileForm } from '@src/components/traveller/TravellerProfileForm.tsx';
@@ -38,13 +39,14 @@ import {
   createTravellerProfile,
   deleteTravellerProfile,
   listTravellerProfiles,
+  sharesInTheWay,
   updateTravellerProfile,
   uploadTravellerAttachments,
 } from '@src/lib/api/index.ts';
 import { countryFlag, countryName } from '@src/lib/countries.ts';
 import { maskPassportNumber, passportStatus, travelPassport, travellerMatches } from '@src/lib/passports.ts';
 
-import type { NewTravellerProfile, TravellerPassport, TravellerProfile } from '@src/types/trips.ts';
+import type { NewTravellerProfile, TravellerPassport, TravellerProfile, TravellerShares } from '@src/types/trips.ts';
 import type { TFunction } from 'i18next';
 
 /** A traveler's passport in a few characters, for the list: flag, number end, and when it runs out if soon. */
@@ -77,6 +79,7 @@ export const TravellerProfileList = () => {
   const { hash } = useLocation();
   const [opened, { open, close }] = useDisclosure(false);
   const [editingProfile, setEditingProfile] = useState<TravellerProfile | null>(null);
+  const [inUse, setInUse] = useState<{ name: string; shares: TravellerShares }>();
   const [query, setQuery] = useState('');
   const { user: currentUser } = useCurrentUser();
   const { isMobile, offline } = useSurmaiContext();
@@ -160,7 +163,7 @@ export const TravellerProfileList = () => {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: deleteTravellerProfile,
+    mutationFn: (profile: TravellerProfile) => deleteTravellerProfile(profile.id),
     onSuccess: () =>
       refresh().then(() => {
         notifications.show({
@@ -170,7 +173,11 @@ export const TravellerProfileList = () => {
         });
         show(undefined);
       }),
-    onError: failed,
+    onError: (error, profile) => {
+      const shares = sharesInTheWay(error);
+      if (shares) setInUse({ name: profile.legalName, shares });
+      else failed(error);
+    },
   });
 
   const savePassports = (profile: TravellerProfile, passports: TravellerPassport[]) =>
@@ -187,7 +194,7 @@ export const TravellerProfileList = () => {
       title: t('delete_profile_confirmation', 'Delete Traveler Profile'),
       children: <Text size="sm">{t('confirm_delete_profile', 'Are you sure you want to delete this profile?')}</Text>,
       labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
-      onConfirm: () => deleteMutation.mutate(profile.id),
+      onConfirm: () => deleteMutation.mutate(profile),
     });
 
   const startEdit = (profile: TravellerProfile | null) => {
@@ -316,35 +323,38 @@ export const TravellerProfileList = () => {
     >
       {t(
         'traveller_profiles_privacy',
-        'Passports and ID numbers stay on this server. A profile is seen only by the person who made it, the people they let manage it, and the traveler.'
+        'Passports and ID numbers stay on this server. A profile is seen only by the person who made it, the people they let manage it, the traveler, and this server’s administrators.'
       )}
     </Alert>
   );
 
-  const form = (
-    <Modal
-      opened={opened}
-      onClose={close}
-      title={
-        editingProfile
-          ? t('edit_traveller', 'Edit {{name}}', { name: editingProfile.legalName })
-          : t('add_traveller', 'Add traveler')
-      }
-      size="lg"
-      fullScreen={isMobile}
-    >
-      <TravellerProfileForm
-        initialValues={editingProfile || undefined}
-        onSubmit={(data, files) =>
+  const dialogs = (
+    <>
+      <Modal
+        opened={opened}
+        onClose={close}
+        title={
           editingProfile
-            ? updateMutation.mutate({ profile: editingProfile, data, files })
-            : createMutation.mutate({ data, files })
+            ? t('edit_traveller', 'Edit {{name}}', { name: editingProfile.legalName })
+            : t('add_traveller', 'Add traveler')
         }
-        onCancel={close}
-        saving={updateMutation.isPending || createMutation.isPending}
-        isOwner={!editingProfile || editingProfile.ownerId === currentUser?.id}
-      />
-    </Modal>
+        size="lg"
+        fullScreen={isMobile}
+      >
+        <TravellerProfileForm
+          initialValues={editingProfile || undefined}
+          onSubmit={(data, files) =>
+            editingProfile
+              ? updateMutation.mutate({ profile: editingProfile, data, files })
+              : createMutation.mutate({ data, files })
+          }
+          onCancel={close}
+          saving={updateMutation.isPending || createMutation.isPending}
+          isOwner={!editingProfile || editingProfile.ownerId === currentUser?.id}
+        />
+      </Modal>
+      {inUse && <ProfileInUseModal {...inUse} onClose={() => setInUse(undefined)} />}
+    </>
   );
 
   if (isMobile) {
@@ -365,7 +375,7 @@ export const TravellerProfileList = () => {
             {list}
           </>
         )}
-        {form}
+        {dialogs}
       </div>
     );
   }
@@ -378,7 +388,7 @@ export const TravellerProfileList = () => {
         {list}
         <div className={classes.content}>{detail}</div>
       </div>
-      {form}
+      {dialogs}
     </div>
   );
 };

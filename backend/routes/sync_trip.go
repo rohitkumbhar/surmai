@@ -2,6 +2,7 @@ package routes
 
 import (
 	"backend/timezones"
+	"backend/travellers"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -169,6 +170,10 @@ func applySyncChange(txApp core.App, tripId string, change syncChange) (syncResu
 		return syncResult{}, err
 	}
 
+	if err := redirectMergedTravellers(txApp, change); err != nil {
+		return syncResult{}, err
+	}
+
 	switch change.Action {
 	case "create":
 		return syncCreate(txApp, collection, tripId, change)
@@ -179,6 +184,35 @@ func applySyncChange(txApp core.App, tripId string, change syncChange) (syncResu
 	default:
 		return syncResult{}, reject("unknown action %q", change.Action)
 	}
+}
+
+// redirectMergedTravellers points a change made before an administrator merged
+// traveller profiles at the profile that was kept, both in what the device
+// saw and in what it changed that to.
+func redirectMergedTravellers(txApp core.App, change syncChange) error {
+	redirect := func(name string, value any) (any, error) {
+		return travellers.Redirect(txApp, change.Collection, name, value)
+	}
+	for _, values := range []map[string]any{change.Data, change.Seen} {
+		for name, value := range values {
+			redirected, err := redirect(name, value)
+			if err != nil {
+				return err
+			}
+			values[name] = redirected
+		}
+	}
+	for name, field := range change.Fields {
+		var err error
+		if field.Old, err = redirect(name, field.Old); err != nil {
+			return err
+		}
+		if field.New, err = redirect(name, field.New); err != nil {
+			return err
+		}
+		change.Fields[name] = field
+	}
+	return nil
 }
 
 // findInTrip returns nil without an error when there is no such record. Any

@@ -1,0 +1,154 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--surmai-border);
+}
+
+.search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* One traveler: select, who, passports, trips, delete. On a phone the facts go under the name. */
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1fr) rem(72px) auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+  padding: 7px 8px 7px 14px;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  &:hover {
+    background: var(--surmai-hover);
+  }
+
+  &[data-selected] {
+    background: var(--surmai-tint);
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--mantine-spacing-sm);
+    row-gap: 2px;
+    padding-left: 10px;
+  }
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.fact {
+  font-size: var(--mantine-font-size-xs);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-column: 2;
+  }
+}
+
+.delete {
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  &:hover {
+    color: var(--mantine-color-red-7);
+  }
+}
+
+/* Stays in view while the list scrolls, once something is selected */
+.selection {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 8px 10px 8px 14px;
+  background: var(--surmai-surface);
+  border-top: 1px solid var(--surmai-border);
+  border-radius: 0 0 var(--mantine-radius-lg) var(--mantine-radius-lg);
+}
+
+.grow {
+  flex: 1;
+}
+
+.empty {
+  padding: var(--mantine-spacing-md) 14px;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+/* The parts of what a merge or a deletion does */
+.part {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+
+  & + & {
+    border-top: 1px solid var(--surmai-border);
+  }
+}
+
+.partTitle {
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 650;
+}
+
+.points {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.person {
+  font-size: var(--mantine-font-size-sm);
+  overflow-wrap: anywhere;
+
+  & + & {
+    margin-top: 6px;
+  }
+}
+
+.choice {
+  padding: 6px 10px;
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-md);
+
+  &[data-checked] {
+    border-color: var(--mantine-primary-color-filled);
+    background: var(--surmai-tint);
+  }
+}

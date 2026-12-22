@@ -1,5 +1,6 @@
 import {
   IconDatabase,
+  IconEPassport,
   IconKey,
   IconPlugConnected,
   IconRobot,
@@ -14,6 +15,7 @@ import { Configuration } from '@src/components/settings/Configuration.tsx';
 import { Datasets } from '@src/components/settings/Datasets.tsx';
 import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { ThirdPartyIntegrations } from '@src/components/settings/ThirdPartyIntegrations.tsx';
+import { TravellerAdmin } from '@src/components/settings/TravellerAdmin.tsx';
 import { UserList } from '@src/components/settings/UserList.tsx';
 
 import type { PageSection, PageSectionGroup } from '@src/components/util/SectionedPage.tsx';
@@ -39,6 +41,14 @@ export const settingsSections: SettingsSection[] = [
     label: (t) => t('users_section', 'Users'),
     description: (t) => t('users_section_desc', 'Invite, manage and remove accounts'),
     component: UserList,
+  },
+  {
+    id: 'travellers',
+    group: 'people',
+    icon: IconEPassport,
+    label: (t) => t('travellers', 'Travelers'),
+    description: (t) => t('travellers_section_desc', 'Every traveler profile, to merge duplicates or delete'),
+    component: TravellerAdmin,
   },
   {
     id: 'configuration',

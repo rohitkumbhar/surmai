@@ -42,8 +42,9 @@ export const OtherIds = ({ fields }: { fields: TravellerAdditionalField[] }) => 
   if (shown.length === 0) return null;
   return (
     <dl className={classes.idGrid}>
-      {shown.map((field) => (
-        <IdTile key={field.key} field={field} />
+      {shown.map((field, index) => (
+        // merged profiles can have two numbers of the same kind
+        <IdTile key={`${field.key}-${index}`} field={field} />
       ))}
     </dl>
   );

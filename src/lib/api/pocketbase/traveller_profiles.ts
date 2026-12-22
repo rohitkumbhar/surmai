@@ -1,9 +1,16 @@
+import { ClientResponseError } from 'pocketbase';
+
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrips } from '@src/lib/offline/savedData.ts';
 import { mergePassports } from '@src/lib/passports.ts';
 
-import type { NewTravellerProfile, TravellerProfile, TravellerProfileManager } from '@src/types/trips.ts';
+import type {
+  NewTravellerProfile,
+  TravellerProfile,
+  TravellerProfileManager,
+  TravellerShares,
+} from '@src/types/trips.ts';
 
 const collection = pb.collection('traveller_profiles');
 
@@ -101,15 +108,30 @@ export const listTripTravellerProfiles = async (travellerIds: string[]): Promise
  * Saves changes to a profile. The passports are one list, so with `before`,
  * the profile as it was opened, only what was changed in them is saved.
  */
-export const updateTravellerProfile = async (id: string, data: Partial<TravellerProfile>, before?: TravellerProfile) => {
+export const updateTravellerProfile = async (
+  id: string,
+  data: Partial<TravellerProfile>,
+  before?: TravellerProfile
+) => {
   if (!data.passports || !before) return collection.update(id, data);
   const current = await collection.getOne<TravellerProfile>(id);
   const passports = mergePassports(before.passports, data.passports, current.passports);
   return collection.update(id, { ...data, passports });
 };
 
+/** Refused while the traveler has a share in an expense: see sharesInTheWay. */
 export const deleteTravellerProfile = (id: string) => {
   return collection.delete(id);
+};
+
+/**
+ * The expenses that kept a profile from being deleted, if that is what went
+ * wrong. Only those the user can see are named; the others are counted.
+ */
+export const sharesInTheWay = (error: unknown): TravellerShares | undefined => {
+  const shares = error instanceof ClientResponseError ? error.response.data?.shares : undefined;
+  if (shares?.code !== 'traveller_has_shares') return undefined;
+  return { expenses: shares.params?.expenses || [], hidden: shares.params?.hidden || 0 };
 };
 
 export const uploadTravellerAttachments = (id: string, files: File[]) => {

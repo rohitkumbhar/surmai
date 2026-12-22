@@ -149,8 +149,17 @@ export {
   listTripTravellerProfiles,
   updateTravellerProfile,
   deleteTravellerProfile,
+  sharesInTheWay,
   uploadTravellerAttachments,
 } from '@src/lib/api/pocketbase/traveller_profiles.ts';
+
+export {
+  listAllTravellers,
+  previewTravellerMerge,
+  mergeTravellers,
+  previewTravellerDeletion,
+  deleteTravellerAdminAction,
+} from '@src/lib/api/pocketbase/traveller_admin.ts';
 
 export {
   listNotifications,
