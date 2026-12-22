@@ -103,6 +103,8 @@ test.describe('Travel Board', () => {
 
     await signIn(page, user);
     await page.goto(`/travel-board?year=${currentYear}`);
+    // Once the years are in: All time moves over when the earlier one is added
+    await expect(page.getByText(String(currentYear - 1), { exact: true })).toBeVisible();
     await page.getByText('All time', { exact: true }).click();
 
     await expect(page).toHaveURL(/year=all/);

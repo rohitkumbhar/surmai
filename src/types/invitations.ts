@@ -4,8 +4,11 @@ export type InvitationMetadata = {
   trip: {
     name: string;
     description?: string;
-    startDate: Date;
-    endDate: Date;
+    startDate: string;
+    endDate: string;
+    /** Missing on invitations sent before trips had them */
+    startDay?: string;
+    endDay?: string;
   };
   sender: {
     name: string;

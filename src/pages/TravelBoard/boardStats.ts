@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 
+import { arrivalZone, departureZone } from '@src/lib/bookingZones.ts';
 import { countryCodeFor } from '@src/lib/countries.ts';
 import { countNights, travelMinutes } from '@src/lib/time.ts';
 import { tripDays } from '@src/lib/tripPhase.ts';
@@ -163,8 +164,8 @@ export const modesOf = (transportations: Transportation[]) => {
       const minutes = travelMinutes(
         entry.departureTime,
         entry.arrivalTime,
-        entry.metadata?.origin?.timezone,
-        entry.metadata?.destination?.timezone
+        departureZone(entry),
+        arrivalZone(entry)
       );
       if (minutes > 0) {
         mode.minutes += minutes;

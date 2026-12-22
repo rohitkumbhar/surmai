@@ -57,6 +57,30 @@ describe('buildAgenda', () => {
     expect(event.day).toBe('2027-01-11');
   });
 
+  // The server keeps the zone on the booking itself, also for a place typed by hand
+  it("goes by the booking's own time zone, before that of the place saved with it", () => {
+    const tokyo = [
+      { ...activity('lunch', '2027-01-12T12:00:00'), timezone: 'Asia/Tokyo' } as Activity,
+      { ...activity('dinner', '2027-01-12T19:00:00'), timezone: 'Asia/Tokyo', metadata: { place: { timezone: 'UTC' } } } as Activity,
+    ];
+    const train = flight({
+      id: 'train',
+      type: 'train',
+      departureTime: '2027-01-12T09:00:00',
+      departureTimezone: 'Asia/Tokyo',
+      metadata: {},
+    });
+    const agenda = buildAgenda([{ trip, transportations: [train], activities: tokyo }]);
+
+    expect(agenda.map((e) => e.at.toISOString())).toEqual([
+      '2027-01-12T00:00:00.000Z',
+      '2027-01-12T03:00:00.000Z',
+      '2027-01-12T10:00:00.000Z',
+    ]);
+    // 20:00 in Tokyo: everything is over, whatever this browser's clock says
+    expect(nextEvent(agenda, dayjs('2027-01-12T11:00:00Z'))).toBeUndefined();
+  });
+
   it('leaves out parking and rental cars, which are not departures', () => {
     const agenda = buildAgenda([
       { trip, transportations: [flight({ id: 'p', type: 'parking' }), flight({ id: 'r', type: 'rental_car' })] },

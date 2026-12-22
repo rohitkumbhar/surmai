@@ -12,6 +12,7 @@ import {
   getExpenseSummaryForYear,
   listExpenseTripsByYear,
 } from '@src/lib/api';
+import { arrivalZone, departureZone } from '@src/lib/bookingZones.ts';
 import { useOutbox } from '@src/lib/offline/outbox.ts';
 import { ALL_YEARS, countNights, travelMinutes } from '@src/lib/time';
 import {
@@ -155,8 +156,8 @@ export const useTravelBoardStatistics = (year: string | null) => {
       const duration = travelMinutes(
         tr.departureTime,
         tr.arrivalTime,
-        tr.metadata?.origin?.timezone,
-        tr.metadata?.destination?.timezone
+        departureZone(tr),
+        arrivalZone(tr)
       );
       if (duration > 0) {
         totalTransTimeMinutes += duration;

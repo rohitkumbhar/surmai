@@ -132,4 +132,13 @@ describe('mayBeFlightDay', () => {
     expect(at('2026-06-04T08:00:00Z', '2026-06-04T09:00:00Z')).toBe(false);
     expect(at('2026-05-28T08:00:00Z', '2026-05-28T09:00:00Z')).toBe(false);
   });
+
+  // The server gives a status from the start of the day at the airport. Seen
+  // from Los Angeles, 17:00 in Tokyo on 10 January is midnight of the 10th,
+  // and that day begins in Tokyo at 07:00 on the 9th.
+  it('is open by the time the day begins at an airport far to the east', () => {
+    const tokyo = { departureTime: '2027-01-10T17:00:00', arrivalTime: '2027-01-10T10:00:00' };
+    expect(mayBeFlightDay(tokyo, dayjs('2027-01-09T07:00:00'))).toBe(true);
+    expect(mayBeFlightDay(tokyo, dayjs('2027-01-08T23:00:00'))).toBe(false);
+  });
 });

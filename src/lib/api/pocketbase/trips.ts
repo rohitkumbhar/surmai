@@ -29,7 +29,7 @@ const trips = pb.collection('trips');
   in New York. A trip whose days the server has not worked out yet is read as
   it was saved.
 */
-export const withLocalDates = <T extends Trip>(trip: T): T => {
+export const withLocalDates = <T extends Pick<Trip, 'startDay' | 'endDay' | 'startDate' | 'endDate'>>(trip: T): T => {
   if (!trip?.startDay || !trip?.endDay) {
     return trip;
   }

@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { departureZone, stayZone } from '@src/lib/bookingZones.ts';
+import { instant } from '@src/lib/localTime.ts';
 import { PASSPORT_VALIDITY_MONTHS, travelPassport } from '@src/lib/passports.ts';
 import { tripDays } from '@src/lib/tripPhase.ts';
 
@@ -31,26 +33,9 @@ export type TripEntries = {
   activities?: Activity[];
 };
 
-// Entries are saved as the time on the clock where they happen. When the place
-// has a time zone the moment can be worked out; otherwise this browser's is used.
-const instant = (localTime: string, timezone?: string) => {
-  if (timezone) {
-    try {
-      return dayjs.tz(localTime, timezone);
-    } catch {
-      // An unknown zone name: fall through to the browser's own
-    }
-  }
-  return dayjs(localTime);
-};
-
-const zoneOf = (value: unknown): string | undefined => {
-  if (value && typeof value === 'object' && 'timezone' in value) {
-    const timezone = (value as { timezone?: unknown }).timezone;
-    return typeof timezone === 'string' && timezone !== '' ? timezone : undefined;
-  }
-  return undefined;
-};
+// Entries are saved as the time on the clock where they happen. With the time
+// zone there it is a moment; without one, this browser's zone is assumed.
+const momentOf = (localTime: string, timezone?: string) => instant(localTime, timezone) || dayjs(localTime);
 
 const event = (
   kind: AgendaKind,
@@ -67,7 +52,7 @@ const event = (
     id,
     kind,
     trip,
-    at: instant(localTime, timezone),
+    at: momentOf(localTime, timezone),
     localTime,
     day: dayjs(localTime).format('YYYY-MM-DD'),
     ...entry,
@@ -88,20 +73,18 @@ export const buildAgenda = (entries: TripEntries[]): AgendaEvent[] => {
           `${transportation.id}-departure`,
           trip,
           transportation.departureTime,
-          zoneOf(transportation.metadata?.origin),
+          departureZone(transportation),
           { transportation }
         )
       );
     }
     for (const lodging of lodgings) {
-      const timezone = zoneOf(lodging.metadata?.place);
+      const timezone = stayZone(lodging);
       events.push(event('check_in', `${lodging.id}-in`, trip, lodging.startDate, timezone, { lodging }));
       events.push(event('check_out', `${lodging.id}-out`, trip, lodging.endDate, timezone, { lodging }));
     }
     for (const activity of activities) {
-      events.push(
-        event('activity', activity.id, trip, activity.startDate, zoneOf(activity.metadata?.place), { activity })
-      );
+      events.push(event('activity', activity.id, trip, activity.startDate, stayZone(activity), { activity }));
     }
   }
 
@@ -194,7 +177,7 @@ export const tripTodos = (
       if (
         transportation.type === 'flight' &&
         !transportation.metadata?.reservation &&
-        dayjs(transportation.departureTime).isAfter(now)
+        momentOf(transportation.departureTime, departureZone(transportation)).isAfter(now)
       ) {
         todos.push({ kind: 'missing_confirmation', transportation });
       }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/trip/transportation/FlightStatusLine.module.css';
+import { arrivalZone, departureZone } from '@src/lib/bookingZones.ts';
 import { LATE, statusBadge } from '@src/lib/flightStatus.ts';
 import { useFlightStatus } from '@src/lib/hooks/useFlightStatus.ts';
 import { getFormatTimeString } from '@src/lib/time.ts';
@@ -36,8 +37,8 @@ export const FlightStatusLine = ({
     const time = dayjs.utc(value);
     return (timezone ? time.tz(timezone) : time.local()).format(timeFormat);
   };
-  const originZone = transportation.metadata?.origin?.timezone;
-  const destinationZone = transportation.metadata?.destination?.timezone;
+  const originZone = departureZone(transportation);
+  const destinationZone = arrivalZone(transportation);
   const airborne = status.status === 'departed' || status.status === 'landed' || status.status === 'diverted';
   const badge = statusBadge(t, status);
 
