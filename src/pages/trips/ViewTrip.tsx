@@ -6,10 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Header } from '@src/components/nav/Header.tsx';
 import { TripOfflineStatus } from '@src/components/offline/TripOfflineStatus.tsx';
 import { TripAttachments } from '@src/components/trip/attachments/TripAttachments.tsx';
 import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
+import { defaultCurrency } from '@src/components/trip/expenses/helper.ts';
 import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx';
 import { TripMap } from '@src/components/trip/map/TripMap.tsx';
 import { TripNotes } from '@src/components/trip/notes/TripNotes.tsx';
@@ -49,6 +51,7 @@ export const ViewTrip = () => {
   usePageTitle(docTitle);
 
   const { offline } = useSurmaiContext();
+  const { user } = useCurrentUser();
   const { tripId } = useParams();
   const { t, i18n } = useTranslation();
   const {
@@ -93,13 +96,17 @@ export const ViewTrip = () => {
     }
   }, [offline, tripId, tripUpdatedAt, attachmentsUpdatedAt, expensesUpdatedAt]);
 
+  // Bookings show and edit their expense from here, so a cost saved without a
+  // currency gets the one the totals take it to be in
+  const currency = defaultCurrency(trip, user);
   const expenseMap = useMemo(() => {
     const map = new Map<string, Expense>();
     expenses?.forEach((expense) => {
-      map.set(expense.id, expense);
+      const { cost } = expense;
+      map.set(expense.id, cost && !cost.currency ? { ...expense, cost: { ...cost, currency } } : expense);
     });
     return map;
-  }, [expenses]);
+  }, [expenses, currency]);
 
   const { data: tripTravellers = [] } = useQuery<TravellerProfile[]>({
     queryKey: ['listTripTravellerProfiles', tripId],

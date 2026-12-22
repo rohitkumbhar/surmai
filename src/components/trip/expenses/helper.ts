@@ -1,5 +1,3 @@
-import { type Cost } from '@src/types/trips';
-
 // Converting expenses between currencies and totalling them is done by the
 // server (backend/expenses); see useTripExpenses.
 
@@ -42,6 +40,30 @@ export const getRandomColor = (code: string) => {
   return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 };
 
-export const formatCost = (cost: Cost | undefined) => {
-  return cost ? cost.value.toLocaleString(undefined, { style: "currency", currency: cost.currency }) : "";
-}
+/**
+ * The currency of a trip's amounts that were saved without one, as old trips
+ * can have: the budget's, then the user's, then US dollars. The server totals
+ * expenses the same way (TargetCurrency in backend/expenses).
+ */
+export const defaultCurrency = (
+  trip: { budget?: { currency?: string } } | undefined,
+  user: { currencyCode?: string } | undefined
+) => trip?.budget?.currency || user?.currencyCode || 'USD';
+
+/**
+ * An amount in its currency. A currency that is blank or not a real code must
+ * not keep the page from drawing, so those show the plain number.
+ */
+export const formatCost = (cost: { value?: number | null; currency?: string | null } | undefined) => {
+  if (!cost || cost.value === undefined || cost.value === null) return '';
+  const { value, currency } = cost;
+  if (currency) {
+    try {
+      return value.toLocaleString(undefined, { style: 'currency', currency });
+    } catch {
+      // not a currency code
+    }
+  }
+  const amount = value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return currency ? `${amount} ${currency}` : amount;
+};

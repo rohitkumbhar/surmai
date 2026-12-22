@@ -39,7 +39,7 @@ import type { MantineColorScheme } from '@mantine/core';
 function App() {
   const [opened, { toggle, close }] = useDisclosure();
   const { demoMode, changeColor, offline } = useSurmaiContext();
-  const { pathname } = useLocation();
+  const { pathname, key: locationKey } = useLocation();
 
   useDefaultPageTitle();
   const { i18n, t } = useTranslation();
@@ -143,7 +143,8 @@ function App() {
       </AppShell.Navbar>
       <AppShell.Main className={classes.main}>
         <div className={classes.page}>
-          <ErrorBoundary FallbackComponent={Error}>
+          {/* Going anywhere, also to the same page again, leaves the error page */}
+          <ErrorBoundary FallbackComponent={Error} resetKeys={[locationKey]}>
             {demoMode && (
               <Alert variant="light" title={t('demo_instance', 'Demo Instance')} icon={<IconInfoCircle />} mb="sm">
                 <Text>

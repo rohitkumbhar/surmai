@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCost, getRandomColor } from '@src/components/trip/expenses/helper';
+import { defaultCurrency, formatCost, getRandomColor } from '@src/components/trip/expenses/helper';
 
 describe('getRandomColor', () => {
   it('uses the fixed colour for a known currency', () => {
@@ -26,5 +26,24 @@ describe('formatCost', () => {
 
   it('returns an empty string when there is no cost', () => {
     expect(formatCost(undefined)).toBe('');
+    expect(formatCost({ value: null, currency: 'USD' })).toBe('');
+  });
+
+  it('shows the plain number when there is no currency', () => {
+    expect(formatCost({ value: 1234.5, currency: '' })).toBe('1,234.50');
+    expect(formatCost({ value: 1234.5 })).toBe('1,234.50');
+  });
+
+  it('shows a currency that is not a code as it was written', () => {
+    expect(formatCost({ value: 20, currency: 'US$' })).toBe('20.00 US$');
+  });
+});
+
+describe('defaultCurrency', () => {
+  it("is the budget's, then the user's, then US dollars", () => {
+    expect(defaultCurrency({ budget: { currency: 'EUR' } }, { currencyCode: 'INR' })).toBe('EUR');
+    expect(defaultCurrency({ budget: { currency: '' } }, { currencyCode: 'INR' })).toBe('INR');
+    expect(defaultCurrency({}, { currencyCode: '' })).toBe('USD');
+    expect(defaultCurrency(undefined, undefined)).toBe('USD');
   });
 });

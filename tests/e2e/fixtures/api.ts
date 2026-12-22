@@ -20,6 +20,7 @@ export type TripInput = {
   participants?: Record<string, unknown>[];
   travellers?: string[];
   collaborators?: string[];
+  budget?: { value: number; currency: string };
 };
 
 /**

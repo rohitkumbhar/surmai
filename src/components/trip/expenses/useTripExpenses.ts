@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser';
+import { defaultCurrency } from '@src/components/trip/expenses/helper.ts';
 import { getTripExpenseSummary, listExpenses } from '@src/lib/api';
 import { useOutbox } from '@src/lib/offline/outbox.ts';
 
@@ -55,7 +56,7 @@ export const useTripExpenses = ({ trip }: { trip: Trip }) => {
     expenseRecords: rawExpenses,
     convertedExpenses,
     totalsByCurrency,
-    targetCurrency: summary?.currency || trip.budget?.currency || user?.currencyCode || 'USD',
+    targetCurrency: summary?.currency || defaultCurrency(trip, user),
     totalConverted: summary?.total ?? 0,
     categoryTotals: Object.fromEntries((summary?.byCategory || []).map((entry) => [entry.category, entry.total])),
     // expense changes the totals leave out until they are synced
