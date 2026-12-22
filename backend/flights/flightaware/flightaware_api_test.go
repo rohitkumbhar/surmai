@@ -166,6 +166,11 @@ func statusResponse(extra string) string {
 	}`, extra)
 }
 
+// aa100 is a booking of AA100 from New York on a day in June 2026.
+func aa100(day int) flights.Leg {
+	return flights.Leg{FlightNumber: "AA100", Departure: time.Date(2026, 6, day, 18, 0, 0, 0, time.UTC)}
+}
+
 func TestGetFlightStatus(t *testing.T) {
 	var path, start, end, apiKey, agent string
 	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +184,7 @@ func TestGetFlightStatus(t *testing.T) {
 
 	provider := flightaware.FlightAware{BaseURL: server.URL}
 	// 22:00 UTC on 1 June is 18:00 in New York, on 1 June
-	status, err := provider.GetFlightStatus("AA100", time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC),
+	status, err := provider.GetFlightStatus(aa100(1),
 		&flights.FlightInfoProviderConfig{ApiKey: "secret-key"})
 	if err != nil {
 		t.Fatal(err)
@@ -227,8 +232,7 @@ func TestGetFlightStatusSaysWhereTheFlightIs(t *testing.T) {
 			server := serve(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = w.Write([]byte(statusResponse(test.extra)))
 			})
-			status, err := flightaware.FlightAware{BaseURL: server.URL}.GetFlightStatus("AA100",
-				time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), &flights.FlightInfoProviderConfig{})
+			status, err := flightaware.FlightAware{BaseURL: server.URL}.GetFlightStatus(aa100(1), &flights.FlightInfoProviderConfig{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -243,9 +247,55 @@ func TestGetFlightStatusWhenNoFlightLeavesThatDay(t *testing.T) {
 	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(statusResponse("")))
 	})
-	_, err := flightaware.FlightAware{BaseURL: server.URL}.GetFlightStatus("AA100",
-		time.Date(2026, 6, 5, 0, 0, 0, 0, time.UTC), &flights.FlightInfoProviderConfig{})
+	_, err := flightaware.FlightAware{BaseURL: server.URL}.GetFlightStatus(aa100(5), &flights.FlightInfoProviderConfig{})
 	if err == nil {
 		t.Error("found a flight on a day none leaves")
+	}
+}
+
+// qf1 is a number that flies Sydney to Singapore and on to London, the later
+// leg first, as AeroAPI lists them.
+const qf1 = `{"flights": [
+  {"ident": "QF1", "scheduled_out": "2026-06-01T15:00:00Z", "scheduled_in": "2026-06-02T05:00:00Z",
+   "gate_origin": "B5", "gate_destination": "30",
+   "origin": {"code_iata": "SIN", "timezone": "Asia/Singapore"}, "destination": {"code_iata": "LHR", "timezone": "Europe/London"}},
+  {"ident": "QF1", "scheduled_out": "2026-06-01T05:00:00Z", "scheduled_in": "2026-06-01T13:00:00Z",
+   "gate_origin": "10", "gate_destination": "C1", "departure_delay": 5400, "actual_in": "2026-06-01T14:30:00Z",
+   "origin": {"code_iata": "SYD", "timezone": "Australia/Sydney"}, "destination": {"code_iata": "SIN", "timezone": "Asia/Singapore"}}
+]}`
+
+func TestGetFlightStatusPicksTheBookedLeg(t *testing.T) {
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(qf1)) })
+	at := func(hour int) time.Time { return time.Date(2026, 6, 1, hour, 0, 0, 0, time.UTC) }
+
+	for _, test := range []struct {
+		name        string
+		leg         flights.Leg
+		gate        string
+		arrivalGate string
+		status      string
+	}{
+		{"first leg", flights.Leg{Origin: "SYD", Destination: "SIN", Departure: at(15)}, "10", "C1", flights.StatusLanded},
+		{"second leg", flights.Leg{Origin: "SIN", Destination: "LHR", Departure: at(23)}, "B5", "30", flights.StatusScheduled},
+		{"nearest time when the airports are not known", flights.Leg{Departure: at(16)}, "10", "C1", flights.StatusLanded},
+		// landing in Singapore is not arriving in London
+		{"booked right through", flights.Leg{Origin: "SYD", Destination: "LHR", Departure: at(15)}, "10", "", flights.StatusDeparted},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			test.leg.FlightNumber = "QF1"
+			status, err := flightaware.FlightAware{BaseURL: server.URL}.GetFlightStatus(test.leg, &flights.FlightInfoProviderConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status.DepartureGate != test.gate || status.ArrivalGate != test.arrivalGate || status.Status != test.status {
+				t.Errorf("status = %+v", status)
+			}
+		})
+	}
+
+	// no status is better than another leg's
+	if _, err := (flightaware.FlightAware{BaseURL: server.URL}).GetFlightStatus(
+		flights.Leg{FlightNumber: "QF1", Origin: "PER", Destination: "LHR", Departure: at(15)}, &flights.FlightInfoProviderConfig{}); err == nil {
+		t.Error("found a flight from an airport the number does not leave")
 	}
 }

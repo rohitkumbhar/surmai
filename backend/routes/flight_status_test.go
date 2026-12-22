@@ -155,3 +155,37 @@ func TestFlightStatusRequiresSigningIn(t *testing.T) {
 	}
 	scenario.Test(t)
 }
+
+// Two bookings of one number on one day, for the two legs it flies, each get
+// their own leg's status rather than the first one kept.
+func TestFlightStatusOfTwoLegsOfOneNumber(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "flyer@example.com")
+	today := time.Now().UTC().Format("2006-01-02")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"flights": [
+		  {"scheduled_out": "%[1]sT15:00:00Z", "gate_origin": "B5",
+		   "origin": {"code_iata": "BBB", "timezone": "UTC"}, "destination": {"code_iata": "CCC", "timezone": "UTC"}},
+		  {"scheduled_out": "%[1]sT10:00:00Z", "gate_origin": "10",
+		   "origin": {"code_iata": "AAA", "timezone": "UTC"}, "destination": {"code_iata": "BBB", "timezone": "UTC"}}]}`, today)
+	}))
+	t.Cleanup(server.Close)
+	setFlightProvider(t, app, "flightaware", server.URL)
+
+	first := createFlight(t, app, user, "LG1", 0)
+	second := createFlight(t, app, user, "LG1", 0)
+	second.Set("departureTime", today+" 15:00:00.000Z")
+	second.Set("arrivalTime", today+" 20:00:00.000Z")
+	second.Set("metadata", `{"flightNumber": "LG1", "origin": {"iataCode": "BBB", "timezone": "UTC"}, "destination": {"iataCode": "CCC", "timezone": "UTC"}}`)
+	if err := app.Save(second); err != nil {
+		t.Fatal(err)
+	}
+
+	client := testutil.NewClient(t, app)
+	for flight, gate := range map[*core.Record]string{first: `"departureGate":"10"`, second: `"departureGate":"B5"`} {
+		body := testutil.Body(t, client.Request(http.MethodGet, statusURL(flight), "", user))
+		if !strings.Contains(body, gate) {
+			t.Errorf("status = %s, want %s", body, gate)
+		}
+	}
+}

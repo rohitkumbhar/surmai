@@ -36,6 +36,15 @@ func timezoneOf(raw json.RawMessage) *time.Location {
 	return time.UTC
 }
 
+// airportCode reads the IATA code of an airport saved on a flight, or "".
+func airportCode(raw json.RawMessage) string {
+	var airport struct {
+		IataCode string `json:"iataCode"`
+	}
+	_ = json.Unmarshal(raw, &airport)
+	return strings.ToUpper(strings.TrimSpace(airport.IataCode))
+}
+
 // zoneAt is the time zone of one end of a flight: the booking's own zone
 // field, which Surmai fills in as it is saved, else the zone of the airport
 // saved with it, else UTC.
@@ -115,8 +124,13 @@ func GetFlightStatus(e *core.RequestEvent, now func() time.Time) error {
 		return e.NoContent(http.StatusNoContent)
 	}
 
-	day := dateOf(departure)
-	key := fmt.Sprintf("flight-status-%s-%s", flightNumber, day.Format("2006-01-02"))
+	leg := flights.Leg{
+		FlightNumber: flightNumber,
+		Departure:    departure.UTC(),
+		Origin:       airportCode(metadata.Origin),
+		Destination:  airportCode(metadata.Destination),
+	}
+	key := fmt.Sprintf("flight-status-%s-%s-%s-%s", flightNumber, leg.Departure.Format("2006-01-02T15:04"), leg.Origin, leg.Destination)
 	if cached, found := cache.Get(key); found {
 		if status, ok := cached.(*flights.FlightStatus); ok && status != nil {
 			return e.JSON(http.StatusOK, status)
@@ -124,7 +138,7 @@ func GetFlightStatus(e *core.RequestEvent, now func() time.Time) error {
 		return e.NoContent(http.StatusNoContent)
 	}
 
-	status, err := provider.GetFlightStatus(flightNumber, day, config)
+	status, err := provider.GetFlightStatus(leg, config)
 	if err != nil {
 		e.App.Logger().Warn("Could not look up the flight's status", "flight", flightNumber, "error", err)
 		cache.Set(key, (*flights.FlightStatus)(nil), FlightStatusCacheFor)

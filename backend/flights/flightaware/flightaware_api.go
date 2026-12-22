@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/ringsaturn/tzf"
@@ -225,16 +226,16 @@ func (fa FlightAware) GetFlightRoute(flightNumber string, config *flights.Flight
 	return flightRoute, nil
 }
 
-// GetFlightStatus returns where the flight numbered flightNumber that leaves on
-// day (the local date at its origin) stands: gates, terminals and delays.
-func (fa FlightAware) GetFlightStatus(flightNumber string, day time.Time, config *flights.FlightInfoProviderConfig) (*flights.FlightStatus, error) {
-	date := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+// GetFlightStatus returns where a booked flight stands: gates, terminals and
+// delays.
+func (fa FlightAware) GetFlightStatus(leg flights.Leg, config *flights.FlightInfoProviderConfig) (*flights.FlightStatus, error) {
+	date := time.Date(leg.Departure.Year(), leg.Departure.Month(), leg.Departure.Day(), 0, 0, 0, 0, time.UTC)
 	// A window wide enough for a local day anywhere; the right one is picked below
 	query := url.Values{}
 	query.Set("ident_type", "designator")
 	query.Set("start", date.Add(-14*time.Hour).Format(time.RFC3339))
 	query.Set("end", date.Add(38*time.Hour).Format(time.RFC3339))
-	address := fmt.Sprintf("%s/flights/%s?%s", flights.BaseURL(fa.BaseURL, DefaultBaseURL), url.PathEscape(flightNumber), query.Encode())
+	address := fmt.Sprintf("%s/flights/%s?%s", flights.BaseURL(fa.BaseURL, DefaultBaseURL), url.PathEscape(leg.FlightNumber), query.Encode())
 
 	req, err := http.NewRequest("GET", address, nil)
 	if err != nil {
@@ -262,27 +263,75 @@ func (fa FlightAware) GetFlightStatus(flightNumber string, day time.Time, config
 		return nil, fmt.Errorf("failed to parse FlightAware API response: %v", err)
 	}
 
-	for _, flight := range result.Flights {
-		if departsOn(flight, date) {
-			return statusOf(flight), nil
+	flight := pickLeg(result.Flights, leg)
+	if flight == nil {
+		return nil, errors.New("no flight with that number leaves on that day from the booked airport")
+	}
+	status := statusOf(*flight)
+	if !flight.Destination.mayBe(leg.Destination) {
+		// The booking flies on from where this leg lands, so its arrival is
+		// not the one booked
+		status.ArrivalGate, status.ArrivalTerminal, status.BaggageClaim = "", "", ""
+		status.ArrivalDelayMinutes = 0
+		status.ScheduledArrival, status.EstimatedArrival, status.ActualArrival = nil, nil, nil
+		if status.Status == flights.StatusLanded {
+			status.Status = flights.StatusDeparted
 		}
 	}
-	return nil, errors.New("no flight with that number leaves on that day")
+	return status, nil
 }
 
-// departsOn reports whether the flight is scheduled to leave on the given
-// local date at its origin.
-func departsOn(flight Flight, date time.Time) bool {
+// pickLeg returns the flight a booking is for: one that leaves on the day from
+// the booked airport, going to the booked destination if any does, and nearest
+// the booked time. A flight from another airport is another leg, and no
+// status is better than that one's.
+func pickLeg(candidates []Flight, leg flights.Leg) *Flight {
+	var best *Flight
+	bestLands, bestOff := false, time.Duration(0)
+	for i := range candidates {
+		flight := &candidates[i]
+		departs, ok := flight.departs()
+		if !ok || departs.Format(time.DateOnly) != leg.Departure.Format(time.DateOnly) || !flight.Origin.mayBe(leg.Origin) {
+			continue
+		}
+		lands := flight.Destination.mayBe(leg.Destination)
+		off := departs.Sub(leg.Departure).Abs()
+		if best == nil || (lands && !bestLands) || (lands == bestLands && off < bestOff) {
+			best, bestLands, bestOff = flight, lands, off
+		}
+	}
+	return best
+}
+
+// mayBe reports whether the airport has the code, or could: a code that is not
+// known on either side does not rule it out.
+func (airport Airport) mayBe(code string) bool {
+	known := false
+	for _, own := range []string{airport.CodeIata, airport.CodeIcao, airport.CodeLid, airport.Code} {
+		if own == "" {
+			continue
+		}
+		known = true
+		if strings.EqualFold(own, code) {
+			return true
+		}
+	}
+	return !known || code == ""
+}
+
+// departs returns when the flight is scheduled to leave, as the local time at
+// its origin marked UTC.
+func (flight Flight) departs() (time.Time, bool) {
 	scheduled, err := time.Parse(time.RFC3339, flight.ScheduledOut)
 	if err != nil {
-		return false
+		return time.Time{}, false
 	}
 	location, err := time.LoadLocation(flight.Origin.Timezone)
 	if err != nil {
 		location = time.UTC
 	}
 	local := scheduled.In(location)
-	return local.Year() == date.Year() && local.Month() == date.Month() && local.Day() == date.Day()
+	return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, time.UTC), true
 }
 
 func parseTime(value string) *time.Time {

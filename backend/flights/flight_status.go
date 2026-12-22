@@ -42,8 +42,22 @@ type FlightStatus struct {
 	CheckedAt time.Time `json:"checkedAt"`
 }
 
-// StatusProvider looks up a flight on a given local day at its origin. Only
+// Leg says which flight to look up. A number alone is not enough: one number
+// can fly several legs in a day, such as Sydney to Singapore and on to London.
+type Leg struct {
+	FlightNumber string
+
+	// Departure is when it is booked to leave, as the local time at its origin
+	// marked UTC, the way trips keep times
+	Departure time.Time
+
+	// The IATA codes of the booked airports, empty when not known
+	Origin      string
+	Destination string
+}
+
+// StatusProvider looks up a flight on the day it leaves its origin. Only
 // providers with live data implement it.
 type StatusProvider interface {
-	GetFlightStatus(flightNumber string, day time.Time, config *FlightInfoProviderConfig) (*FlightStatus, error)
+	GetFlightStatus(leg Leg, config *FlightInfoProviderConfig) (*FlightStatus, error)
 }
