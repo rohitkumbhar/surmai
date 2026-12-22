@@ -260,7 +260,10 @@ the old code. The app uses vite-plugin-pwa's own update helper for that (`src/li
 for a new version when the page is looked at again, when the connection comes back and once an hour, and the service
 worker, in `autoUpdate` mode, takes over and reloads the page once, with nothing to click. The reload waits while a
 dialog is open, while a form or field that was used is still on the page, and until the page has been left alone for a
-few seconds, so nothing half typed is lost. Changes made offline wait on the device and are sent after the reload. There is no version protocol between the app and the server.
+few seconds, so nothing half typed is lost. The new version takes the old one's files away, so a screen opened for the
+first time meanwhile cannot load its code; the page then reloads as soon as nothing half typed is on it, without waiting
+to be left alone. Changes made offline wait on the device and are sent after the reload. There is no version protocol
+between the app and the server.
 
 That makes two releases enough:
 

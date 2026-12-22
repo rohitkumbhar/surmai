@@ -160,4 +160,35 @@ describe('reloading into a new version', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('does not wait when a screen cannot load its code, which the new version took away', async () => {
+    document.querySelector('main')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    reloadWhenIdle(activity.busy, reload);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reload).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('vite:preloadError'));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a half-filled form even when code cannot be loaded', async () => {
+    add('<form><input /></form>');
+    type('input');
+    reloadWhenIdle(activity.busy, reload);
+    window.dispatchEvent(new Event('vite:preloadError'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    // The form was left for the screen that could not load
+    add('');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload over missing code when there is no new version', async () => {
+    window.dispatchEvent(new Event('vite:preloadError'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reload).not.toHaveBeenCalled();
+  });
 });
