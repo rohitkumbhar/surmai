@@ -1,4 +1,4 @@
-import { Container, SegmentedControl, Skeleton, Text } from '@mantine/core';
+import { Container, Skeleton, Text } from '@mantine/core';
 import { IconBuildingEstate, IconCar } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -21,6 +21,7 @@ import { BoardMap } from '@src/pages/TravelBoard/BoardMap.tsx';
 import { EARTH_KM } from '@src/pages/TravelBoard/boardStats.ts';
 import classes from '@src/pages/TravelBoard/TravelBoard.module.css';
 import { useTravelBoardStatistics } from '@src/pages/TravelBoard/useTravelBoardStatistics.ts';
+import { YearPicker } from '@src/pages/TravelBoard/YearPicker.tsx';
 
 import type { Trip } from '@src/types/trips.ts';
 import type { ReactNode } from 'react';
@@ -96,18 +97,15 @@ const TravelBoard = () => {
   );
 
   const yearPicker = (
-    <div className={classes.years}>
-      <SegmentedControl
-        size="xs"
-        aria-label={t('year', 'Year')}
-        value={selected}
-        onChange={(year) => setSearchParams((previous) => ({ ...Object.fromEntries(previous), year }))}
-        data={[
-          { value: ALL_YEARS, label: t('all_time', 'All time') },
-          ...years.map((year) => ({ value: year, label: year })),
-        ]}
-      />
-    </div>
+    <YearPicker
+      label={t('year', 'Year')}
+      value={selected}
+      onChange={(year) => setSearchParams((previous) => ({ ...Object.fromEntries(previous), year }))}
+      options={[
+        { value: ALL_YEARS, label: t('all_time', 'All time') },
+        ...years.map((year) => ({ value: year, label: year })),
+      ]}
+    />
   );
 
   if (isLoading || !stats || !board) {

@@ -112,4 +112,32 @@ test.describe('Travel Board', () => {
     await expect(numbers).toContainText('over 2 years');
     await expect(page.getByRole('region', { name: 'Every trip' }).getByRole('link')).toHaveCount(2);
   });
+
+  test('keeps a dozen years of trips on a phone screen, with the chosen year in sight', async ({
+    page,
+    user,
+    createTrip,
+    signIn,
+  }) => {
+    const first = currentYear - 11;
+    for (let year = first; year <= currentYear; year++) {
+      const at = (day: number) => thisYearAt(5, day, 0).replace(/^\d{4}/, String(year));
+      await createTrip({ name: `Trip of ${year}`, startDate: at(1), endDate: at(3) });
+    }
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await signIn(page, user);
+    await page.goto(`/travel-board?year=${first}`);
+
+    const picker = page.getByRole('radiogroup', { name: 'Year' });
+    await expect(picker.getByRole('radio')).toHaveCount(13);
+    // the list scrolls sideways rather than making the page wider than the phone
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expect(picker.getByText(String(first), { exact: true })).toBeInViewport();
+
+    // nothing came before the first year, so there is nothing to compare it with
+    const trips = page.getByRole('region', { name: 'The numbers' }).getByText('Trips', { exact: true }).locator('..');
+    await expect(trips).toContainText('1');
+    await expect(trips).not.toContainText('vs');
+  });
 });

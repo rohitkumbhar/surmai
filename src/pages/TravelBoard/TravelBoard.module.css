@@ -4,6 +4,8 @@
   --board-mark: light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4));
 
   display: grid;
+  /* one column no wider than the page, so a wide year list scrolls instead of widening it */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--mantine-spacing-sm);
 }
 
@@ -13,6 +15,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  min-width: 0;
 }
 
 .title {
@@ -23,10 +26,35 @@
   line-height: 1.25;
 }
 
-/* Many years of trips scroll sideways rather than push the page wider */
+/* Many years of trips scroll sideways rather than push the page wider; the edges fade where there are more */
 .years {
+  --fade: 28px;
+
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  & > * {
+    flex-shrink: 0;
+  }
+
+  &[data-more-after] {
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+  }
+
+  &[data-more-before] {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+  }
+
+  &[data-more-before][data-more-after] {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  }
 }
 
 .panel {

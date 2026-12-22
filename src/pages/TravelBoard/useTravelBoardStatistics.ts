@@ -87,9 +87,11 @@ export const useTravelBoardStatistics = (year: string | null) => {
     const days = daysAway(trips, within);
     const countries = countriesOf(trips);
     const earlier = all ? [] : (allTrips || []).filter((trip) => dayjs(trip.startDate).year() < yearNumber);
-    const previousYearTrips = all
-      ? undefined
-      : (allTrips || []).filter((trip) => dayjs(trip.startDate).year() === yearNumber - 1).length;
+    // nothing to compare the first year of travel with
+    const previousYearTrips =
+      all || earlier.length === 0
+        ? undefined
+        : (allTrips || []).filter((trip) => dayjs(trip.startDate).year() === yearNumber - 1).length;
     const costs = costPerTrip(expenseTrips || [], expenseSummary?.converted || {});
     const tripRows = [...trips]
       .sort((a, b) => dayjs(b.startDate).valueOf() - dayjs(a.startDate).valueOf())
