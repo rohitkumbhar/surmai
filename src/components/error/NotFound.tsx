@@ -3,11 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import classes from '@src/components/error/NotFound.module.css';
 
-interface NotFoundProps {
-  resetErrorBoundary: () => void;
-}
-
-export const NotFound = ({ resetErrorBoundary }: NotFoundProps) => {
+export const NotFound = () => {
   const navigate = useNavigate();
 
   return (
@@ -22,10 +18,7 @@ export const NotFound = ({ resetErrorBoundary }: NotFoundProps) => {
         <Button
           variant="subtle"
           size="md"
-          onClick={() => {
-            resetErrorBoundary();
-            navigate('/', { replace: true });
-          }}
+          onClick={() => navigate('/', { replace: true })}
         >
           Take me back to home page
         </Button>
