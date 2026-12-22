@@ -27,6 +27,11 @@
   color: color-mix(in srgb, var(--button-color) 80%, #000);
 }
 
+/* And initials in an avatar, on the tint of their own colour */
+:root[data-mantine-color-scheme='light'] .avatar {
+  color: color-mix(in srgb, var(--avatar-color) 65%, #000);
+}
+
 .badge {
   font-weight: 650;
   letter-spacing: 0.01em;

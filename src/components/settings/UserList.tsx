@@ -180,7 +180,15 @@ export const UserList = () => {
 
         <Group>
           {result && result.totalPages > 1 && (
-            <Pagination value={activePage} onChange={setPage} total={result.totalPages} />
+            <Pagination
+              value={activePage}
+              onChange={setPage}
+              total={result.totalPages}
+              getControlProps={(control) => ({
+                'aria-label':
+                  control === 'previous' ? t('previous_page', 'Previous page') : t('next_page', 'Next page'),
+              })}
+            />
           )}
         </Group>
 

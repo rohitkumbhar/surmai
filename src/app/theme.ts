@@ -1,6 +1,7 @@
 import {
   Accordion,
   Alert,
+  Avatar,
   Badge,
   Button,
   Card,
@@ -18,6 +19,7 @@ import {
 } from '@mantine/core';
 
 import classes from '@src/app/theme.module.css';
+import i18n from '@src/lib/i18n.ts';
 
 import type { CSSVariablesResolver } from '@mantine/core';
 
@@ -157,12 +159,17 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
       Card: Card.extend({ defaultProps: { radius: 'md', padding: 'md' }, classNames: { root: classes.card } }),
       Paper: Paper.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.paper } }),
       Button: Button.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.button } }),
+      Avatar: Avatar.extend({ classNames: { placeholder: classes.avatar } }),
       Badge: Badge.extend({ defaultProps: { radius: 'xl' }, classNames: { root: classes.badge } }),
       Tabs: Tabs.extend({ classNames: { list: classes.tabsList, tab: classes.tab } }),
       Accordion: Accordion.extend({ classNames: { root: classes.accordion, item: classes.accordionItem } }),
       Title: Title.extend({ classNames: { root: classes.title } }),
       Modal: Modal.extend({
-        defaultProps: { radius: 'lg', overlayProps: { backgroundOpacity: 0.45, blur: 2 } },
+        defaultProps: {
+          radius: 'lg',
+          overlayProps: { backgroundOpacity: 0.45, blur: 2 },
+          closeButtonProps: { 'aria-label': i18n.t('close', 'Close') },
+        },
         classNames: { title: classes.modalTitle },
       }),
       Alert: Alert.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.alert, title: classes.alertTitle } }),

@@ -35,6 +35,7 @@ const Invitations = () => {
             <Text size="sm">{t('no_pending_invitations', 'You do not have any pending invitations.')}</Text>
             <Anchor
               size="sm"
+              mih={24}
               component="button"
               type="button"
               onClick={() => {
