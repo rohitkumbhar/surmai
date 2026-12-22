@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
+import { SAVED_EVENT } from '@src/lib/notifications.tsx';
+
 /*
   The server serves the app, so a page loaded fresh always matches it. A page
   left open while the server is upgraded keeps running the old code, so the
@@ -69,14 +71,25 @@ export const watchForUpdates = (swUrl: string, registration: ServiceWorkerRegist
  * screen that was not opened before cannot load its code and shows an error.
  * Reloading is then what the person needs, however recently they touched the
  * page. Anything half typed that is still there keeps the reload waiting.
+ *
+ * A form that stays on the page after it was saved, such as the profile, no
+ * longer counts as used, unless it was changed again while it was saving.
  */
 export const watchActivity = () => {
   const used = new Set<Element>();
   let lastTouch = -Infinity;
   let codeMissing = false;
+  // The form that was just submitted, until something else is touched
+  let submitted: Element | undefined;
+
+  // Saved, cancelled or left: the element has gone with its form or page.
+  // Holding on to it would keep the whole form in memory.
+  const forgetGone = () => used.forEach((element) => element.isConnected || used.delete(element));
 
   const note = (event: Event) => {
     lastTouch = Date.now();
+    submitted = undefined;
+    forgetGone();
     if (!(event.target instanceof Element)) {
       return;
     }
@@ -98,9 +111,18 @@ export const watchActivity = () => {
   };
   window.addEventListener('vite:preloadError', noteMissingCode);
 
+  const noteSubmit = (event: Event) => {
+    submitted = event.target instanceof Element ? event.target : undefined;
+  };
+  const noteSaved = () => {
+    used.forEach((element) => submitted?.contains(element) && used.delete(element));
+    submitted = undefined;
+  };
+  document.addEventListener('submit', noteSubmit, true);
+  window.addEventListener(SAVED_EVENT, noteSaved);
+
   const busy = () => {
-    // Saved, cancelled or left: the element has gone with its form or page
-    used.forEach((element) => element.isConnected || used.delete(element));
+    forgetGone();
     if (used.size > 0 || document.querySelector('[role="dialog"]') !== null) {
       return true;
     }
@@ -109,6 +131,8 @@ export const watchActivity = () => {
   const stop = () => {
     events.forEach((name) => document.removeEventListener(name, note, true));
     window.removeEventListener('vite:preloadError', noteMissingCode);
+    document.removeEventListener('submit', noteSubmit, true);
+    window.removeEventListener(SAVED_EVENT, noteSaved);
   };
 
   return { busy, stop };

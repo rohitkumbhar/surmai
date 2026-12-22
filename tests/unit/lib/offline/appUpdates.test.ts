@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 import { reloadWhenIdle, watchActivity, watchForUpdates } from '@src/lib/offline/appUpdates';
 
 const swUrl = '/sw.js';
@@ -184,6 +185,42 @@ describe('reloading into a new version', () => {
     add('');
     await vi.advanceTimersByTimeAsync(200);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  const submit = (selector: string) =>
+    document.querySelector(selector)!.dispatchEvent(new Event('submit', { bubbles: true }));
+  const saved = () => showSaveSuccessNotification({ title: 'Saved', message: 'Saved' });
+
+  it('does not wait for a form that was saved and stays on the page', async () => {
+    add('<form><input /></form>');
+    type('input');
+    submit('form');
+    await vi.advanceTimersByTimeAsync(10_000);
+    // Not saved yet, or it failed
+    expect(activity.busy()).toBe(true);
+
+    saved();
+    expect(activity.busy()).toBe(false);
+  });
+
+  it('waits for a form that was changed again while it was saving', async () => {
+    add('<form><input /></form>');
+    type('input');
+    submit('form');
+    type('input');
+    saved();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(activity.busy()).toBe(true);
+  });
+
+  it('waits for a used form when another one is saved', async () => {
+    add('<form id="a"><input /></form><form id="b"><input /></form>');
+    type('#a input');
+    type('#b input');
+    submit('#b');
+    saved();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(activity.busy()).toBe(true);
   });
 
   it('does not reload over missing code when there is no new version', async () => {
