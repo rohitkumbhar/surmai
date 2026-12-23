@@ -3,9 +3,10 @@ import dayjs from 'dayjs';
 import { departureZone, stayZone } from '@src/lib/bookingZones.ts';
 import { instant } from '@src/lib/localTime.ts';
 import { PASSPORT_VALIDITY_MONTHS, travelPassport } from '@src/lib/passports.ts';
+import { dueTodos } from '@src/lib/tripLists.ts';
 import { tripDays } from '@src/lib/tripPhase.ts';
 
-import type { Activity, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
+import type { Activity, Lodging, Transportation, TravellerProfile, Trip, TripListItem } from '@src/types/trips.ts';
 import type { Dayjs } from 'dayjs';
 
 export type AgendaKind = 'flight' | 'transportation' | 'check_in' | 'check_out' | 'activity';
@@ -31,6 +32,7 @@ export type TripEntries = {
   transportations?: Transportation[];
   lodgings?: Lodging[];
   activities?: Activity[];
+  listItems?: TripListItem[];
 };
 
 // Entries are saved as the time on the clock where they happen. With the time
@@ -115,7 +117,8 @@ export type TodoItem =
   | { kind: 'passport_expiring'; traveller: TravellerProfile; expiry: Dayjs }
   | { kind: 'nights_without_lodging'; from: Dayjs; to: Dayjs; nights: number }
   | { kind: 'missing_confirmation'; transportation: Transportation }
-  | { kind: 'no_transportation' };
+  | { kind: 'no_transportation' }
+  | { kind: 'list_item'; item: TripListItem; day: Dayjs; overdue: boolean };
 
 /** When the passport a traveler would travel on runs out, if it says. */
 const passportExpiry = (traveller: TravellerProfile) => {
@@ -126,10 +129,10 @@ const passportExpiry = (traveller: TravellerProfile) => {
 /**
  * Things worth sorting out before a trip, worked out from what is already
  * saved: passports running out, nights with nowhere to stay, bookings
- * without a confirmation code.
+ * without a confirmation code, and to-dos that are due.
  */
 export const tripTodos = (
-  { trip, transportations, lodgings }: TripEntries,
+  { trip, transportations, lodgings, listItems }: TripEntries,
   travellers: TravellerProfile[] = [],
   now: Dayjs = dayjs()
 ): TodoItem[] => {
@@ -185,6 +188,10 @@ export const tripTodos = (
     if (transportations.length === 0 && dayjs(trip.startDate).isAfter(now)) {
       todos.push({ kind: 'no_transportation' });
     }
+  }
+
+  for (const { item, day, overdue } of dueTodos(listItems, now)) {
+    todos.push({ kind: 'list_item', item, day, overdue });
   }
 
   return todos;

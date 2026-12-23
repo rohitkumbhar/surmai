@@ -146,6 +146,40 @@ func TestGetTrip(t *testing.T) {
 	s.expectToolError(tokens["owner"], "get_trip", map[string]any{}, "missing properties")
 }
 
+func TestGetTripLists(t *testing.T) {
+	s := newServer(t)
+	for _, item := range []map[string]any{
+		{"kind": "packing", "name": "Socks", "quantity": 5, "traveller": profileId, "position": 2},
+		{"kind": "packing", "name": "Adapter", "position": 1},
+		{"kind": "todo", "name": "Buy insurance", "done": true, "due": "2096-05-20 00:00:00.000Z"},
+		{"kind": "idea", "name": "See the Mona Lisa", "notes": "Go early", "activity": activityId},
+	} {
+		item["trip"] = tripId
+		testutil.CreateRecord(t, s.app, "trip_list_items", item)
+	}
+
+	var out struct {
+		Lists *mcpserver.Lists `json:"lists"`
+	}
+	s.ok(tokens["owner"], "get_trip", map[string]any{"tripId": tripId}, &out)
+	want := &mcpserver.Lists{
+		Todos:   []mcpserver.ListItem{{Name: "Buy insurance", Done: true, Due: "2096-05-20"}},
+		Packing: []mcpserver.ListItem{{Name: "Adapter"}, {Name: "Socks", Quantity: 5, Traveller: "Tia Traveller"}},
+		Ideas:   []mcpserver.ListItem{{Name: "See the Mona Lisa", Done: true, Notes: "Go early"}},
+	}
+	if !reflect.DeepEqual(out.Lists, want) {
+		t.Fatalf("lists = %s", pretty(out.Lists))
+	}
+
+	// the collaborator may not read the owner's traveller profiles, as in the app
+	out.Lists = nil
+	result := s.ok(tokens["collaborator"], "get_trip", map[string]any{"tripId": tripId}, &out)
+	if len(out.Lists.Packing) != 2 || out.Lists.Packing[1].Traveller != "" {
+		t.Fatalf("packing = %s", pretty(out.Lists.Packing))
+	}
+	mustNotContain(t, "get_trip", result.raw, "Tia Traveller", profileId)
+}
+
 func TestGetItinerary(t *testing.T) {
 	s := newServer(t)
 

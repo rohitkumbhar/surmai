@@ -33,6 +33,7 @@ func ExportTripArchive(app core.App, trip *core.Record, tripExport *os.File, cur
 		Expenses:          expenses,
 		Attachments:       attachments,
 		TravellerProfiles: travellerProfiles,
+		ListItems:         ListItems(app, trip),
 	}
 
 	exportedTripEntities, err := json.MarshalIndent(exportedTrip, "", " ")

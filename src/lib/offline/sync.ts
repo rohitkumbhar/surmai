@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { fetchActivities } from '@src/lib/api/pocketbase/activities.ts';
 import { fetchTripAttachments } from '@src/lib/api/pocketbase/attachments.ts';
 import { fetchExpenses, fetchTripExpenseSummary } from '@src/lib/api/pocketbase/expenses.ts';
+import { fetchListItems } from '@src/lib/api/pocketbase/list_items.ts';
 import { fetchLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { fetchTransportations } from '@src/lib/api/pocketbase/transportations.ts';
@@ -44,17 +45,27 @@ const storeFiles = async (urls: string[]) => {
 
 const download = async (tripId: string): Promise<SavedTrip> => {
   const trip = await fetchTrip(tripId);
-  const [transportations, lodgings, activities, expenses, expenseSummary, attachments, travellers, collaborators] =
-    await Promise.all([
-      fetchTransportations(tripId),
-      fetchLodgings(tripId),
-      fetchActivities(tripId),
-      fetchExpenses(tripId),
-      fetchTripExpenseSummary(tripId),
-      fetchTripAttachments(tripId),
-      fetchTripTravellerProfiles(trip.travellers || []),
-      fetchCollaborators(tripId),
-    ]);
+  const [
+    transportations,
+    lodgings,
+    activities,
+    expenses,
+    expenseSummary,
+    listItems,
+    attachments,
+    travellers,
+    collaborators,
+  ] = await Promise.all([
+    fetchTransportations(tripId),
+    fetchLodgings(tripId),
+    fetchActivities(tripId),
+    fetchExpenses(tripId),
+    fetchTripExpenseSummary(tripId),
+    fetchListItems(tripId),
+    fetchTripAttachments(tripId),
+    fetchTripTravellerProfiles(trip.travellers || []),
+    fetchCollaborators(tripId),
+  ]);
 
   const files = attachments.map((attachment) => getAttachmentUrl(attachment, attachment.file));
   if (trip.coverImage) {
@@ -73,6 +84,7 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     travellers,
     collaborators,
     expenseSummary,
+    listItems,
     files,
     missingFiles,
   };

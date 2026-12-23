@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Group, Modal, Stack, Table, Text } from '@mantine/core';
-import { IconAlertTriangle, IconBed, IconNotes, IconReceipt, IconRoute, IconTicket } from '@tabler/icons-react';
+import { IconAlertTriangle, IconBed, IconChecklist, IconNotes, IconReceipt, IconRoute, IconTicket } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -45,6 +45,7 @@ const describe = (conflict: Conflict, t: TFunction) => {
     lodgings: t('lodging', 'Lodging'),
     activities: t('activity', 'Activity'),
     trips: t('notes', 'Notes'),
+    trip_list_items: t('list_entry', 'List entry'),
   }[conflict.change.collection];
 
   const record = conflict.mine || conflict.theirs || conflict.change.seen || conflict.change.data || {};
@@ -92,6 +93,7 @@ const ICONS = {
   lodgings: IconBed,
   activities: IconTicket,
   trips: IconNotes,
+  trip_list_items: IconChecklist,
 };
 
 // Kept as one value, so two people's edits to them are not combined

@@ -88,7 +88,7 @@ const newValues = (change: Change) =>
 const findRecord = (saved: SavedTrip | undefined, change: Change): Values | undefined => {
   if (!saved) return undefined;
   if (change.collection === 'trips') return saved.trip as unknown as Values;
-  const list = saved[TRIP_PARTS[change.collection]] as unknown as Values[];
+  const list = (saved[TRIP_PARTS[change.collection]] || []) as unknown as Values[];
   return list.find((record) => record.id === change.recordId);
 };
 

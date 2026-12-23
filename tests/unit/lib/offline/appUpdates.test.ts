@@ -142,6 +142,14 @@ describe('reloading into a new version', () => {
     expect(activity.busy()).toBe(true);
   });
 
+  it('does not wait for a box that is saved as it is ticked', () => {
+    add('<input type="checkbox" data-saves-itself />');
+    document.querySelector('input')!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(activity.busy()).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(activity.busy()).toBe(false);
+  });
+
   it('waits for an open dialog', async () => {
     add('<div role="dialog">Delete trip?</div>');
     reloadWhenIdle(activity.busy, reload);

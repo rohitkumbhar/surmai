@@ -11,7 +11,16 @@ import { storeDelete, storeGet, storeKeys, storeSet } from '@src/lib/offline/sto
 
 import type { User } from '@src/types/auth.ts';
 import type { ExpenseSummary } from '@src/types/expenses.ts';
-import type { Activity, Attachment, Expense, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
+import type {
+  Activity,
+  Attachment,
+  Expense,
+  Lodging,
+  Transportation,
+  TravellerProfile,
+  Trip,
+  TripListItem,
+} from '@src/types/trips.ts';
 
 export const FILES_CACHE = 'surmai-files';
 
@@ -34,6 +43,8 @@ export type SavedTrip = {
   collaborators: User[];
   // converted and totalled by the server; missing from trips saved before it was
   expenseSummary?: ExpenseSummary;
+  // missing from trips saved before there were lists
+  listItems?: TripListItem[];
   files: string[];
   missingFiles: number;
 };

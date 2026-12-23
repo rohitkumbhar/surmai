@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"backend/access"
 	"backend/timezones"
 	"backend/travellers"
 	"database/sql"
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +31,7 @@ var syncedCollections = map[string]bool{
 	"transportations": true,
 	"lodgings":        true,
 	"activities":      true,
+	"trip_list_items": true,
 }
 
 // Of the trip itself only the notes can be edited offline.
@@ -111,6 +114,9 @@ func reject(format string, args ...any) error {
 // Every change can be sent again: a record that already exists is not created
 // twice, a field that already has the new value is left alone and a record
 // that is already gone counts as deleted.
+//
+// Someone who may only read the trip can tick their own list entries. Their
+// other changes are refused.
 func SyncTrip(e *core.RequestEvent) error {
 	trip := e.Get("trip").(*core.Record)
 
@@ -122,10 +128,26 @@ func SyncTrip(e *core.RequestEvent) error {
 		return e.BadRequestError(fmt.Sprintf("Send at most %d changes at a time", maxSyncChanges), nil)
 	}
 
+	canEdit, err := access.CanEditTrip(e.App, e.Auth, trip)
+	if err != nil {
+		return e.InternalServerError("Could not check access to the trip", err)
+	}
+	// Without any change they could make, they may not use this at all: the
+	// device then says that the trip can no longer be edited
+	if !canEdit && !slices.ContainsFunc(req.Changes, isTick) {
+		return e.ForbiddenError("Cannot access this trip", nil)
+	}
+
 	results := make([]syncResult, 0, len(req.Changes))
-	err := e.App.RunInTransaction(func(txApp core.App) error {
+	err = e.App.RunInTransaction(func(txApp core.App) error {
 		for _, change := range req.Changes {
-			result, err := applySyncChange(txApp, trip.Id, change)
+			apply := applySyncChange
+			if !canEdit {
+				apply = func(txApp core.App, tripId string, change syncChange) (syncResult, error) {
+					return applyTick(txApp, tripId, change, e.Auth)
+				}
+			}
+			result, err := apply(txApp, trip.Id, change)
 			var refused rejection
 			if errors.As(err, &refused) {
 				result = syncResult{Status: statusRejected, Message: refused.message}
@@ -142,6 +164,40 @@ func SyncTrip(e *core.RequestEvent) error {
 	}
 
 	return e.JSON(http.StatusOK, syncResponse{Results: results})
+}
+
+// isTick tells whether a change does nothing but tick or untick a list entry.
+func isTick(change syncChange) bool {
+	_, done := change.Fields["done"]
+	return change.Collection == "trip_list_items" && change.Action == "update" && done && len(change.Fields) == 1
+}
+
+// applyTick applies a change of someone who may only read the trip: a tick of
+// an entry the collection's rule lets them change, which is one of their own.
+func applyTick(txApp core.App, tripId string, change syncChange, user *core.Record) (syncResult, error) {
+	if !isTick(change) {
+		return syncResult{}, reject("only the trip's owner and collaborators can change this")
+	}
+	collection, err := txApp.FindCollectionByNameOrId(change.Collection)
+	if err != nil {
+		return syncResult{}, err
+	}
+	record, err := findInTrip(txApp, collection, tripId, change.RecordId)
+	if err != nil {
+		return syncResult{}, err
+	}
+	if record == nil {
+		// Deleted meanwhile. There is nothing to tick, and it is not theirs to bring back
+		return syncResult{Status: statusApplied}, nil
+	}
+	allowed, err := txApp.CanAccessRecord(record, access.RequestInfo(user), collection.UpdateRule)
+	if err != nil {
+		return syncResult{}, err
+	}
+	if !allowed {
+		return syncResult{}, reject("you can only tick what is yours to do or to pack")
+	}
+	return applySyncChange(txApp, tripId, change)
 }
 
 func applySyncChange(txApp core.App, tripId string, change syncChange) (syncResult, error) {

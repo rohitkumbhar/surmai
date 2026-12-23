@@ -2,12 +2,13 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 
+import { tripListsQuery } from '@src/components/trip/notes/useTripLists.ts';
 import { buildAgenda } from '@src/lib/agenda.ts';
 import { listActivities, listLodgings, listPastTrips, listTransportations, listUpcomingTrips } from '@src/lib/api';
 import { tripPhase } from '@src/lib/tripPhase.ts';
 
 import type { TripEntries } from '@src/lib/agenda.ts';
-import type { Activity, Lodging, Transportation, Trip } from '@src/types/trips.ts';
+import type { Activity, Lodging, Transportation, Trip, TripListItem } from '@src/types/trips.ts';
 
 // The home page looks closely at the trips under way, the next few and the
 // next one. Further out than this, a trip is listed but its bookings are not
@@ -48,14 +49,16 @@ export const useHomeData = () => {
       },
       { queryKey: ['listLodgings', trip.id], queryFn: () => listLodgings(trip.id) },
       { queryKey: ['listActivities', trip.id], queryFn: () => listActivities(trip.id) },
+      tripListsQuery(trip.id),
     ]),
   });
 
   const entries: TripEntries[] = focusTrips.map((trip, index) => ({
     trip,
-    transportations: entryQueries[index * 3]?.data as Transportation[] | undefined,
-    lodgings: entryQueries[index * 3 + 1]?.data as Lodging[] | undefined,
-    activities: entryQueries[index * 3 + 2]?.data as Activity[] | undefined,
+    transportations: entryQueries[index * 4]?.data as Transportation[] | undefined,
+    lodgings: entryQueries[index * 4 + 1]?.data as Lodging[] | undefined,
+    activities: entryQueries[index * 4 + 2]?.data as Activity[] | undefined,
+    listItems: entryQueries[index * 4 + 3]?.data as TripListItem[] | undefined,
   }));
 
   // Rebuilt only when something was loaded again

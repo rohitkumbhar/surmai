@@ -125,6 +125,16 @@ export {
 } from '@src/lib/api/pocketbase/expenses.ts';
 
 export {
+  listTripListItems,
+  listPackingLists,
+  createListItem,
+  updateListItem,
+  deleteListItem,
+  type ListItemValues,
+  type PackingList,
+} from '@src/lib/api/pocketbase/list_items.ts';
+
+export {
   getFlightRoute,
   getFlightStatus,
   type FlightRoute,

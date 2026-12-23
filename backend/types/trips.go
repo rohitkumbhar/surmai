@@ -117,6 +117,21 @@ type ExpenseSplit struct {
 	Amount      float64 `json:"amount"`
 }
 
+// ListItem is an entry of a trip's to-do, packing or idea list.
+type ListItem struct {
+	Id        string         `json:"id"`
+	Kind      string         `json:"kind"`
+	Name      string         `json:"name"`
+	Done      bool           `json:"done"`
+	Quantity  int            `json:"quantity,omitempty"`
+	Traveller string         `json:"traveller,omitempty"`
+	Due       types.DateTime `json:"due,omitzero"`
+	Link      string         `json:"link,omitempty"`
+	Notes     string         `json:"notes,omitempty"`
+	Activity  string         `json:"activity,omitempty"`
+	Position  float64        `json:"position"`
+}
+
 type Trip struct {
 	Id                 string         `json:"id"`
 	Name               string         `json:"name"`
@@ -156,6 +171,7 @@ type ExportedTrip struct {
 	Expenses          []*Expense          `json:"expenses"`
 	Attachments       []*Attachment       `json:"attachments"`
 	TravellerProfiles []*TravellerProfile `json:"travellerProfiles"`
+	ListItems         []*ListItem         `json:"listItems"`
 }
 
 type Airport struct {

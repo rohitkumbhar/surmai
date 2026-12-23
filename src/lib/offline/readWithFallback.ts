@@ -75,7 +75,8 @@ type TripPart =
   | 'expenses'
   | 'expenseSummary'
   | 'attachments'
-  | 'collaborators';
+  | 'collaborators'
+  | 'listItems';
 
 export const readTripPart = <K extends TripPart>(tripId: string, part: K, live: () => Promise<SavedTrip[K]>) => {
   return readWithFallback<SavedTrip[K]>(live, async () => (await getSavedTrip(tripId))?.[part], tripId);

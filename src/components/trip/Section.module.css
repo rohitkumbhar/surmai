@@ -1,5 +1,6 @@
 .item {
-  overflow: hidden;
+  /* Not hidden, which would keep the notes' toolbar from sticking to the page */
+  overflow: clip;
 }
 
 .header {
@@ -54,6 +55,15 @@
 
 .content {
   padding: 0;
+}
+
+/* A count in words goes under the title when there is no room beside it */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
 }
 
 .title {

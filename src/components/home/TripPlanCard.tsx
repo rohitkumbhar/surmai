@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { ListTodoRow } from '@src/components/home/BeforeYouGoCard.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { openEditTrip } from '@src/components/trip/basic/tripActions.ts';
 import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
@@ -29,6 +30,9 @@ import { formatTripDates, tripDays, tripPhase } from '@src/lib/tripPhase.ts';
 import type { TripEntries } from '@src/lib/agenda.ts';
 import type { TravellerProfile, Trip } from '@src/types/trips.ts';
 import type { ReactNode } from 'react';
+
+// More than these would push the trips off the first screen
+const SHOWN_TODOS = 3;
 
 const day = (value: dayjs.Dayjs) => value.format('YYYY-MM-DD');
 
@@ -101,6 +105,8 @@ export const TripPlanCard = ({
   const lodgings = entries?.lodgings || [];
   const activities = entries?.activities || [];
   const todos = entries ? tripTodos(entries, travellers) : [];
+
+  const listTodos = todos.flatMap((todo) => (todo.kind === 'list_item' ? [todo] : []));
 
   const covered = nights.map((night) => !!stayOnNight(lodgings, night));
   const coveredCount = covered.filter(Boolean).length;
@@ -359,6 +365,19 @@ export const TripPlanCard = ({
           )}
         </Tile>
       </div>
+
+      {listTodos.length > 0 && (
+        <div className={classes.planTodos} role="group" aria-label={t('plan_todos_due', 'To-dos due soon')}>
+          {listTodos.slice(0, SHOWN_TODOS).map((todo) => (
+            <ListTodoRow key={todo.item.id} trip={trip} todo={todo} />
+          ))}
+          {listTodos.length > SHOWN_TODOS && (
+            <Text size="xs" c="dimmed" pb="xs">
+              {t('plan_todos_more', 'And {{more}} more due soon', { more: listTodos.length - SHOWN_TODOS })}
+            </Text>
+          )}
+        </div>
+      )}
     </section>
   );
 };

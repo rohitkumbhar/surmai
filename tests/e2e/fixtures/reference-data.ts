@@ -115,4 +115,12 @@ export async function seedReferenceData(api: SurmaiApi) {
     { currencyCode: 'GBP', conversionRate: 0.8 },
   ];
   await seed('currency_conversions', rates, 'currencyCode');
+
+  // The server replaces the rates with real ones every hour, on the hour, and a
+  // backend kept from such a run would otherwise convert with those for good
+  const { items } = await api.listRecords('currency_conversions', { filter: 'currencyCode="EUR" || currencyCode="GBP"' });
+  for (const { id, currencyCode, conversionRate } of items) {
+    const rate = rates.find((entry) => entry.currencyCode === currencyCode);
+    if (rate && rate.conversionRate !== conversionRate) await api.updateRecord('currency_conversions', id as string, rate);
+  }
 }

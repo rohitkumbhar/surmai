@@ -242,6 +242,14 @@ type tripChild struct {
 
 var tripChildren = []tripChild{
 	{
+		collection: "trip_list_items",
+		recordId:   "listitem0000001",
+		data: func() map[string]any {
+			return map[string]any{"kind": "packing", "name": "Socks", "quantity": 5}
+		},
+		update: `{"done":true}`,
+	},
+	{
 		collection: "transportations",
 		recordId:   "transport000001",
 		data: func() map[string]any {

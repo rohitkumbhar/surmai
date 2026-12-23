@@ -8,9 +8,9 @@ import classes from '@src/components/trip/Section.module.css';
 import type { ReactNode } from 'react';
 
 /**
- * A part of the Organization tab: a header with its count and its actions, and
- * the rows. It is an accordion item so it can fold away, but it opens with the
- * page.
+ * A part of the Organization or Notes tab: a header with its count and its actions, and
+ * the rows. It is an accordion item so it can fold away, but on the Organization
+ * tab it opens with the page.
  */
 export const SectionItem = ({
   value,
@@ -24,7 +24,8 @@ export const SectionItem = ({
   value: string;
   icon: ReactNode;
   title: string;
-  count?: number;
+  /** How many there are, or how far along they are */
+  count?: ReactNode;
   actions?: ReactNode;
   loading?: boolean;
   children: ReactNode;
@@ -35,8 +36,10 @@ export const SectionItem = ({
         <span className={classes.icon} aria-hidden>
           {icon}
         </span>
-        <span className={classes.title}>{title}</span>
-        {count !== undefined && <span className={classes.count}>{count}</span>}
+        <span className={classes.heading}>
+          <span className={classes.title}>{title}</span>
+          {count !== undefined && <span className={classes.count}>{count}</span>}
+        </span>
       </Accordion.Control>
       {actions && <div className={classes.actions}>{actions}</div>}
     </div>

@@ -64,3 +64,27 @@ test.describe('Trip Notes', () => {
     await expect(page.getByText('Visit La Sagrada Familia')).toBeVisible();
   });
 });
+
+test('shows notes someone else saved without running scripts in them', async ({
+  page,
+  user,
+  createUser,
+  createTrip,
+  signIn,
+  apiAs,
+}) => {
+  const other = await createUser('collaborator');
+  const trip = await createTrip({ collaborators: [other.id] });
+  await apiAs(other).updateRecord('trips', trip.id, {
+    notes: '<p>Bring an adapter</p><img src="x" onerror="window.notesRan = true">',
+  });
+
+  await signIn(page, user);
+  await page.goto(`/trips/${trip.id}#notes`);
+  await expect(page.getByText('Bring an adapter')).toBeVisible();
+
+  // The image would have failed to load, and run the script, by now
+  await page.waitForLoadState('networkidle');
+  expect(await page.evaluate(() => 'notesRan' in window)).toBe(false);
+  await expect(page.locator('img[src="x"]')).toHaveCount(0);
+});

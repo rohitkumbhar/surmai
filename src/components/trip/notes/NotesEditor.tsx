@@ -42,8 +42,8 @@ const NotesEditor = ({ notes, onSave }: { notes: string; onSave: (content: strin
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Placeholder.configure({
         placeholder: t(
-          'notes_placeholder',
-          'You can use notes to jot down anything that is not covered under Organization or just for brainstorming with collaborators. For example, a task list or links to local attractions.'
+          'trip_notes_empty',
+          'Anything that has no place of its own: door codes, tips from friends, how to get around.'
         ),
       }),
       Table.configure({

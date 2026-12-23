@@ -25,7 +25,7 @@ built around three goals:
 
 ## Features
 
-- **Trip planning:** transportation, lodging and activities, with a day-by-day itinerary, a map and notes
+- **Trip planning:** transportation, lodging and activities, with a day-by-day itinerary, a map, to-do and packing lists, and notes
 - **Collaboration:** plan a trip with other people, and keep a profile for each traveler
 - **Offline access:** trips are saved on your device. Changes you make without a connection sync when you are back online
 - **Documents:** keep tickets and confirmations with the trip they belong to

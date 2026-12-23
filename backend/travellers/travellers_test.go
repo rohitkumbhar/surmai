@@ -27,13 +27,13 @@ func TestMain(m *testing.M) { testutil.Main(m) }
 // world is an instance on which Ada has two profiles. Ada's own has her
 // account's email; Bob made the other for a trip of his, with her work email.
 type world struct {
-	t                          *testing.T
-	app                        *tests.TestApp
-	ada, bob, carol, adaWork   *core.Record
-	kept, copy, kid            *core.Record
-	shared, bobs               *core.Record
-	flight, hotel, tour        *core.Record
-	sharedExpense, bobsExpense *core.Record
+	t                           *testing.T
+	app                         *tests.TestApp
+	ada, bob, carol, adaWork    *core.Record
+	kept, copy, kid             *core.Record
+	shared, bobs                *core.Record
+	flight, hotel, tour, packed *core.Record
+	sharedExpense, bobsExpense  *core.Record
 }
 
 func newWorld(t *testing.T) *world {
@@ -81,6 +81,10 @@ func newWorld(t *testing.T) *world {
 	w.tour = w.create("activities", map[string]any{
 		"trip": w.shared.Id, "name": "Tour", "address": "Somewhere", "startDate": "2026-06-02 09:00:00.000Z",
 		"travellers": []string{w.kid.Id},
+	})
+
+	w.packed = w.create("trip_list_items", map[string]any{
+		"trip": w.shared.Id, "kind": "packing", "name": "Socks", "traveller": w.copy.Id,
 	})
 
 	w.sharedExpense = w.create("trip_expenses", map[string]any{
@@ -218,6 +222,9 @@ func TestMergeMovesEveryReference(t *testing.T) {
 	}
 	if got := w.travellersOf(w.tour); !reflect.DeepEqual(got, []string{w.kid.Id}) {
 		t.Errorf("a booking without the profile has travellers %v", got)
+	}
+	if got := w.reload(w.packed).GetString("traveller"); got != w.kept.Id {
+		t.Errorf("the packing entry is for %q, want the kept profile", got)
 	}
 
 	if got, want := w.splits(w.sharedExpense), map[string]float64{w.kept.Id: 66.67, w.kid.Id: 33.33}; !reflect.DeepEqual(got, want) {
