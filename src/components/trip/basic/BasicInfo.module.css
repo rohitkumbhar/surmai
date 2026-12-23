@@ -58,4 +58,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+
+  /* A long email address is shortened, and the remove button stays on the card */
+  > * {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
