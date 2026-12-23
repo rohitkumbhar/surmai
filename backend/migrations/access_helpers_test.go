@@ -245,7 +245,7 @@ var tripChildren = []tripChild{
 		collection: "trip_list_items",
 		recordId:   "listitem0000001",
 		data: func() map[string]any {
-			return map[string]any{"kind": "packing", "name": "Socks", "quantity": 5, "traveller": profileId}
+			return map[string]any{"kind": "packing", "name": "Socks", "quantity": 5}
 		},
 		update: `{"done":true}`,
 	},

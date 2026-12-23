@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { refreshTrips } from '@src/components/offline/refreshTrips.ts';
 import { GenericActivityForm } from '@src/components/trip/activities/GenericActivityForm.tsx';
 import { CopyPackingModal } from '@src/components/trip/notes/CopyPackingModal.tsx';
@@ -45,6 +46,7 @@ export const ListSection = ({
 }) => {
   const { t } = useTranslation();
   const { isMobile } = useSurmaiContext();
+  const { user } = useCurrentUser();
   const queryClient = useQueryClient();
   const canEdit = !!trip.canUpdate;
   const Icon = ICONS[kind];
@@ -58,6 +60,12 @@ export const ListSection = ({
   const items = (lists.items || []).filter((item) => item.kind === kind);
   const isPlanned = (item: TripListItem) => !!item.activity && (!activityIds || activityIds.has(item.activity));
   const isDone = (item: TripListItem) => (kind === 'idea' ? isPlanned(item) : !!item.done);
+  // The server checks the same: the entry names the profile with the user's email
+  const isMine = (item: TripListItem) =>
+    !!user?.email &&
+    travellers.some(
+      ({ id, email }) => id === item.traveller && email?.toLowerCase() === user.email.toLowerCase()
+    );
   const doneCount = items.filter(isDone).length;
 
   const travellerName = (id: string | undefined) =>
@@ -221,6 +229,7 @@ export const ListSection = ({
                 person={activeFilter === EVERYTHING ? travellerName(item.traveller) : undefined}
                 planned={isPlanned(item)}
                 canEdit={canEdit}
+                canTick={canEdit || isMine(item)}
                 onToggle={(done) => void lists.update(item.id, { done })}
                 onEdit={() => setEditingId(item.id)}
                 onDelete={() => void remove(item)}

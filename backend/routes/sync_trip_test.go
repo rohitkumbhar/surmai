@@ -575,6 +575,83 @@ func TestSyncRequiresEditAccess(t *testing.T) {
 	})
 }
 
+func TestSyncTravellerTicksOnlyTheirOwnListEntries(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	profile := func(email string) string {
+		return testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+			"email": email, "legalName": email, "ownerId": owner.Id,
+		}).Id
+	}
+	theirs, kid := profile("traveller@example.com"), profile("kid@example.com")
+	traveller := testutil.CreateUser(t, app, "traveller@example.com")
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{"travellers": []string{theirs, kid}})
+	other := testutil.CreateTrip(t, app, owner, map[string]any{"travellers": []string{theirs}})
+	entry := func(trip *core.Record, person string) string {
+		return testutil.CreateRecord(t, app, "trip_list_items", map[string]any{
+			"trip": trip.Id, "kind": "packing", "name": "Socks", "traveller": person,
+		}).Id
+	}
+	mine, elsewhere := entry(trip, theirs), entry(other, theirs)
+	tick := func(id string) map[string]any {
+		return updateChange("trip_list_items", id, map[string]any{"done": change(false, true)})
+	}
+
+	results := mustSync(t, app, trip.Id, traveller, tick(mine))
+	expectStatus(t, results[0], "applied")
+	if results[0].Record["done"] != true {
+		t.Errorf("record = %v", results[0].Record)
+	}
+	// Sent again after a lost answer, and for an entry that was deleted meanwhile
+	expectStatus(t, mustSync(t, app, trip.Id, traveller, tick(mine))[0], "applied")
+	expectStatus(t, mustSync(t, app, trip.Id, traveller, tick("item00000000009"))[0], "applied")
+
+	refused := map[string]map[string]any{
+		"someone else's entry":               tick(entry(trip, kid)),
+		"a shared entry":                     tick(entry(trip, "")),
+		"an entry of theirs on another trip": tick(elsewhere),
+		"the name along with the tick": updateChange("trip_list_items", mine, map[string]any{
+			"done": change(true, false), "name": change("Socks", "Hats")}),
+		"the name":             updateChange("trip_list_items", mine, map[string]any{"name": change("Socks", "Hats")}),
+		"deleting it":          {"id": "x", "collection": "trip_list_items", "recordId": mine, "action": "delete", "seen": map[string]any{}},
+		"a new entry":          {"id": "x", "collection": "trip_list_items", "recordId": "item00000000008", "action": "create", "data": map[string]any{"kind": "packing", "name": "Hat", "traveller": theirs}},
+		"an entry made ticked": {"id": "x", "collection": "trip_list_items", "recordId": "item00000000008", "action": "create", "data": map[string]any{"kind": "packing", "name": "Hat"}, "fields": map[string]any{"done": change(false, true)}},
+		"the notes":            updateChange("trips", trip.Id, map[string]any{"notes": change("", "x")}),
+		"an expense":           createExpenseChange(expenseId),
+	}
+	for name, bad := range refused {
+		t.Run(name, func(t *testing.T) {
+			// On its own it may be refused outright; next to a tick that is
+			// allowed it must not slip through
+			if status, results := postSync(t, app, trip.Id, traveller, bad); status != http.StatusForbidden && (status != http.StatusOK || results[0].Status != "rejected") {
+				t.Errorf("alone: %d %v", status, results)
+			}
+			results := mustSync(t, app, trip.Id, traveller, bad, tick(mine))
+			expectStatus(t, results[0], "rejected")
+			if results[0].Record != nil {
+				t.Errorf("the refusal shows the record: %v", results[0].Record)
+			}
+			expectStatus(t, results[1], "applied")
+		})
+	}
+
+	items, err := app.FindAllRecords("trip_list_items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.GetBool("done") != (item.Id == mine) || item.GetString("name") != "Socks" {
+			t.Errorf("entry %s is %v", item.Id, item.PublicExport())
+		}
+	}
+	if len(items) != 4 || countExpenses(t, app) != 0 {
+		t.Errorf("got %d entries and %d expenses, want 4 and none", len(items), countExpenses(t, app))
+	}
+	if reloaded, _ := app.FindRecordById("trips", trip.Id); reloaded.GetString("notes") != "" {
+		t.Errorf("notes = %q", reloaded.GetString("notes"))
+	}
+}
+
 func TestSyncRejectsTooManyChanges(t *testing.T) {
 	app, owner, trip := syncFixture(t)
 

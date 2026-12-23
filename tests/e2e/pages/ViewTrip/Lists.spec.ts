@@ -198,8 +198,9 @@ test.describe('Lists on the Notes tab', () => {
     await expect(idea.getByRole('button', { name: 'Plan it' })).toBeVisible();
   });
 
-  test('lets a traveler read the lists but not change them', async ({
+  test('lets a traveler tick what is theirs, also offline, and change nothing else', async ({
     page,
+    context,
     user,
     createUser,
     createTrip,
@@ -207,18 +208,42 @@ test.describe('Lists on the Notes tab', () => {
     api,
   }) => {
     const reader = await createUser('traveller');
-    const profile = await api.createTravellerProfile(user, { legalName: 'Reader', email: reader.email });
-    const trip = await createTrip({ travellers: [profile.id as string] });
-    await api.createRecord('trip_list_items', { trip: trip.id, kind: 'packing', name: 'Socks' });
+    const mine = await api.createTravellerProfile(user, { legalName: 'Reader', email: reader.email });
+    const leo = await api.createTravellerProfile(user, { legalName: 'Leo Rivera' });
+    const trip = await createTrip({ travellers: [mine.id as string, leo.id as string] });
+    for (const [position, item] of [
+      { name: 'Socks', traveller: mine.id },
+      { name: 'Sunglasses', traveller: mine.id },
+      { name: 'Teddy bear', traveller: leo.id },
+      { name: 'First aid kit' },
+    ].entries()) {
+      await api.createRecord('trip_list_items', { trip: trip.id, kind: 'packing', position, ...item });
+    }
 
     await signIn(page, reader);
     await open(page, trip.id);
-    const socks = page.getByRole('checkbox', { name: 'Socks' });
-    await expect(socks).toBeVisible();
-    await expect(socks).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: 'Teddy bear' })).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: 'First aid kit' })).toBeDisabled();
     await expect(page.getByRole('tabpanel').getByRole('button', { name: /^(Edit|Delete|Add|Copy)/ })).toHaveCount(0);
     // Nothing to read in the lists that are empty
     await expect(fold(page, 'To-do')).toHaveCount(0);
+
+    const ticked = async () => {
+      const { items } = await api.listRecords('trip_list_items', { filter: `trip="${trip.id}"`, sort: 'position' });
+      return items.filter((item) => item.done).map((item) => item.name);
+    };
+    await page.getByRole('checkbox', { name: 'Socks' }).check();
+    await expect.poll(ticked).toEqual(['Socks']);
+
+    await expect(page.getByText(/Available offline/)).toBeVisible();
+    await context.setOffline(true);
+    await expect(page.getByRole('banner').getByText('Offline')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Sunglasses' }).check();
+    await expect(page.getByText('Not synced')).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByText('Not synced')).toHaveCount(0);
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Changes to review' })).toHaveCount(0);
+    expect(await ticked()).toEqual(['Socks', 'Sunglasses']);
   });
 
   test('keeps notes being written while their section is folded', async ({ page, user, createTrip, signIn }) => {

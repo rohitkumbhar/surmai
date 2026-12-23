@@ -18,6 +18,7 @@ export const ListItemRow = ({
   person,
   planned,
   canEdit,
+  canTick,
   onToggle,
   onEdit,
   onDelete,
@@ -30,6 +31,8 @@ export const ListItemRow = ({
   /** An idea that is on the itinerary */
   planned?: boolean;
   canEdit: boolean;
+  /** Someone who may only read the trip can still tick what is theirs */
+  canTick: boolean;
   onToggle: (done: boolean) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -70,7 +73,7 @@ export const ListItemRow = ({
             classNames={{ body: classes.checkBody, labelWrapper: classes.checkLabel, label: classes.name }}
             label={name}
             checked={ticked}
-            disabled={!canEdit}
+            disabled={!canTick}
             // Saved as it is ticked, so it does not hold back an app update
             data-saves-itself
             onChange={(event) => {

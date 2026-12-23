@@ -89,7 +89,10 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/save-transportation", R.SaveTransportation)
 		tripRoutes.POST("/save-lodging", R.SaveLodging)
 		tripRoutes.POST("/save-activity", R.SaveActivity)
-		tripRoutes.POST("/sync", R.SyncTrip)
+		// Someone who may only read the trip can tick their own list entries,
+		// so SyncTrip checks each change itself
+		tripRoutes.POST("/sync", R.SyncTrip).
+			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 		tripRoutes.POST("/explore-places", R.ExplorePlaces)
 
 		// MCP server, for connecting an AI assistant to the user's trips. It
@@ -172,6 +175,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 
 	app.OnRecordEnrich("trips").BindFunc(hooks.AddTripAccessAttribute)
 	app.OnRecordValidate("trip_list_items").BindFunc(hooks.CheckListItem)
+	app.OnRecordUpdateRequest("trip_list_items").BindFunc(hooks.RestrictListItemUpdate)
 
 	app.OnRecordCreateRequest("invitations").BindFunc(hooks.CreateTripCollaborationInvitation)
 	app.OnRecordUpdateRequest("invitations").BindFunc(hooks.UpdateTripCollaborationInvitation)

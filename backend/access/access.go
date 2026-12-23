@@ -81,3 +81,10 @@ func Find(app core.App, user *core.Record, collectionName string, q Query) ([]*c
 	}
 	return records, nil
 }
+
+// CanEditTrip reports whether the user may change the trip and what is on it:
+// its owner and its collaborators may, someone who is only a traveller on it
+// may not.
+func CanEditTrip(app core.App, user *core.Record, trip *core.Record) (bool, error) {
+	return app.CanAccessRecord(trip, RequestInfo(user), trip.Collection().UpdateRule)
+}

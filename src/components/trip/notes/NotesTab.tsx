@@ -18,7 +18,8 @@ const PARTS = [...LIST_KINDS, NOTES];
 /**
  * The Notes tab: a to-do list, a packing list and a list of ideas, and a page
  * for everything else. Each folds away. A list nothing was added to starts
- * folded, and someone who may only read the trip does not see it at all.
+ * folded, and someone who may only read the trip does not see it at all; they
+ * can tick what is theirs.
  */
 export const NotesTab = ({
   trip,
