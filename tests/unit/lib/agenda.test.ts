@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildAgenda, eventsOnDay, nextEvent, tripTodos } from '@src/lib/agenda';
 
-import type { Activity, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips';
+import type { Activity, Lodging, Transportation, TravellerProfile, Trip, TripListItem } from '@src/types/trips';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -98,6 +98,27 @@ describe('buildAgenda', () => {
 });
 
 describe('tripTodos', () => {
+  it('names the to-dos that are due, and leaves out the rest of the lists', () => {
+    const now = dayjs('2027-01-05T20:00:00');
+    const item = (name: string, fields: Partial<TripListItem>) =>
+      ({ id: name, trip: trip.id, kind: 'todo', name, ...fields }) as TripListItem;
+    const listItems = [
+      item('later', { due: '2027-01-20 00:00:00.000Z' }),
+      item('soon', { due: '2027-01-08 00:00:00.000Z' }),
+      item('today', { due: '2027-01-05 00:00:00.000Z' }),
+      item('overdue', { due: '2027-01-04 00:00:00.000Z' }),
+      item('done', { due: '2027-01-04 00:00:00.000Z', done: true }),
+      item('no day', {}),
+      item('packing', { kind: 'packing' }),
+    ];
+    const todos = tripTodos({ trip, listItems }, [], now).flatMap((todo) => (todo.kind === 'list_item' ? [todo] : []));
+    expect(todos.map(({ item: { name }, overdue }) => [name, overdue])).toEqual([
+      ['overdue', true],
+      ['today', false],
+      ['soon', false],
+    ]);
+  });
+
   const now = dayjs('2026-12-18T12:00:00');
 
   it('groups the nights with nowhere to stay, counting an overnight flight as a night', () => {

@@ -14,7 +14,7 @@ import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
 import { defaultCurrency } from '@src/components/trip/expenses/helper.ts';
 import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx';
 import { TripMap } from '@src/components/trip/map/TripMap.tsx';
-import { TripNotes } from '@src/components/trip/notes/TripNotes.tsx';
+import { NotesTab } from '@src/components/trip/notes/NotesTab.tsx';
 import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
 import { TripBand } from '@src/components/trip/TripBand.tsx';
 import { TabsList } from '@src/components/util/TabsList.tsx';
@@ -238,7 +238,7 @@ export const ViewTrip = () => {
           <ExpensesPanel trip={trip} tripAttachments={tripAttachments} tripTravellers={tripTravellers} />
         </Tabs.Panel>
         <Tabs.Panel value="notes">
-          <TripNotes refetch={refetchTrip} trip={trip} />
+          <NotesTab refetch={refetchTrip} trip={trip} tripTravellers={tripTravellers} />
         </Tabs.Panel>
       </Tabs>
     </Container>

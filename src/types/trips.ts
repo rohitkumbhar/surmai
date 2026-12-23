@@ -81,6 +81,28 @@ export type Expense = Entity & {
   splits?: ExpenseSplit[];
 };
 
+export type ListKind = 'todo' | 'packing' | 'idea';
+
+/** An entry of a trip's to-do, packing or idea list. */
+export type TripListItem = Entity & {
+  trip: string;
+  kind: ListKind;
+  name: string;
+  done?: boolean;
+  /** How many to pack; 0 when it was left out */
+  quantity?: number;
+  /** The traveler who does it or packs it; empty for everyone */
+  traveller?: string;
+  /** The day a to-do is due, stored like other days; see src/lib/localTime.ts */
+  due?: string;
+  link?: string;
+  notes?: string;
+  /** The activity an idea became */
+  activity?: string;
+  /** What the entries are ordered by */
+  position?: number;
+};
+
 export type ConvertedExpense = Expense & {
   convertedCost?: Cost;
 };

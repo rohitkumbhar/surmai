@@ -5,6 +5,7 @@ import {
   listActivities,
   listLodgings,
   listTransportations,
+  listTripListItems,
   listTripTravellerProfiles,
   uploadTripCoverImage,
 } from '@src/lib/api';
@@ -114,14 +115,16 @@ export const saveForOffline = ({ trip, t }: Pick<Context, 'trip' | 't'>) =>
 const loadPdfGenerator = () => import('@src/components/trip/itinerary/pdfGenerator.ts');
 
 export const downloadItineraryPdf = async (trip: Trip, user: User | undefined) => {
-  const [transportations, lodgings, activities, tripTravellers] = await Promise.all([
+  const [transportations, lodgings, activities, tripTravellers, listItems] = await Promise.all([
     listTransportations(trip.id),
     listLodgings(trip.id),
     listActivities(trip.id),
     listTripTravellerProfiles(trip.travellers || []),
+    // Saved by an earlier version, a trip has no lists offline; the rest still prints
+    listTripListItems(trip.id).catch(() => []),
   ]);
   const { downloadItinerary } = await loadPdfGenerator();
-  downloadItinerary(trip, transportations, lodgings, activities, user, tripTravellers);
+  downloadItinerary(trip, transportations, lodgings, activities, user, tripTravellers, listItems);
 };
 
 export const confirmDeleteTrip = ({

@@ -20,6 +20,7 @@ export const TRIP_PARTS = {
   transportations: 'transportations',
   lodgings: 'lodgings',
   activities: 'activities',
+  trip_list_items: 'listItems',
 } as const;
 
 export type RecordCollection = keyof typeof TRIP_PARTS;
@@ -194,6 +195,8 @@ const newValues = (change: Change) => {
   return Object.fromEntries(Object.entries(change.fields || {}).map(([key, field]) => [key, field.new]));
 };
 
+const position = (value: Values) => Number(value.position) || 0;
+
 const time = (value: unknown) => {
   const parsed = typeof value === 'string' && value ? Date.parse(value.replace(' ', 'T')) : NaN;
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -205,6 +208,7 @@ const ORDER: Record<RecordCollection, (a: Values, b: Values) => number> = {
   transportations: (a, b) => time(a.departureTime) - time(b.departureTime),
   lodgings: (a, b) => time(a.startDate) - time(b.startDate),
   activities: (a, b) => time(a.startDate) - time(b.startDate),
+  trip_list_items: (a, b) => position(a) - position(b) || time(a.created) - time(b.created),
 };
 
 /** Puts records in the order the server lists them in. */

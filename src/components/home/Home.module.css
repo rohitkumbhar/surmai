@@ -398,6 +398,11 @@
   gap: 3px;
 }
 
+.planTodos {
+  padding: 0 14px;
+  border-top: 1px solid var(--surmai-border);
+}
+
 /* The next trip as a plan */
 .plan {
   composes: panel;

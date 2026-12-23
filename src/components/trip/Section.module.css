@@ -56,6 +56,15 @@
   padding: 0;
 }
 
+/* A count in words goes under the title when there is no room beside it */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+}
+
 .title {
   font-weight: 700;
   font-size: var(--mantine-font-size-md);

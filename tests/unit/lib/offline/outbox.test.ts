@@ -17,6 +17,8 @@ const { getSyncState, keepMine, keepTheirs, syncChanges, tryAgain } = await impo
 const { createExpense, deleteExpense, listExpenses, updateExpense } =
   await import('@src/lib/api/pocketbase/expenses.ts');
 const { saveTransportation } = await import('@src/lib/api/pocketbase/save_entity.ts');
+const { createListItem, deleteListItem, listTripListItems, updateListItem } =
+  await import('@src/lib/api/pocketbase/list_items.ts');
 const { saveTripNotes } = await import('@src/lib/api/pocketbase/trips.ts');
 const { storeGet, storeSet } = await import('@src/lib/offline/store.ts');
 
@@ -334,6 +336,47 @@ describe('offline changes', () => {
     const file = new File(['x'], 'ticket.pdf');
     await expect(saveTransportation('t1', { entityData: {} }, [file])).rejects.toThrow(/connection/);
     expect(await getOutbox()).toEqual([]);
+  });
+});
+
+describe('the lists of a trip', () => {
+  const names = async () => (await listTripListItems('t1')).map((item) => item.name);
+
+  // savedTrip has no listItems, as in a copy saved before there were lists
+  it('can be changed offline, in a copy saved before there were lists', async () => {
+    setReachable(false);
+    const hat = await createListItem('t1', { kind: 'packing', name: 'Hat', position: 2 });
+    const socks = await createListItem('t1', { kind: 'packing', name: 'Socks', position: 1 });
+    expect(await names()).toEqual(['Socks', 'Hat']);
+
+    await updateListItem('t1', socks.id, { done: true });
+    expect((await listTripListItems('t1'))[0]).toMatchObject({ name: 'Socks', done: true });
+    await deleteListItem('t1', hat.id);
+    expect(await names()).toEqual(['Socks']);
+
+    // What was never on the server is sent as it ended up
+    const waiting = await getOutbox();
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toMatchObject({
+      collection: 'trip_list_items',
+      action: 'create',
+      data: { name: 'Socks', done: true },
+    });
+  });
+
+  it('says so when they are not on the device', async () => {
+    client.collection('trip_list_items').getFullList.mockImplementation(noResponse);
+    await expect(listTripListItems('t1')).rejects.toThrow('Not saved on this device');
+  });
+
+  it('are saved for offline use whenever they are read', async () => {
+    const socks = { id: 'l1', trip: 't1', kind: 'packing', name: 'Socks', done: true };
+    client.collection('trip_list_items').getFullList.mockResolvedValue([socks]);
+    await listTripListItems('t1');
+    await vi.waitFor(async () => expect((await getServerCopy('t1'))?.listItems).toEqual([socks]));
+
+    setReachable(false);
+    expect(await names()).toEqual(['Socks']);
   });
 });
 

@@ -30,7 +30,8 @@ export const GenericActivityForm = ({
 }: {
   trip: Trip;
   activity?: Activity;
-  onSuccess: () => void;
+  /** Gets the activity as it was saved */
+  onSuccess: (saved?: Activity) => void;
   onCancel: () => void;
   exitingAttachments?: Attachment[];
   expenseMap?: Map<string, Expense>;
@@ -96,8 +97,7 @@ export const GenericActivityForm = ({
         },
       };
 
-      await saveActivity(trip.id, payload, files);
-      onSuccess();
+      onSuccess((await saveActivity(trip.id, payload, files)) as Activity | undefined);
     } catch (error) {
       showSaveErrorNotification({ error, title: t('activity_save_failed', 'Unable to save Activity') });
     } finally {

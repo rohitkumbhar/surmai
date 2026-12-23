@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Activity, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips';
+import type { Activity, Lodging, Transportation, TravellerProfile, Trip, TripListItem } from '@src/types/trips';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 
 const download = vi.fn((_fileName?: string) => undefined);
@@ -160,6 +160,31 @@ describe('downloadItinerary', () => {
   it('has no notes section when the trip has none', () => {
     downloadItinerary(trip, [], [], [], undefined);
     expect(indexOf('"Notes"')).toBe(-1);
+  });
+
+  it('prints the lists, with what each person packs under their name', () => {
+    const list = [
+      { kind: 'todo', name: 'Buy insurance', due: '2026-06-20 00:00:00.000Z', done: true },
+      { kind: 'packing', name: 'Adapter' },
+      { kind: 'packing', name: 'T-shirts', quantity: 5, traveller: 'tp-1' },
+      { kind: 'packing', name: 'Hat', traveller: 'not-shared-with-me' },
+      { kind: 'idea', name: 'Tile museum' },
+      { kind: 'idea', name: 'Planned already', activity: museum.id },
+    ].map((item, index) => ({ id: `li-${index}`, ...item })) as unknown as TripListItem[];
+    const ada = { id: 'tp-1', legalName: 'Ada Lovelace' } as unknown as TravellerProfile;
+    downloadItinerary(trip, [], [], [museum], undefined, [ada], list);
+
+    const lines = JSON.stringify(items().slice(indexOf('"To-do"')));
+    expect(lines).toContain('Due Jun 20, 2026');
+    const places = [
+      ['Buy insurance', '"Packing"', '"Shared"', 'Adapter'],
+      ['Ada Lovelace', 'T-shirts × 5', 'Another traveler', 'Hat', '"Ideas"', 'Tile museum'],
+    ].map((texts) => texts.map((text) => lines.indexOf(text)));
+    for (const found of places) {
+      expect(Math.min(...found)).toBeGreaterThan(-1);
+      expect(found).toEqual([...found].sort((a, b) => a - b));
+    }
+    expect(lines).not.toContain('Planned already');
   });
 
   it('numbers the pages and names the trip on every page after the first', () => {

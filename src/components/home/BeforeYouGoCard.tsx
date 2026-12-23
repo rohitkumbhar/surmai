@@ -1,5 +1,5 @@
 import { Button, Card, Text } from '@mantine/core';
-import { IconBed, IconCircleCheck, IconId, IconPlaneDeparture, IconRoute } from '@tabler/icons-react';
+import { IconBed, IconChecklist, IconCircleCheck, IconId, IconPlaneDeparture, IconRoute } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,11 +7,13 @@ import { Link } from 'react-router-dom';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/home/Home.module.css';
-import { addLink, entryLink, travellerLink } from '@src/lib/tripLinks.ts';
+import { addLink, entryLink, listsLink, travellerLink } from '@src/lib/tripLinks.ts';
 
 import type { TodoItem } from '@src/lib/agenda.ts';
 import type { Trip } from '@src/types/trips.ts';
 import type { ReactNode } from 'react';
+
+type ListTodo = Extract<TodoItem, { kind: 'list_item' }>;
 
 const Row = ({
   icon,
@@ -46,6 +48,21 @@ const Row = ({
     )}
   </div>
 );
+
+/** A to-do from the trip's own list that is due. */
+export const ListTodoRow = ({ trip, todo }: { trip: Trip; todo: ListTodo }) => {
+  const { t } = useTranslation();
+  const date = todo.day.format('ll');
+  return (
+    <Row
+      warn={todo.overdue}
+      icon={<IconChecklist size={18} stroke={1.6} />}
+      title={todo.item.name}
+      detail={todo.overdue ? t('list_overdue', 'Overdue: {{date}}', { date }) : t('list_due_on', 'Due {{date}}', { date })}
+      fix={{ to: listsLink(trip), label: t('todo_fix_open_list', 'Open list') }}
+    />
+  );
+};
 
 /** What is still to sort out before a trip, worked out from what is saved. */
 export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[] }) => {
@@ -148,6 +165,8 @@ export const BeforeYouGoCard = ({ trip, todos }: { trip: Trip; todos: TodoItem[]
             }
           />
         );
+      case 'list_item':
+        return <ListTodoRow key={todo.item.id} trip={trip} todo={todo} />;
     }
     return null;
   });

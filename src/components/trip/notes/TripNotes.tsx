@@ -1,72 +1,93 @@
-import { Box, Button, Group, Paper, Text } from '@mantine/core';
-import { IconPencil } from '@tabler/icons-react';
+import { ActionIcon, Button, Text } from '@mantine/core';
+import { IconNotes, IconPencil } from '@tabler/icons-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
 import styles from '@src/components/trip/notes/TripNotes.module.css';
+import { SectionItem } from '@src/components/trip/Section.tsx';
 import { saveTripNotes } from '@src/lib/api';
 import { cleanNotes } from '@src/lib/noteHtml.ts';
-import { showSaveSuccessNotification } from '@src/lib/notifications.tsx';
+import { showSaveErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
 import type { Trip } from '@src/types/trips.ts';
 
 const NotesEditor = lazy(() => import('@src/components/trip/notes/NotesEditor.tsx'));
 
-export const TripNotes = ({ trip, refetch }: { trip: Trip; refetch: () => void }) => {
+/** The free-form part of the Notes tab. */
+export const TripNotes = ({
+  value,
+  trip,
+  refetch,
+  onEdit,
+}: {
+  value: string;
+  trip: Trip;
+  refetch: () => void;
+  /** The notes are about to be edited, so the section should be open */
+  onEdit: () => void;
+}) => {
   const { t } = useTranslation();
+  const { isMobile } = useSurmaiContext();
   const [editing, setEditing] = useState(false);
+  const editLabel = trip.notes ? t('edit_notes', 'Edit notes') : t('start_notes', 'Add Notes');
+  const edit = () => {
+    onEdit();
+    setEditing(true);
+  };
+
+  const save = async (contents: string) => {
+    try {
+      await saveTripNotes(trip.id, contents);
+    } catch (error) {
+      // What was written stays in the editor
+      showSaveErrorNotification({ error, title: t('trip_notes_save_failed', 'Unable to save the notes') });
+      return;
+    }
+    refetch();
+    setEditing(false);
+    showSaveSuccessNotification({
+      title: t('trip_updated', 'Trip Updated'),
+      message: t('trip_notes_saved', 'Trip notes saved'),
+    });
+  };
 
   return (
-    <Paper p={'xs'} mt="sm">
-      {!editing && (
-        <Box>
-          <Group justify={'flex-end'}>
-            <NotSyncedBadge tripId={trip.id} recordId={trip.id} />
-          </Group>
-          {trip.notes && (
-            <div className={styles.tiptap} dangerouslySetInnerHTML={{ __html: cleanNotes(trip.notes) }} />
-          )}
-          {!trip.notes && (
-            <Text>
-              {t(
-                'no_notes_yet',
-                'This trip does not have any notes yet. You can use notes to jot down anything that is not covered under Organization or just for brainstorming with collaborators. For example, a task list or links to local attractions.'
-              )}
-            </Text>
-          )}
-          {trip.canUpdate && (
-            <Group justify={'flex-end'} mt={'md'}>
-              <Button
-                aria-label={t('start_notes', 'Add Notes')}
-                leftSection={<IconPencil height={20} />}
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                {trip.notes ? t('edit', 'Edit') : t('start_notes', 'Add Notes')}
+    <SectionItem
+      value={value}
+      icon={<IconNotes size={18} stroke={1.6} />}
+      title={t('trip_notes_section', 'Trip notes')}
+      actions={
+        <>
+          <NotSyncedBadge tripId={trip.id} recordId={trip.id} />
+          {trip.canUpdate &&
+            !editing &&
+            (isMobile ? (
+              <ActionIcon size="lg" variant="subtle" aria-label={editLabel} onClick={edit}>
+                <IconPencil size={18} stroke={1.6} />
+              </ActionIcon>
+            ) : (
+              <Button size="compact-sm" variant="light" leftSection={<IconPencil size={15} />} onClick={edit}>
+                {editLabel}
               </Button>
-            </Group>
-          )}
-        </Box>
-      )}
-      {editing && (
-        <Suspense fallback={<div>Loading...</div>}>
-          <NotesEditor
-            notes={trip.notes || ''}
-            onSave={(contents) => {
-              saveTripNotes(trip.id, contents).then(() => {
-                refetch();
-                setEditing(false);
-                showSaveSuccessNotification({
-                  title: t('trip_updated', 'Trip Updated'),
-                  message: t('trip_notes_saved', 'Trip notes saved'),
-                });
-              });
-            }}
-          />
-        </Suspense>
-      )}
-    </Paper>
+            ))}
+        </>
+      }
+    >
+      <div className={styles.body}>
+        {editing ? (
+          <Suspense fallback={<div>{t('loading', 'Loading...')}</div>}>
+            <NotesEditor notes={trip.notes || ''} onSave={save} />
+          </Suspense>
+        ) : trip.notes ? (
+          <div className={styles.tiptap} dangerouslySetInnerHTML={{ __html: cleanNotes(trip.notes) }} />
+        ) : (
+          <Text size="sm" c="dimmed">
+            {t('trip_notes_empty', 'Anything that has no place of its own: door codes, tips from friends, how to get around.')}
+          </Text>
+        )}
+      </div>
+    </SectionItem>
   );
 };

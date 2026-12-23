@@ -37,7 +37,7 @@ const findRecord = async (tripId: string, collection: SyncedCollection, recordId
   const saved = await getSavedTrip(tripId);
   if (!saved) throw new NotSavedError();
   if (collection === 'trips') return saved.trip as unknown as Values;
-  const list = saved[TRIP_PARTS[collection]] as unknown as Values[];
+  const list = (saved[TRIP_PARTS[collection]] || []) as unknown as Values[];
   return list.find((record) => record.id === recordId);
 };
 

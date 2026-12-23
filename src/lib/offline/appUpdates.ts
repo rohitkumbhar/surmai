@@ -93,6 +93,10 @@ export const watchActivity = () => {
     if (!(event.target instanceof Element)) {
       return;
     }
+    // A box that is saved as it is ticked leaves nothing to lose
+    if (event.target.closest('[data-saves-itself]')) {
+      return;
+    }
     if (event.type === 'input' || event.type === 'change') {
       used.add(event.target);
     }

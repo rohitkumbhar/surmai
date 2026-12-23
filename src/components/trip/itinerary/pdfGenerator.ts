@@ -10,14 +10,23 @@ import {
   buildTransportationIndex,
   itineraryDays,
 } from '@src/components/trip/itinerary/helper.ts';
+import { dayString } from '@src/lib/localTime.ts';
 import { countNights, formatTime } from '@src/lib/time.ts';
 import { formatTripDates, tripDays } from '@src/lib/tripPhase.ts';
 
 import type { ItineraryDay } from '@src/components/trip/itinerary/helper.ts';
 import type { User } from '@src/types/auth.ts';
-import type { Activity, Lodging, Transportation, Trip, ItineraryLine, TravellerProfile } from '@src/types/trips.ts';
+import type {
+  Activity,
+  ItineraryLine,
+  Lodging,
+  Transportation,
+  TravellerProfile,
+  Trip,
+  TripListItem,
+} from '@src/types/trips.ts';
 import type { Dayjs } from 'dayjs';
-import type { TDocumentDefinitions, Content, TableCell } from 'pdfmake/interfaces';
+import type { Column, Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 
 // @ts-expect-error pdfmake fonts
 pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : (pdfFonts as any).vfs;
@@ -511,23 +520,86 @@ const document = (trip: Trip, kind: string, content: Content[]): TDocumentDefini
   defaultStyle: { color: INK, fontSize: 9.5, lineHeight: 1.2 },
 });
 
+const sectionHeading = (title: string): Content[] => [
+  { text: title, fontSize: 11.5, bold: true, color: INK, margin: [0, 18, 0, 4] },
+  {
+    canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth(), y2: 0, lineWidth: 0.8, lineColor: INK }],
+    margin: [0, 0, 0, 6],
+  },
+];
+
 const notes = (trip: Trip): Content[] =>
-  trip.notes
-    ? [
-        {
-          text: t('trip_notes', 'Notes'),
-          fontSize: 11.5,
-          bold: true,
-          color: INK,
-          margin: [0, 18, 0, 4],
-        },
-        {
-          canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth(), y2: 0, lineWidth: 0.8, lineColor: INK }],
-          margin: [0, 0, 0, 6],
-        },
-        ...htmlToPdfMake(trip.notes),
-      ]
-    : [];
+  trip.notes ? [...sectionHeading(t('trip_notes', 'Notes')), ...htmlToPdfMake(trip.notes)] : [];
+
+/** A box to tick with a pen, or one that is ticked already. The printed font has no such characters. */
+const tickBox = (done: boolean): Column => ({
+  canvas: [
+    { type: 'rect', x: 0, y: 0, w: 8, h: 8, r: 1, lineWidth: 0.7, lineColor: done ? MUTED : INK },
+    ...(done
+      ? [
+          {
+            type: 'polyline' as const,
+            points: [
+              { x: 1.8, y: 4.2 },
+              { x: 3.4, y: 6 },
+              { x: 6.4, y: 2.2 },
+            ],
+            lineWidth: 0.9,
+            lineColor: MUTED,
+          },
+        ]
+      : []),
+  ],
+  width: 14,
+  margin: [0, 1.5, 0, 0],
+});
+
+const listLine = (item: TripListItem, detail: string): Content => ({
+  columns: [
+    ...(item.kind === 'idea' ? [] : [tickBox(!!item.done)]),
+    {
+      width: '*',
+      text: [
+        { text: item.quantity ? `${item.name} × ${item.quantity}` : item.name, color: item.done ? MUTED : INK },
+        ...(detail ? [{ text: `  ${detail}`, color: MUTED, fontSize: 8.5 }] : []),
+      ],
+    },
+  ],
+  margin: [0, 2, 0, 2],
+  unbreakable: true,
+});
+
+/** The to-dos, what each person packs and the ideas that are not planned, to take along on paper. */
+const lists = (items: TripListItem[], activities: Activity[], tripTravellers: TravellerProfile[]): Content[] => {
+  const nameOf = (id: string | undefined) =>
+    id
+      ? tripTravellers.find((traveller) => traveller.id === id)?.legalName ||
+        t('list_other_traveller', 'Another traveler')
+      : '';
+  const todos = items.filter((item) => item.kind === 'todo');
+  const packing = items.filter((item) => item.kind === 'packing');
+  const ideas = items.filter(
+    (item) => item.kind === 'idea' && !activities.some((activity) => activity.id === item.activity)
+  );
+
+  const people = [...new Set(packing.map((item) => nameOf(item.traveller)))].sort((a, b) => a.localeCompare(b));
+  return [
+    ...(todos.length ? sectionHeading(t('list_todo', 'To-do')) : []),
+    ...todos.map((item) => {
+      const due = item.due ? t('list_due_on', 'Due {{date}}', { date: dayjs(dayString(item.due)).format('ll') }) : '';
+      return listLine(item, [nameOf(item.traveller), due, item.notes].filter(Boolean).join('  ·  '));
+    }),
+    ...(packing.length ? sectionHeading(t('list_packing', 'Packing')) : []),
+    ...people.flatMap((person) => [
+      ...(people.length > 1 || person
+        ? [{ text: person || t('list_shared', 'Shared'), bold: true, color: INK, margin: [0, 5, 0, 1] } as Content]
+        : []),
+      ...packing.filter((item) => nameOf(item.traveller) === person).map((item) => listLine(item, '')),
+    ]),
+    ...(ideas.length ? sectionHeading(t('list_ideas', 'Ideas')) : []),
+    ...ideas.map((item) => listLine(item, [item.notes, item.link].filter(Boolean).join('  ·  '))),
+  ];
+};
 
 const daysOf = (trip: Trip, transportations: Transportation[], lodgings: Lodging[], activities: Activity[]) =>
   itineraryDays(
@@ -537,20 +609,22 @@ const daysOf = (trip: Trip, transportations: Transportation[], lodgings: Lodging
     buildActivitiesIndex(activities)
   );
 
-/** Every day of the trip on as few pages as it takes, the notes at the end. */
+/** Every day of the trip on as few pages as it takes, the lists and notes at the end. */
 export const downloadItinerary = (
   trip: Trip,
   transportations: Transportation[],
   lodgings: Lodging[],
   activities: Activity[],
   user: User | undefined,
-  tripTravellers: TravellerProfile[] = []
+  tripTravellers: TravellerProfile[] = [],
+  listItems: TripListItem[] = []
 ) => {
   dayjs.locale(i18n.language);
   const kind = t('itinerary', 'Itinerary');
   const content: Content[] = [
     ...tripHeader(trip, kind, tripTravellers),
     ...daysOf(trip, transportations, lodgings, activities).map((day) => dayTable(trip, day, user, tripTravellers)),
+    ...lists(listItems, activities, tripTravellers),
     ...notes(trip),
   ];
 

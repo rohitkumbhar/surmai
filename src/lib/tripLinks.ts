@@ -11,6 +11,9 @@ export const addLink = (trip: Trip, add: string, params: Record<string, string |
 export const entryLink = (trip: Trip, entryId: string) =>
   `/trips/${trip.id}?entry=${encodeURIComponent(entryId)}#organization`;
 
+/** A link to the trip's lists and notes. */
+export const listsLink = (trip: Trip) => `/trips/${trip.id}#notes`;
+
 /** Your own traveler profile, on the Travel Info tab of your profile. */
 export const myTravelInfoLink = '/profile#travel_info';
 

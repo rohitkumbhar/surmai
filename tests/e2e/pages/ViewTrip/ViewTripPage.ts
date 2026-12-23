@@ -281,7 +281,7 @@ export class ViewTripPage {
     await this.switchToTab('Notes');
 
     // Click the Add Note button
-    await this.page.getByLabel('Add Notes').click();
+    await this.page.getByRole('button', { name: /Add Notes|Edit notes/ }).click();
 
     // Fill in the note text
     await this.page.locator('[class="tiptap ProseMirror"]').fill(noteText);
