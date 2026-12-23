@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
 import styles from '@src/components/trip/notes/TripNotes.module.css';
 import { saveTripNotes } from '@src/lib/api';
+import { cleanNotes } from '@src/lib/noteHtml.ts';
 import { showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
 import type { Trip } from '@src/types/trips.ts';
@@ -23,7 +24,9 @@ export const TripNotes = ({ trip, refetch }: { trip: Trip; refetch: () => void }
           <Group justify={'flex-end'}>
             <NotSyncedBadge tripId={trip.id} recordId={trip.id} />
           </Group>
-          {trip.notes && <div className={styles.tiptap} dangerouslySetInnerHTML={{ __html: trip.notes }} />}
+          {trip.notes && (
+            <div className={styles.tiptap} dangerouslySetInnerHTML={{ __html: cleanNotes(trip.notes) }} />
+          )}
           {!trip.notes && (
             <Text>
               {t(
