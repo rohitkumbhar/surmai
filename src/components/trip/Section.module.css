@@ -1,5 +1,6 @@
 .item {
-  overflow: hidden;
+  /* Not hidden, which would keep the notes' toolbar from sticking to the page */
+  overflow: clip;
 }
 
 .header {

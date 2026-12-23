@@ -278,4 +278,25 @@ test.describe('Lists on the Notes tab', () => {
       ['Sunscreen', false],
     ]);
   });
+
+  test('scrolls with the page, and keeps the toolbar in view in long notes', async ({
+    page,
+    user,
+    createTrip,
+    signIn,
+    api,
+  }) => {
+    const trip = await createTrip();
+    const notes = Array.from({ length: 80 }, (_, line) => `<p>Line ${line + 1}</p>`).join('');
+    await api.updateRecord('trips', trip.id, { notes });
+    await signIn(page, user);
+    await open(page, trip.id);
+    await page.getByRole('button', { name: 'Edit notes' }).click();
+    const bold = page.getByRole('button', { name: 'Bold' });
+    await expect(bold).toBeVisible();
+
+    await page.getByText('Line 60', { exact: true }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    await expect(bold).toBeInViewport();
+  });
 });
