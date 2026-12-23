@@ -143,7 +143,7 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		"travellers":       []string{profile.Id},
 	})
 
-	testutil.CreateRecord(t, app, "activities", map[string]any{
+	louvre := testutil.CreateRecord(t, app, "activities", map[string]any{
 		"name":        "Louvre",
 		"description": "Guided tour",
 		"address":     "Rue de Rivoli",
@@ -152,6 +152,16 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		"trip":        trip.Id,
 		"travellers":  []string{profile.Id},
 	})
+
+	// created out of order, so that only the position can put them right
+	for _, item := range []map[string]any{
+		{"kind": "idea", "name": "See the Mona Lisa", "link": "https://louvre.example", "notes": "Go early", "activity": louvre.Id, "position": 3},
+		{"kind": "todo", "name": "Buy insurance", "done": true, "due": "2026-05-20 00:00:00.000Z", "position": 1},
+		{"kind": "packing", "name": "Socks", "quantity": 5, "traveller": profile.Id, "position": 2},
+	} {
+		item["trip"] = trip.Id
+		testutil.CreateRecord(t, app, "trip_list_items", item)
+	}
 
 	// reload so the travellers set above is visible on the record
 	reloaded, err := app.FindRecordById("trips", trip.Id)
@@ -302,6 +312,25 @@ func TestExportImportRoundTrip(t *testing.T) {
 			if len(got) != 1 || got[0] != travellers[0] {
 				t.Errorf("%s travellers = %v, want [%s]", collection, got, travellers[0])
 			}
+		}
+	})
+
+	t.Run("lists", func(t *testing.T) {
+		items := trips.ListItems(app, imported)
+		if len(items) != 3 {
+			t.Fatalf("got %d list entries, want 3", len(items))
+		}
+		todo, packing, idea := items[0], items[1], items[2]
+		if todo.Kind != "todo" || todo.Name != "Buy insurance" || !todo.Done || todo.Due.String() != "2026-05-20 00:00:00.000Z" {
+			t.Errorf("to-do = %+v", todo)
+		}
+		if packing.Kind != "packing" || packing.Quantity != 5 || packing.Done ||
+			packing.Traveller != imported.GetStringSlice("travellers")[0] {
+			t.Errorf("packing entry = %+v", packing)
+		}
+		activity := findByTrip(t, app, "activities", newTripId)[0]
+		if idea.Link != "https://louvre.example" || idea.Notes != "Go early" || idea.Activity != activity.Id {
+			t.Errorf("idea = %+v, want it to name the imported activity %s", idea, activity.Id)
 		}
 	})
 }

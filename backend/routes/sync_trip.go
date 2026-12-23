@@ -29,6 +29,7 @@ var syncedCollections = map[string]bool{
 	"transportations": true,
 	"lodgings":        true,
 	"activities":      true,
+	"trip_list_items": true,
 }
 
 // Of the trip itself only the notes can be edited offline.

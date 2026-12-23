@@ -58,12 +58,46 @@ func ImportZip(e core.App, zipReader *zip.Reader, ownerId string) (string, error
 	importLodgings(e, attachmentReferenceMapping, expenseMapping, data, tripId, travellerIdMappings)
 
 	// create activities
-	importActivities(e, attachmentReferenceMapping, expenseMapping, data, tripId, travellerIdMappings)
+	activityMapping := importActivities(e, attachmentReferenceMapping, expenseMapping, data, tripId, travellerIdMappings)
+
+	// create the entries of the lists
+	importListItems(e, data, tripId, travellerIdMappings, activityMapping)
 
 	return tripId, nil
 }
 
-func importActivities(app core.App, mapping map[string]string, expenseMapping map[string]string, tripData bt.ExportedTrip, tripId string, travellerMapping map[string]string) {
+func importListItems(app core.App, tripData bt.ExportedTrip, tripId string, travellerMapping map[string]string, activityMapping map[string]string) {
+	if len(tripData.ListItems) == 0 {
+		return
+	}
+	collection, err := app.FindCollectionByNameOrId("trip_list_items")
+	if err != nil {
+		app.Logger().Error("Cannot import the lists of a trip", "error", err)
+		return
+	}
+	for _, item := range tripData.ListItems {
+		record := core.NewRecord(collection)
+		record.Set("trip", tripId)
+		record.Set("kind", item.Kind)
+		record.Set("name", item.Name)
+		record.Set("done", item.Done)
+		record.Set("quantity", item.Quantity)
+		record.Set("traveller", travellerMapping[item.Traveller])
+		record.Set("due", item.Due)
+		record.Set("link", item.Link)
+		record.Set("notes", item.Notes)
+		record.Set("activity", activityMapping[item.Activity])
+		record.Set("position", item.Position)
+
+		if err := app.Save(record); err != nil {
+			app.Logger().Error("Cannot create list entry", "error", err)
+		}
+	}
+}
+
+// importActivities creates the activities and returns the old id - new id mapping.
+func importActivities(app core.App, mapping map[string]string, expenseMapping map[string]string, tripData bt.ExportedTrip, tripId string, travellerMapping map[string]string) map[string]string {
+	activityMapping := make(map[string]string)
 
 	collection, _ := app.FindCollectionByNameOrId("activities")
 	if tripData.Activities != nil {
@@ -94,9 +128,12 @@ func importActivities(app core.App, mapping map[string]string, expenseMapping ma
 				record.Set("travellers", updatedTravellers)
 			}
 
-			_ = app.Save(record)
+			if err := app.Save(record); err == nil {
+				activityMapping[a.Id] = record.Id
+			}
 		}
 	}
+	return activityMapping
 }
 
 func importExpenses(app core.App, mapping map[string]string, tripData bt.ExportedTrip, tripId string, travellerMapping map[string]string) map[string]string {

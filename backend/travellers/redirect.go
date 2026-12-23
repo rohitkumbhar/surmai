@@ -11,6 +11,7 @@ var travellerFields = map[string]string{
 	"transportations":  "travellers",
 	"lodgings":         "travellers",
 	"activities":       "travellers",
+	"trip_list_items":  "traveller",
 	expensesCollection: "splits",
 }
 
@@ -65,6 +66,14 @@ func redirectRecord(app core.App, record *core.Record, field string) error {
 func Redirect(app core.App, collection, field string, value any) (any, error) {
 	if travellerFields[collection] != field {
 		return value, nil
+	}
+	// A field with one traveller holds the id itself
+	if id, ok := value.(string); ok {
+		to, err := mergedInto(app, []string{id})
+		if err != nil || to[id] == "" {
+			return value, err
+		}
+		return to[id], nil
 	}
 	list, ok := value.([]any)
 	if !ok {

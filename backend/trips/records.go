@@ -151,3 +151,32 @@ func Expenses(app core.App, trip *core.Record) []*bt.Expense {
 
 	return payload
 }
+
+// ListItems returns the entries of the trip's to-do, packing and idea lists,
+// in the order the app lists them.
+func ListItems(app core.App, trip *core.Record) []*bt.ListItem {
+	records := []*core.Record{}
+	err := app.RecordQuery("trip_list_items").AndWhere(byTrip(trip)).OrderBy("position", "created").All(&records)
+	if err != nil {
+		app.Logger().Error("Could not read the lists of a trip", "trip", trip.Id, "error", err)
+	}
+
+	var payload []*bt.ListItem
+	for _, r := range records {
+		payload = append(payload, &bt.ListItem{
+			Id:        r.Id,
+			Kind:      r.GetString("kind"),
+			Name:      r.GetString("name"),
+			Done:      r.GetBool("done"),
+			Quantity:  r.GetInt("quantity"),
+			Traveller: r.GetString("traveller"),
+			Due:       r.GetDateTime("due"),
+			Link:      r.GetString("link"),
+			Notes:     r.GetString("notes"),
+			Activity:  r.GetString("activity"),
+			Position:  r.GetFloat("position"),
+		})
+	}
+
+	return payload
+}

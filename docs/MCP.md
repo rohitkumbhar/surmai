@@ -122,7 +122,7 @@ curl https://surmai.example.com/api/surmai/mcp \
 | Tool            | What it returns                                                                                                                        |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.             |
-| `get_trip`      | One trip: description, notes as plain text, budget, traveller names, transportations, lodgings, activities, expense totals.            |
+| `get_trip`      | One trip: description, notes and lists, budget, traveller names, transportations, lodgings, activities, expense totals.                |
 | `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities. Pass `date` for one day.                         |
 | `list_expenses` | Expenses with their converted cost, totals by currency and category, the total in the trip's currency, and what is left of the budget. |
 

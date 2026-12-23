@@ -171,6 +171,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	})
 
 	app.OnRecordEnrich("trips").BindFunc(hooks.AddTripAccessAttribute)
+	app.OnRecordValidate("trip_list_items").BindFunc(hooks.CheckListItem)
 
 	app.OnRecordCreateRequest("invitations").BindFunc(hooks.CreateTripCollaborationInvitation)
 	app.OnRecordUpdateRequest("invitations").BindFunc(hooks.UpdateTripCollaborationInvitation)

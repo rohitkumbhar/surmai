@@ -105,7 +105,6 @@ func TestTripChildAccessRules(t *testing.T) {
 	}
 }
 
-
 func newTripBody(ownerId string) string {
 	return fmt.Sprintf(`{"name":"New trip","startDate":"2026-07-01 00:00:00.000Z","endDate":"2026-07-05 00:00:00.000Z","ownerId":%q}`, ownerId)
 }
@@ -139,6 +138,14 @@ func TestMoveRecordIntoAnotherUsersTrip(t *testing.T) {
 		body: fmt.Sprintf(`{"trip":%q}`, tripId),
 	}, stranger, 404, nil)
 	s.Test(t)
+}
+
+func TestListEntryCannotNameAnotherTripsActivity(t *testing.T) {
+	data := map[string]any{"trip": tripId, "kind": "idea", "name": "Tile museum", "activity": strangerActivityId}
+	testScenario(t, request{
+		name: "plan an idea as someone else's activity", method: http.MethodPost,
+		url: records("trip_list_items"), body: toJSON(t, data),
+	}, owner, 400, []string{"The activity is not in this trip."})
 }
 
 func TestCollaboratorCannotTakeOwnership(t *testing.T) {
@@ -177,7 +184,7 @@ func TestAnonymousCannotReachUnsharedRecords(t *testing.T) {
 }
 
 func TestAnonymousCannotListRecords(t *testing.T) {
-	for _, collection := range []string{"trips", "traveller_profiles", "activities", "trip_expenses"} {
+	for _, collection := range []string{"trips", "traveller_profiles", "activities", "trip_expenses", "trip_list_items"} {
 		t.Run(collection, func(t *testing.T) {
 			testScenario(t, request{name: "list", method: http.MethodGet, url: records(collection)},
 				anonymous, 200, []string{`"totalItems":0`})

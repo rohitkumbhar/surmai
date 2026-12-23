@@ -383,12 +383,61 @@ func TestSyncTripNotes(t *testing.T) {
 	}
 }
 
+func TestSyncListEntries(t *testing.T) {
+	app, owner, trip := syncFixture(t)
+	entry := func(id string, data map[string]any) map[string]any {
+		return map[string]any{"id": "op-" + id, "collection": "trip_list_items", "recordId": id, "action": "create", "data": data}
+	}
+	const socks, museum, activity = "item00000000001", "item00000000002", "act000000000001"
+	results := mustSync(t, app, trip.Id, owner,
+		entry(socks, map[string]any{"kind": "packing", "name": "Socks", "quantity": 5, "position": 1}),
+		entry(museum, map[string]any{"kind": "idea", "name": "Tile museum", "position": 2}),
+		map[string]any{"id": "op-activity", "collection": "activities", "recordId": activity, "action": "create",
+			"data": map[string]any{"name": "Tile museum", "address": "Lisbon", "startDate": "2026-06-02 09:00:00.000Z"}},
+		updateChange("trip_list_items", museum, map[string]any{"activity": change("", activity)}),
+	)
+	for _, result := range results {
+		expectStatus(t, result, "applied")
+	}
+
+	// Two people ticked and renamed the same entry: both changes are kept
+	expectStatus(t, mustSync(t, app, trip.Id, owner,
+		updateChange("trip_list_items", socks, map[string]any{"name": change("Socks", "Warm socks")}))[0], "applied")
+	expectStatus(t, mustSync(t, app, trip.Id, owner,
+		updateChange("trip_list_items", socks, map[string]any{"done": change(false, true)}))[0], "applied")
+	record, err := app.FindRecordById("trip_list_items", socks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !record.GetBool("done") || record.GetString("name") != "Warm socks" || record.GetInt("quantity") != 5 {
+		t.Errorf("entry = %v", record.PublicExport())
+	}
+
+	// Without its activity it is an idea again
+	planned, err := app.FindRecordById("activities", activity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Delete(planned); err != nil {
+		t.Fatal(err)
+	}
+	idea, err := app.FindRecordById("trip_list_items", museum)
+	if err != nil {
+		t.Fatal("the idea went with its activity:", err)
+	}
+	if got := idea.GetString("activity"); got != "" {
+		t.Errorf("activity = %q after it was deleted", got)
+	}
+}
+
 func TestSyncRejectsChangesItMustNotMake(t *testing.T) {
 	app, owner, trip := syncFixture(t)
 	mustSync(t, app, trip.Id, owner, createExpenseChange(expenseId))
 
 	other := testutil.CreateTrip(t, app, owner, map[string]any{"name": "Other trip"})
 	foreignExpense := testutil.CreateRecord(t, app, "trip_expenses", map[string]any{"name": "Elsewhere", "trip": other.Id})
+	foreignActivity := testutil.CreateRecord(t, app, "activities", map[string]any{
+		"name": "Elsewhere", "address": "Somewhere", "startDate": "2026-06-02 09:00:00.000Z", "trip": other.Id})
 	foreignAttachment := testutil.CreateRecord(t, app, "trip_attachments", map[string]any{"name": "a.pdf", "trip": other.Id})
 
 	cases := map[string]map[string]any{
@@ -409,6 +458,10 @@ func TestSyncRejectsChangesItMustNotMake(t *testing.T) {
 			"attachmentReferences": change([]string{}, []string{foreignAttachment.Id})}),
 		"an invalid record": {"id": "x", "collection": "trip_expenses", "recordId": "exp000000000002", "action": "create",
 			"data": map[string]any{"category": "food"}},
+		"an idea planned as an activity of another trip": {"id": "x", "collection": "trip_list_items", "recordId": "item00000000009",
+			"action": "create", "data": map[string]any{"kind": "idea", "name": "Museum", "activity": foreignActivity.Id}},
+		"an unknown kind of list": {"id": "x", "collection": "trip_list_items", "recordId": "item00000000009",
+			"action": "create", "data": map[string]any{"kind": "wishes", "name": "Museum"}},
 		"an unknown action": {"id": "x", "collection": "trip_expenses", "recordId": expenseId, "action": "merge"},
 	}
 
@@ -557,6 +610,9 @@ func TestSyncAfterATravellerMerge(t *testing.T) {
 		}).Id
 	}
 	edited, deleted := activity("Tour"), activity("Museum")
+	packed := testutil.CreateRecord(t, app, "trip_list_items", map[string]any{
+		"trip": trip.Id, "kind": "packing", "name": "Socks", "traveller": removed,
+	}).Id
 	testutil.CreateRecord(t, app, "trip_expenses", map[string]any{
 		"id": expenseId, "trip": trip.Id, "name": "Dinner", "cost": map[string]any{"value": 30, "currency": "EUR"}, "splits": seen,
 	})
@@ -577,6 +633,14 @@ func TestSyncAfterATravellerMerge(t *testing.T) {
 		map[string]any{
 			"id": "booking", "collection": "activities", "recordId": edited, "action": "update",
 			"fields": map[string]any{"travellers": map[string]any{"old": []string{removed}, "new": []string{removed, other}}},
+		},
+		map[string]any{
+			"id": "packing", "collection": "trip_list_items", "recordId": packed, "action": "update",
+			"fields": map[string]any{"traveller": change(removed, other)},
+		},
+		map[string]any{
+			"id": "packing for them", "collection": "trip_list_items", "recordId": "item00000000009", "action": "create",
+			"data": map[string]any{"kind": "packing", "name": "Hat", "traveller": removed},
 		},
 		map[string]any{
 			"id": "deletion", "collection": "activities", "recordId": deleted, "action": "delete",
@@ -600,6 +664,15 @@ func TestSyncAfterATravellerMerge(t *testing.T) {
 	want, _ := json.Marshal([]any{share(kept, 20), share(other, 10)})
 	if got := expense.GetString("splits"); got != string(want) {
 		t.Errorf("shares = %s, want %s", got, want)
+	}
+	for id, want := range map[string]string{packed: other, "item00000000009": kept} {
+		record, err := app.FindRecordById("trip_list_items", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := record.GetString("traveller"); got != want {
+			t.Errorf("traveller of %s = %s, want %s", id, got, want)
+		}
 	}
 	for id, want := range map[string]string{edited: kept + "," + other, "act000000000009": kept} {
 		record, err := app.FindRecordById("activities", id)

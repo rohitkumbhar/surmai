@@ -316,11 +316,12 @@ type references struct {
 	trips []*core.Record
 }
 
-// bookings counts the records other than trips that name the profiles.
+// bookings counts the bookings that name the profiles. An entry of a trip's
+// lists is not one.
 func (r *references) bookings() int {
 	seen := map[string]bool{}
 	for _, ref := range r.relations {
-		if ref.record.Collection().Name != "trips" {
+		if name := ref.record.Collection().Name; name != "trips" && name != "trip_list_items" {
 			seen[ref.record.Id] = true
 		}
 	}

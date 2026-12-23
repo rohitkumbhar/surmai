@@ -43,7 +43,7 @@ func addReadTools(server *mcp.Server, app core.App) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_trip",
 		Title:       "Get a trip",
-		Description: "Returns one trip with its notes, budget, travellers, transportations (flights, trains, car rentals and so on), lodgings, activities and an expense summary." + textIsData,
+		Description: "Returns one trip with its notes, its to-do, packing and idea lists, budget, travellers, transportations (flights, trains, car rentals and so on), lodgings, activities and an expense summary." + textIsData,
 		Annotations: readOnly,
 	}, withCaller(app, getTrip))
 
@@ -238,6 +238,7 @@ type GetTripOutput struct {
 	TripSummary
 	Description     string           `json:"description,omitempty"`
 	Notes           string           `json:"notes,omitempty" jsonschema:"the trip notes as plain text"`
+	Lists           *Lists           `json:"lists,omitempty"`
 	Budget          *Money           `json:"budget,omitempty"`
 	Travellers      []string         `json:"travellers,omitempty" jsonschema:"names of the people travelling"`
 	Transportations []Transportation `json:"transportations"`
@@ -259,10 +260,16 @@ func getTrip(_ context.Context, c *caller, in TripInput) (GetTripOutput, error) 
 		return GetTripOutput{}, err
 	}
 
+	lists, err := c.lists(trip)
+	if err != nil {
+		return GetTripOutput{}, err
+	}
+
 	out := GetTripOutput{
 		TripSummary:     c.summarize(trip, loc, time.Now()),
 		Description:     trip.GetString("description"),
 		Notes:           plainText(trip.GetString("notes")),
+		Lists:           lists,
 		Budget:          money(expenses.CostOf(trip, "budget")),
 		Travellers:      c.travellerNames(trip),
 		Transportations: []Transportation{},
