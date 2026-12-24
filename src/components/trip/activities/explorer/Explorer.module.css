@@ -122,6 +122,13 @@
   }
 }
 
+/* The one picked, here or on the map */
+.result[data-selected] {
+  background: var(--surmai-tint);
+  box-shadow: 0 0 0 6px var(--surmai-tint);
+  border-radius: 2px;
+}
+
 .resultText {
   flex: 1;
   min-width: 0;
@@ -170,7 +177,16 @@
 
 /* On a phone the sheet covers the bottom of the map, so the zoom buttons and
    the map's attribution move up above it */
+/* With a place picked, its pin has to be found among many that look the same */
 .explorer {
+  :global(.surmai-map-marker-place-result) {
+    transition: opacity 150ms ease;
+  }
+
+  &[data-selected] :global(.surmai-map-marker-place-result:not(.surmai-map-marker-selected)) {
+    opacity: 0.4;
+  }
+
   @media (max-width: $mantine-breakpoint-sm) {
     &:has(.panel) :global(.leaflet-bottom) {
       bottom: 55dvh;

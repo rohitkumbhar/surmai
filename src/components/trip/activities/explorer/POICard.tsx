@@ -1,5 +1,6 @@
 import { ActionIcon, Badge, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCheck, IconPlus } from '@tabler/icons-react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { categoryInfo } from '@src/components/trip/activities/explorer/categories.ts';
@@ -12,22 +13,32 @@ export const POICard = ({
   place,
   isAdded,
   isSaving,
+  isSelected,
   onAdd,
-  onFocus,
+  onSelect,
 }: {
   place: ExplorePlace;
   isAdded: boolean;
   isSaving: boolean;
+  isSelected: boolean;
   onAdd: (place: ExplorePlace) => void;
-  onFocus: (place: ExplorePlace) => void;
+  onSelect: (place: ExplorePlace) => void;
 }) => {
   const { t } = useTranslation();
   const info = categoryInfo(place.category);
   const addLabel = isAdded ? t('explorer_added', 'Added to the trip') : t('explorer_add_to_trip', 'Add to trip');
 
+  // One picked on the map may be far down the list
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isSelected) {
+      card.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isSelected]);
+
   return (
-    <div className={classes.result} data-testid="explorer-result">
-      <UnstyledButton onClick={() => onFocus(place)} className={classes.resultText}>
+    <div ref={card} className={classes.result} data-selected={isSelected || undefined} data-testid="explorer-result">
+      <UnstyledButton onClick={() => onSelect(place)} aria-pressed={isSelected} className={classes.resultText}>
         <Text className={classes.resultName} lineClamp={1}>
           {place.name}
         </Text>

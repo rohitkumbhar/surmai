@@ -15,6 +15,9 @@ import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import type { ExploreArea, ExplorePlace, ExploreResult } from '@src/lib/api';
 import type { Activity, Trip } from '@src/types/trips.ts';
 
+/** The place picked in the list, which the map then moves to, or on the map itself */
+export type Selection = { place: ExplorePlace; from: 'list' | 'map' };
+
 const DEFAULT_CATEGORIES = ['attractions', 'culture', 'outdoors'];
 
 /** How often to ask again while the server is still getting places, in milliseconds */
@@ -40,7 +43,7 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
   const [name, setName] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [addedHere, setAddedHere] = useState<Set<string>>(new Set());
-  const [focus, setFocus] = useState<[number, number] | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
 
   const destination = destinations.find((d) => d.id === destinationId) || null;
 
@@ -176,8 +179,10 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
     addedIds,
     savingId,
     addPlace,
-    focus,
-    setFocus,
+    // Gone when a search no longer finds it
+    selection: selection && seen.has(selection.place.id) ? selection : null,
+    select: (place: ExplorePlace, from: Selection['from']) => setSelection({ place, from }),
+    deselect: (id: string) => setSelection((current) => (current?.place.id === id ? null : current)),
   };
 };
 

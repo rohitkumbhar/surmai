@@ -57,6 +57,70 @@ test.describe('Destination explorer', () => {
     await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-activity')).toHaveCount(1);
   });
 
+  for (const [device, viewport] of Object.entries({
+    'a wide screen': { width: 1400, height: 900 },
+    'a phone': { width: 390, height: 844 },
+  })) {
+    test(`shows which pin a place in the list is, on ${device}`, async ({ page, user, createTrip, signIn }) => {
+      const trip = await createTrip({
+        name: 'Paris pins',
+        startDate: isoDay(1),
+        endDate: isoDay(3),
+        destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+      });
+      await page.setViewportSize(viewport);
+      await signIn(page, user);
+      await page.goto(`/trips/${trip.id}#map`);
+      await page.getByRole('button', { name: 'Explore things to do' }).click();
+
+      const map = page.getByTestId('explorer-map');
+      const selected = map.locator('.surmai-map-marker-selected');
+      const popup = map.locator('.leaflet-popup');
+      const card = (name: string) => page.getByTestId('explorer-result').filter({ hasText: name });
+      await card('Louvre Museum').getByText('Louvre Museum').click();
+
+      // One pin stands out, with its details open, and nothing covers it
+      await expect(popup).toContainText('Louvre Museum');
+      await expect(selected).toHaveCount(1);
+      await expect(selected.getByLabel('Louvre Museum')).toBeVisible();
+      await expect(card('Louvre Museum')).toHaveAttribute('data-selected', 'true');
+      await expect(map.locator('.surmai-map-marker-place-result:not(.surmai-map-marker-selected)').first()).toHaveCSS(
+        'opacity',
+        '0.4'
+      );
+      await expect(async () => {
+        const pin = (await selected.boundingBox())!;
+        const details = (await popup.boundingBox())!;
+        const panel = (await map.locator('[data-explorer-panel]').boundingBox())!;
+        const covers = (box: typeof pin) =>
+          box.x < panel.x + panel.width &&
+          box.x + box.width > panel.x &&
+          box.y < panel.y + panel.height &&
+          box.y + box.height > panel.y;
+        expect(covers(pin)).toBe(false);
+        expect(covers(details)).toBe(false);
+      }).toPass();
+
+      // Picking it again changes nothing, and another one takes its place
+      await card('Louvre Museum').getByText('Louvre Museum').click();
+      await expect(popup).toContainText('Louvre Museum');
+      await expect(selected).toHaveCount(1);
+      await card('Jardin du Luxembourg').getByText('Jardin du Luxembourg').click();
+      await expect(popup).toContainText('Jardin du Luxembourg');
+      await expect(popup).toHaveCount(1);
+      await expect(card('Louvre Museum')).not.toHaveAttribute('data-selected');
+
+      // Closing the details lets go of the place
+      await popup.getByRole('button', { name: 'Close popup' }).click();
+      await expect(selected).toHaveCount(0);
+
+      // and a pin picks its place in the list
+      await map.locator('.surmai-map-marker-place-result', { has: page.getByLabel('Jardin du Luxembourg') }).click();
+      await expect(card('Jardin du Luxembourg')).toHaveAttribute('data-selected', 'true');
+      await expect(popup).toContainText('Jardin du Luxembourg');
+    });
+  }
+
   test('says when it is still getting the places', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip({
       name: 'Somewhere new',

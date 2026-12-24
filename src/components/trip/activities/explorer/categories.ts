@@ -85,13 +85,14 @@ export const categoryInfo = (key: string): CategoryInfo => CATEGORIES.find((c) =
 
 const ADDED_COLOR = '#0ca678';
 
-export const placeMarkerIcon = (place: ExplorePlace, added: boolean) => {
+export const placeMarkerIcon = (place: ExplorePlace, added: boolean, selected = false) => {
   const info = categoryInfo(place.category);
   return buildMarkerIcon({
     key: added ? 'explorer-added' : `explorer-${info.value}`,
     icon: added ? IconCheck : info.icon,
     color: added ? ADDED_COLOR : info.color,
-    className: `surmai-map-marker-place-result surmai-map-marker-${info.value}`,
+    className: `surmai-map-marker-place-result surmai-map-marker-${info.value}${selected ? ' surmai-map-marker-selected' : ''}`,
+    size: selected ? 46 : undefined,
     title: place.name,
   });
 };

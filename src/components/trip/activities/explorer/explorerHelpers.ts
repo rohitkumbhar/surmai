@@ -32,7 +32,7 @@ export const areaForView = (center: [number, number], corner: [number, number]):
   const radius = Math.round(distanceInMeters(center, corner) / 100) * 100;
   return {
     latitude: Math.round(center[0] * 1e4) / 1e4,
-    longitude: Math.round(((((center[1] + 180) % 360) + 360) % 360 - 180) * 1e4) / 1e4,
+    longitude: Math.round((((((center[1] + 180) % 360) + 360) % 360) - 180) * 1e4) / 1e4,
     radius: Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, radius)),
   };
 };

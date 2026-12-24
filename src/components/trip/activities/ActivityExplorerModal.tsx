@@ -34,7 +34,12 @@ const ExplorerContent = ({ trip, onSuccess }: { trip: Trip; onSuccess: () => voi
   }
 
   return (
-    <Box style={{ position: 'absolute', inset: 0 }} data-testid="explorer-map" className={classes.explorer}>
+    <Box
+      style={{ position: 'absolute', inset: 0 }}
+      data-testid="explorer-map"
+      data-selected={state.selection ? true : undefined}
+      className={classes.explorer}
+    >
       {state.viewMoved && (
         <Button
           style={{
@@ -62,9 +67,17 @@ const ExplorerContent = ({ trip, onSuccess }: { trip: Trip; onSuccess: () => voi
       >
         <SurmaiTileLayer />
         <ZoomControl position="bottomright" />
-        <ExplorerView center={state.center} focus={state.focus} onMoved={state.onViewMoved} />
+        <ExplorerView center={state.center} selection={state.selection} onMoved={state.onViewMoved} />
         <TripEntryLayers tripId={trip.id} data={mapData} />
-        <POIMarkers places={state.places} addedIds={state.addedIds} savingId={state.savingId} onAdd={state.addPlace} />
+        <POIMarkers
+          places={state.places}
+          addedIds={state.addedIds}
+          savingId={state.savingId}
+          selection={state.selection}
+          onAdd={state.addPlace}
+          onSelect={state.select}
+          onDeselect={state.deselect}
+        />
       </MapContainer>
       <SearchPanel state={state} />
     </Box>

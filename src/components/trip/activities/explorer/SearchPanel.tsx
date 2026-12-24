@@ -55,7 +55,7 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
   }
 
   return (
-    <div className={classes.panel}>
+    <div className={classes.panel} data-explorer-panel>
       <div className={classes.grabber} aria-hidden />
       <Group p="sm" pb={0} justify="space-between">
         <Text fw={700} size="sm">
@@ -211,8 +211,9 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
                 place={place}
                 isAdded={state.addedIds.has(place.id)}
                 isSaving={state.savingId === place.id}
+                isSelected={state.selection?.place.id === place.id}
                 onAdd={state.addPlace}
-                onFocus={(p) => state.setFocus([p.latitude, p.longitude])}
+                onSelect={(p) => state.select(p, 'list')}
               />
             ))}
 

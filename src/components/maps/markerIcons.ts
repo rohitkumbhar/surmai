@@ -16,27 +16,30 @@ export const buildMarkerIcon = ({
   color,
   className,
   title,
+  size = 30,
 }: {
   key: string;
   icon: Icon;
   color: string;
   className: string;
   title?: string;
+  /** In pixels; the pin's point stays where it is */
+  size?: number;
 }): L.DivIcon => {
-  const cacheKey = `${key}|${color}|${className}|${title || ''}`;
+  const cacheKey = `${key}|${color}|${className}|${title || ''}|${size}`;
   const cached = cache.get(cacheKey);
   if (cached) {
     return cached;
   }
 
-  const svg = renderToStaticMarkup(createElement(icon, { size: 16, color: 'white', stroke: 2 }));
+  const svg = renderToStaticMarkup(createElement(icon, { size: Math.round(size * 0.53), color: 'white', stroke: 2 }));
   const label = title ? ` aria-label="${title.replace(/[<>&"]/g, '')}"` : '';
   const divIcon = L.divIcon({
     className: `surmai-map-marker ${className}`,
     html: `<div role="img"${label} style="
       background: ${color};
-      width: 30px;
-      height: 30px;
+      width: ${size}px;
+      height: ${size}px;
       border-radius: 50% 50% 50% 0;
       transform: rotate(-45deg);
       border: 2px solid white;
@@ -45,9 +48,9 @@ export const buildMarkerIcon = ({
       align-items: center;
       justify-content: center;
     "><div style="transform: rotate(45deg); display: flex;">${svg}</div></div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 30],
-    popupAnchor: [0, -28],
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size],
+    popupAnchor: [0, 2 - size],
   });
   cache.set(cacheKey, divIcon);
   return divIcon;
