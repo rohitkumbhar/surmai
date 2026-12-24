@@ -47,9 +47,43 @@ jobs:
           name: go-coverage
           path: backend/coverage.out
 
+  # The browser image has to be the same version as the Playwright in the lock
+  # file, or its browsers are not the ones the tests look for. Reading it here
+  # means an update of the package brings its image along.
+  playwright-version:
+    name: Playwright version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Read it from the lock file
+        id: read
+        run: |
+          version=$(sed -nE "s/^  '@playwright\/test@([0-9]+\.[0-9]+\.[0-9]+)':$/\1/p" pnpm-lock.yaml | sort -u)
+          if [ "$(echo "$version" | grep -c .)" != 1 ]; then
+            echo "::error::Expected one version of @playwright/test in pnpm-lock.yaml, found: ${version:-none}"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   e2e:
     name: End-to-end tests
+    needs: playwright-version
     runs-on: ubuntu-latest
+    # The suite takes about 13 minutes
+    timeout-minutes: 40
+    # Playwright's own image, with the browsers and the system libraries they
+    # need already in it. Installing those on the runner depends on Ubuntu's
+    # package mirror, which usually took half a minute and once took 30.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}
+      # 1001 owns the checkout and the home folder, and Firefox does not start
+      # in a home folder of someone else. Chromium needs more shared memory
+      # than a container gets by default.
+      options: --user 1001 --ipc=host
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -69,13 +103,6 @@ jobs:
           key: go-e2e-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
           restore-keys: |
             go-e2e-${{ runner.os }}-
-      # The browsers are deliberately not cached. Measured over six runs the
-      # install takes 23 to 32 seconds, and a cache hit still has to put the
-      # system libraries on a fresh runner, which is 18 of those seconds, so
-      # restoring 400MB saved about two seconds while competing with the Go
-      # caches for the repository's cache budget.
-      - name: Install browsers
-        run: pnpm exec playwright install --with-deps chromium firefox
       - name: Run the suite
         run: pnpm test:e2e
       - name: Upload the report
