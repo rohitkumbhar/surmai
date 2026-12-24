@@ -2,7 +2,13 @@ import { isoDay } from '@tests/e2e/fixtures/api';
 import { expect, test } from '@tests/e2e/fixtures/test';
 import { ViewTripPage } from '@tests/e2e/pages/ViewTrip/ViewTripPage';
 
-const jfk = { id: 'ap-jfk', name: 'John F Kennedy International', iataCode: 'JFK', latitude: '40.6398', longitude: '-73.7789' };
+const jfk = {
+  id: 'ap-jfk',
+  name: 'John F Kennedy International',
+  iataCode: 'JFK',
+  latitude: '40.6398',
+  longitude: '-73.7789',
+};
 const cdg = { id: 'ap-cdg', name: 'Charles de Gaulle', iataCode: 'CDG', latitude: 49.0128, longitude: 2.55 };
 
 test.describe('Trip map', () => {
@@ -83,5 +89,23 @@ test.describe('Trip map', () => {
 
     await expect(page.getByTestId('trip-map').locator('.leaflet-container')).toBeVisible();
     await expect(page.getByText('Add transportation, lodging or activities to see them on the map.')).toBeVisible();
+  });
+
+  // Until the map and the explorer are one, only servers that already have the explorer show them
+  test('is not there while the explorer is off', async ({ page, user, createTrip, signIn }) => {
+    await page.route('**/site-settings.json', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), placesExplorerEnabled: false } });
+    });
+    const trip = await createTrip({ name: 'No map yet', startDate: isoDay(1), endDate: isoDay(2) });
+
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+
+    // An old link to it opens the first tab
+    await expect(page.getByRole('tab', { name: 'Organization' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Notes' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Map' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Explore things to do' })).toHaveCount(0);
   });
 });
