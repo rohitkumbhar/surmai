@@ -14,6 +14,8 @@ import type { ComponentType } from 'react';
 export type PageSection<G extends string = string> = {
   /** The page's hash for this section: /settings#users */
   id: string;
+  /** Hashes that led here before the page was divided differently, so old links still work */
+  formerly?: string[];
   group?: G;
   icon: Icon;
   label: (t: TFunction) => string;
@@ -102,7 +104,9 @@ export const SectionedPage = ({
   const { isMobile } = useSurmaiContext();
   const { hash } = useLocation();
 
-  const requested = sections.find((section) => section.id === hash.slice(1));
+  const wanted = hash.slice(1);
+  const requested =
+    sections.find((section) => section.id === wanted) || sections.find((section) => section.formerly?.includes(wanted));
   // A wide screen always has a section open; a phone starts at the list
   const active = requested || (isMobile ? undefined : sections[0]);
   const Content = active?.component;

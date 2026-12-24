@@ -21,7 +21,7 @@ the mailbox's own address. In someone's personal inbox, most emails are not book
 
 This is **off** by default.
 
-1. Sign in as the administrator, open **Site Settings → Integrations** and turn on **Notifications on phones and
+1. Sign in as the administrator, open **Site Settings → Notifications** and turn on **Notifications on phones and
    computers**.
 2. Each user then opens **Profile → Notifications** on each device they want them on, turns on **Notifications on this
    device**, and picks what they are about. **Send a test** shows whether they arrive.
@@ -52,9 +52,9 @@ goes to everyone on the trip who has one. A traveler has an account when it uses
 This is **off** by default, because it uses paid lookups. To turn it on, you need a
 [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/) key:
 
-1. In **Site Settings → Integrations**, choose flightaware.com as the flight provider and enter the key.
+1. In **Site Settings → Flights**, choose flightaware.com as the flight provider and enter the key.
 2. Turn on **Tell people when their flight changes**, and set how many lookups a month it may use.
-3. Turn on **Notifications on phones and computers** on the same page.
+3. In **Site Settings → Notifications**, turn on **Notifications on phones and computers**.
 
 Surmai looks a flight up every hour from 24 hours before it leaves, every 10 minutes in the last 4 hours, and a few
 times around its landing. That is about 40 lookups for a flight on time, and more for one that is late. People on the

@@ -1,7 +1,7 @@
-import { Anchor, Button, Grid, NumberInput, PasswordInput, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Grid, NumberInput, PasswordInput, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
-import { IconDeviceFloppy } from '@tabler/icons-react';
+import { IconDeviceFloppy, IconSparkles } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 
 import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { getSettingsForKey, setSettingsForKey, testImapConnectivity, triggerImportBookingsJob } from '@src/lib/api';
+import { useAiProviderReady } from '@src/lib/hooks/useAiProviderReady.ts';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
 export type ImportBookingsConfiguration = {
@@ -29,6 +30,9 @@ export const ImportBookingsConfiguration = () => {
     queryKey: ['getSettingsForKey', settingsKey],
     queryFn: () => getSettingsForKey<ImportBookingsConfiguration>(settingsKey),
   });
+
+  // The model reads the emails, so without it there is nothing to turn on
+  const { ready: aiReady, isPending: aiPending } = useAiProviderReady();
 
   const [opened, { open: openForm, close: closeForm }] = useDisclosure(emailSyncConfig?.enabled);
 
@@ -107,6 +111,27 @@ export const ImportBookingsConfiguration = () => {
 
   return (
     <form onSubmit={form.onSubmit(handleSubmission)}>
+      {!aiPending && !aiReady && (
+        <Alert
+          color="orange"
+          variant="light"
+          mb="md"
+          icon={<IconSparkles size={18} />}
+          title={
+            emailSyncConfig?.enabled
+              ? t('email_import_paused', 'Email import is paused')
+              : t('email_import_needs_ai', 'Set up the AI provider first')
+          }
+        >
+          {t(
+            'email_import_needs_ai_desc',
+            'The AI provider reads the emails, so it has to be on, with an endpoint and a model. Until then no email is read or imported.'
+          )}{' '}
+          <Anchor component={Link} to="/settings#assistant" size="sm">
+            {t('email_import_open_ai', 'Open the AI provider')}
+          </Anchor>
+        </Alert>
+      )}
       <SettingCard
         title={t('enable_import_bookings', 'Import Bookings From Email')}
         description={
@@ -115,19 +140,23 @@ export const ImportBookingsConfiguration = () => {
               'enable_email_sync_description',
               'Configure the server and credentials of the monitored email address to import bookings. Once configured, Surmai will check unread emails every 15 minutes.'
             )}{' '}
-            {t('openai_endpoint_required', 'This also needs the AI provider above to be on.')}{' '}
             <Anchor component={Link} to="/settings/assistant-test" size="sm">
               {t('assistant_test_link', 'Test the assistant with an email, without importing anything')}
             </Anchor>
           </>
         }
         toggleKey={form.key('enabled')}
-        toggle={form.getInputProps('enabled', { type: 'checkbox' })}
+        toggle={{
+          ...form.getInputProps('enabled', { type: 'checkbox' }),
+          // One that is already on can still be turned off
+          disabled: !aiReady && !opened,
+        }}
         expanded={opened}
         actions={
           <>
             <Button
               variant={'outline'}
+              disabled={!aiReady || !emailSyncConfig?.enabled}
               onClick={() => {
                 triggerImportBookingsJob()
                   .then(() => {

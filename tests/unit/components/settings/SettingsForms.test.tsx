@@ -36,7 +36,7 @@ const { OpenAIEndpointConfiguration } = await import(
 const { ImportBookingsConfiguration } = await import(
   '@src/components/settings/ImportBookingsConfiguration.tsx'
 );
-const { MapSettings } = await import('@src/components/settings/MapSettings.tsx');
+const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 
 const renderSetting = (ui: ReactElement) =>
   render(
@@ -52,6 +52,19 @@ const renderSetting = (ui: ReactElement) =>
 // set showed blank fields for a saved-but-disabled setting, and turning it
 // back on wrote those blanks over the stored values.
 describe('Settings forms for a setting saved as disabled', () => {
+  const mailbox = {
+    enabled: false,
+    imapHost: 'imap.example.com',
+    imapPort: 993,
+    imapUser: 'bookings@example.com',
+    imapPassword: 'stored-imap-password',
+    filterEmailAddress: 'trips@example.com',
+  };
+  const storedWithAi = (provider: object, email: object) =>
+    vi
+      .mocked(api.getSettingsForKey)
+      .mockImplementation((async (key: string) => (key === 'openai_endpoint_config' ? provider : email)) as never);
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.setSettingsForKey).mockResolvedValue(undefined as never);
@@ -140,14 +153,7 @@ describe('Settings forms for a setting saved as disabled', () => {
   });
 
   it('keeps the stored mailbox credentials when booking import is re-enabled', async () => {
-    vi.mocked(api.getSettingsForKey).mockResolvedValue({
-      enabled: false,
-      imapHost: 'imap.example.com',
-      imapPort: 993,
-      imapUser: 'bookings@example.com',
-      imapPassword: 'stored-imap-password',
-      filterEmailAddress: 'trips@example.com',
-    } as never);
+    storedWithAi({ enabled: true, endpoint: 'http://ollama:11434/v1', model: 'gpt-oss:20b' }, mailbox);
 
     renderSetting(<ImportBookingsConfiguration />);
 
@@ -174,6 +180,28 @@ describe('Settings forms for a setting saved as disabled', () => {
         filterEmailAddress: 'trips@example.com',
       });
     });
+  });
+
+  it('does not turn booking import on without the AI provider', async () => {
+    storedWithAi({ enabled: false, endpoint: 'http://ollama:11434/v1', model: 'gpt-oss:20b' }, mailbox);
+    renderSetting(<ImportBookingsConfiguration />);
+
+    expect(await screen.findByText('Set up the AI provider first')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the AI provider' }).getAttribute('href')).toBe('/settings#assistant');
+    expect(screen.getByRole('switch')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import Bookings' })).toBeDisabled();
+  });
+
+  it('says that booking import is paused without the AI provider, and lets it be turned off', async () => {
+    storedWithAi({ enabled: true, endpoint: 'http://ollama:11434/v1', model: '' }, { ...mailbox, enabled: true });
+    renderSetting(<ImportBookingsConfiguration />);
+
+    expect(await screen.findByText('Email import is paused')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.setSettingsForKey).toHaveBeenCalledWith('email_sync_config', { ...mailbox, enabled: false })
+    );
   });
 
   it('leaves the form closed and empty when there is nothing stored', async () => {
@@ -207,7 +235,7 @@ describe('Map tile settings', () => {
   // A new server stores OpenStreetMap's tiles, which nobody has agreed to yet
   it('warns until an administrator saves the default on purpose', async () => {
     stored(openStreetMap);
-    renderSetting(<MapSettings />);
+    renderSetting(<MapTilesSettingsCard />);
 
     expect(await screen.findByText(warning)).toBeTruthy();
     stored({ ...openStreetMap, chosen: true });
@@ -219,7 +247,7 @@ describe('Map tile settings', () => {
 
   it('does not warn about a tile server of their own', async () => {
     stored({ url: 'https://tiles.example.org/{z}/{x}/{y}.png', attribution: '' });
-    renderSetting(<MapSettings />);
+    renderSetting(<MapTilesSettingsCard />);
 
     await screen.findByLabelText(/Tile URL template/);
     expect(screen.queryByText(warning)).toBeNull();

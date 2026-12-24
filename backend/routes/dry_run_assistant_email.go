@@ -10,7 +10,7 @@ import (
 )
 
 // AssistantNotConfigured is the message given when the dry run has no model to ask.
-const AssistantNotConfigured = "The AI assistant is not set up. Turn on the OpenAI compatible endpoint and give its URL and model under Settings → Assistant first."
+const AssistantNotConfigured = "The AI assistant is not set up. Turn on the OpenAI compatible endpoint and give its URL and model under Settings → AI provider first."
 
 // DryRunAssistantEmail runs a pasted email through the email import assistant
 // and returns what it would extract and save. It saves nothing.
@@ -26,8 +26,7 @@ func DryRunAssistantEmail(e *core.RequestEvent) error {
 		return e.BadRequestError("Paste an email to test.", nil)
 	}
 
-	config, err := settings.FetchAiConfig(e.App)
-	if err != nil || !config.Enabled || config.Model == "" {
+	if !settings.AssistantReady(e.App) {
 		return e.BadRequestError(AssistantNotConfigured, nil)
 	}
 

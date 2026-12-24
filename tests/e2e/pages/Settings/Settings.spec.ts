@@ -52,7 +52,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
+    await page.getByRole('link', { name: 'AI provider', exact: true }).click();
 
     await expect(page.getByLabel('Endpoint')).toHaveValue('https://ai.example.com/v1');
     await expect(page.getByLabel('Model')).toHaveValue('saved-model');
@@ -68,7 +68,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Integrations', exact: true }).click();
+    await page.getByRole('link', { name: 'Flights', exact: true }).click();
 
     await expect(page.getByLabel('API Key')).toHaveValue('saved-flight-key');
   });
@@ -90,7 +90,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Integrations', exact: true }).click();
+    await page.getByRole('link', { name: 'Flights', exact: true }).click();
     // By keyboard: the card is still sliding open, and a click could land where the switch no longer is
     await page.getByRole('switch', { name: 'Tell people when their flight changes' }).press('Space');
     await expect(page.getByLabel('Lookups a month')).toHaveValue('900');
@@ -182,9 +182,39 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
+    await page.getByRole('link', { name: 'Email import', exact: true }).click();
 
     await expect(page.getByLabel('IMAP Host')).toHaveValue('imap.example.com');
+  });
+
+  test('email import waits for the AI provider', async ({ page, user, api, signInAsSuperuser }) => {
+    const provider = { endpoint: 'https://ai.example.com/v1', apiKey: 'saved-key', model: 'saved-model' };
+    await api.writeSetting('openai_endpoint_config', { ...provider, enabled: false });
+    await api.writeSetting('email_sync_config', { enabled: false });
+
+    await signInAsSuperuser(page, user);
+    await page.goto('/settings#email-import');
+    const toggle = page.getByRole('switch', { name: 'Import Bookings From Email' });
+    await expect(page.getByText('Set up the AI provider first')).toBeVisible();
+    await expect(toggle).toBeDisabled();
+
+    // The way out of it: turn the provider on, and come back
+    await page.getByRole('link', { name: 'Open the AI provider' }).click();
+    await page.getByRole('switch', { name: 'Enable the AI provider' }).press('Space');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('link', { name: 'Email import', exact: true }).click();
+    await expect(toggle).toBeEnabled();
+    await expect(page.getByText('Set up the AI provider first')).toBeHidden();
+  });
+
+  test('a link to the old Integrations section still opens one of its parts', async ({
+    page,
+    user,
+    signInAsSuperuser,
+  }) => {
+    await signInAsSuperuser(page, user);
+    await page.goto('/settings#integrations');
+    await expect(page.getByRole('heading', { name: 'Flights', exact: true })).toBeVisible();
   });
 
   // The mail settings live in PocketBase's own settings rather than a record,
@@ -222,7 +252,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
+    await page.getByRole('link', { name: 'AI provider', exact: true }).click();
 
     await expect(page.getByLabel('Endpoint')).toHaveValue('https://ai.example.com/v1');
   });
@@ -244,7 +274,7 @@ test.describe('Settings', () => {
 
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Assistant', exact: true }).click();
+    await page.getByRole('link', { name: 'AI provider', exact: true }).click();
 
     await page.getByRole('button', { name: 'Test Prompt' }).click();
 

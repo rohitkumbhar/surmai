@@ -49,6 +49,13 @@ func FetchAiConfig(app core.App) (*bt.OpenAiEndpointConfig, error) {
 	return &config, nil
 }
 
+// AssistantReady tells whether the AI provider is on and has all it needs to
+// read an email. FetchAiConfig returns what is stored, on or off.
+func AssistantReady(app core.App) bool {
+	config, err := FetchAiConfig(app)
+	return err == nil && config.Enabled && config.Model != ""
+}
+
 func FetchFlightInfoProvider(app core.App) (*flights.FlightInfoProviderConfig, flights.DataProvider, error) {
 
 	configRecord, configError := app.FindRecordById("surmai_settings", "flight_info_provider")
