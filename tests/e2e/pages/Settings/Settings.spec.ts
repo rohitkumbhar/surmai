@@ -1,4 +1,9 @@
+import { createECDH, randomBytes } from 'node:crypto';
+
+import { unique } from '@tests/e2e/fixtures/api';
 import { expect, test } from '@tests/e2e/fixtures/test';
+
+const mockServices = process.env.MOCK_SERVICES_URL || 'http://127.0.0.1:8099';
 
 /**
  * The admin settings forms are populated from a query inside an effect, and
@@ -66,6 +71,103 @@ test.describe('Settings', () => {
     await page.getByRole('link', { name: 'Integrations', exact: true }).click();
 
     await expect(page.getByLabel('API Key')).toHaveValue('saved-flight-key');
+  });
+
+  test('tells people when their flight changes, once that is turned on', async ({
+    page,
+    request,
+    user,
+    api,
+    createTrip,
+    signInAsSuperuser,
+  }) => {
+    await api.writeSetting('flight_info_provider', {
+      enabled: true,
+      provider: 'flightaware',
+      apiKey: 'saved-flight-key',
+      baseUrl: `${mockServices}/aeroapi`,
+    });
+
+    await signInAsSuperuser(page, user);
+    await page.goto('/settings');
+    await page.getByRole('link', { name: 'Integrations', exact: true }).click();
+    // By keyboard: the card is still sliding open, and a click could land where the switch no longer is
+    await page.getByRole('switch', { name: 'Tell people when their flight changes' }).press('Space');
+    await expect(page.getByLabel('Lookups a month')).toHaveValue('900');
+    await expect(page.getByText(/\d+ used this month/)).toBeVisible();
+    await page.getByRole('button', { name: 'Save' }).first().click();
+    await expect
+      .poll(() => api.readSetting('flight_info_provider'))
+      .toMatchObject({ alerts: true, monthlyLookups: 900, baseUrl: `${mockServices}/aeroapi` });
+
+    // A phone of the user, and a flight of theirs in three hours that is late
+    const phone = createECDH('prime256v1');
+    const registered = await request.post('/api/surmai/push/devices', {
+      headers: { Authorization: user.token },
+      data: {
+        endpoint: `${mockServices}/push/${unique()}`,
+        keys: { p256dh: phone.generateKeys('base64url'), auth: randomBytes(16).toString('base64url') },
+        label: 'Phone',
+        muted: [],
+      },
+    });
+    expect(registered.ok()).toBe(true);
+    const minutes = (from: Date, count: number) => new Date(from.getTime() + count * 60_000);
+    const leaves = minutes(new Date(), 180);
+    leaves.setUTCSeconds(0, 0);
+    const airport = (code: string) => ({ code_iata: code, timezone: 'UTC' });
+    const number = `ZZ${Math.floor(Math.random() * 1_000_000)}`;
+    await request.put(`${mockServices}/aeroapi/flights/${number}`, {
+      data: {
+        scheduled_out: leaves.toISOString(),
+        estimated_out: minutes(leaves, 45).toISOString(),
+        departure_delay: 45 * 60,
+        gate_origin: 'B12',
+        terminal_origin: '2',
+        origin: airport('KEF'),
+        destination: airport('LHR'),
+      },
+    });
+    const trip = await createTrip({ name: 'Home from Iceland' });
+    const stored = (date: Date) => date.toISOString().replace('T', ' ');
+    await api.createRecord('transportations', {
+      trip: trip.id,
+      type: 'flight',
+      origin: 'KEF',
+      destination: 'LHR',
+      departureTime: stored(leaves),
+      arrivalTime: stored(minutes(leaves, 180)),
+      departureTimezone: 'UTC',
+      arrivalTimezone: 'UTC',
+      metadata: {
+        flightNumber: number,
+        origin: { iataCode: 'KEF', timezone: 'UTC' },
+        destination: { iataCode: 'LHR', timezone: 'UTC' },
+      },
+    });
+
+    // The job waits between lookups, so a flight left by a run that failed delays this one
+    await expect
+      .poll(
+        async () => {
+          await api.runJob('FollowFlightsJob');
+          const filter = `userId="${user.id}" && kind="flight_delayed"`;
+          return (await api.listRecords('notifications', { filter })).totalItems;
+        },
+        { timeout: 40_000 }
+      )
+      .toBe(1);
+
+    await page.goto('/profile#notifications');
+    await page.getByRole('button', { name: new RegExp(`${number} KEF → LHR is delayed`) }).click();
+    const clock = (date: Date) =>
+      date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace('\u202f', ' ');
+    await expect(
+      page.getByText(`Leaves ${clock(minutes(leaves, 45))} instead of ${clock(leaves)} · Gate B12 · Terminal 2`)
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Open trip' }).click();
+    await expect(page.locator('#app-header').getByText('Home from Iceland')).toBeVisible();
+    await api.deleteRecord('trips', trip.id);
   });
 
   test('the booking import settings show the saved mailbox', async ({ page, user, api, signInAsSuperuser }) => {

@@ -81,6 +81,36 @@ describe('Settings forms for a setting saved as disabled', () => {
     });
   });
 
+  it('turns flight notifications on without losing the rest of the setting', async () => {
+    vi.mocked(api.getSettingsForKey).mockImplementation(async (key: string) =>
+      key === 'flight_info_provider'
+        ? ({ enabled: true, provider: 'flightaware', apiKey: 'k', baseUrl: 'https://proxy.example' } as never)
+        : (undefined as never)
+    );
+
+    renderSetting(<FlightInfoProviderSettings />);
+
+    expect(await screen.findByDisplayValue('k')).toBeDefined();
+    expect(screen.queryByLabelText(/Lookups a month/)).toBeNull();
+    await userEvent.click(await screen.findByRole('switch', { name: /Tell people when their flight changes/ }));
+    const limit = screen.getByLabelText(/Lookups a month/);
+    expect(limit).toHaveProperty('value', '900');
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '2000');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(api.setSettingsForKey).toHaveBeenCalledWith('flight_info_provider', {
+        enabled: true,
+        provider: 'flightaware',
+        apiKey: 'k',
+        baseUrl: 'https://proxy.example',
+        alerts: true,
+        monthlyLookups: 2000,
+      });
+    });
+  });
+
   it('keeps the stored assistant endpoint when it is re-enabled', async () => {
     vi.mocked(api.getSettingsForKey).mockResolvedValue({
       enabled: false,

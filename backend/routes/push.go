@@ -13,14 +13,16 @@ import (
 type pushState struct {
 	Enabled bool `json:"enabled"`
 	// What a browser needs to subscribe; empty while notifications are off
-	PublicKey string           `json:"publicKey"`
-	Devices   []notices.Device `json:"devices"`
+	PublicKey string `json:"publicKey"`
+	// Whether this server tells people about changes to their flights
+	Flights bool             `json:"flights"`
+	Devices []notices.Device `json:"devices"`
 }
 
 // GetPush says whether this server sends notifications to devices, and which
 // of the user's get them.
 func GetPush(e *core.RequestEvent) error {
-	state := pushState{Enabled: settings.FetchPushSettings(e.App).Enabled}
+	state := pushState{Enabled: settings.FetchPushSettings(e.App).Enabled, Flights: settings.FlightAlertsOn(e.App)}
 	devices, err := notices.Devices(e.App, e.Auth.Id)
 	if err != nil {
 		return e.InternalServerError("Could not read your devices", err)

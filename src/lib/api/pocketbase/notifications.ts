@@ -5,6 +5,8 @@ import type { Notification, Announcement } from '@src/types/notifications';
 export const listNotifications = async () => {
   return await pb.collection('notifications').getFullList<Notification>({
     sort: '-created',
+    // The server removes those that are over once a day, which is late for a flight
+    filter: 'expiry = "" || expiry > @now',
   });
 };
 

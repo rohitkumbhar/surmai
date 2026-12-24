@@ -115,13 +115,16 @@ func TestSend(t *testing.T) {
 
 	sender := Sender{Identity: *identity, Contact: "https://trips.example.com", Extra: []string{service.URL}}
 	to := Subscription{Endpoint: service.URL + "/send/abc", Keys: receiver.keys()}
-	if err := sender.Send(context.Background(), to, []byte(`{"title":"Hello"}`), 90*time.Minute); err != nil {
+	if err := sender.Send(context.Background(), to, Message{Content: []byte(`{"title":"Hello"}`), TTL: 90 * time.Minute, Topic: "flight-1", Urgent: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := receiver.decrypt(t, body); got != `{"title":"Hello"}` {
 		t.Errorf("the browser reads %q", got)
 	}
 	if received.Header.Get("TTL") != "5400" || received.Header.Get("Content-Encoding") != "aes128gcm" {
+		t.Errorf("headers = %v", received.Header)
+	}
+	if received.Header.Get("Topic") != "flight-1" || received.Header.Get("Urgency") != "high" {
 		t.Errorf("headers = %v", received.Header)
 	}
 
@@ -159,17 +162,23 @@ func TestSend(t *testing.T) {
 		http.StatusFound:               func(err error) bool { return !Temporary(err) && strings.Contains(err.Error(), "302") },
 	} {
 		status = code
-		if err := sender.Send(context.Background(), to, []byte("x"), time.Minute); err == nil || !check(err) {
+		if err := sender.Send(context.Background(), to, Message{Content: []byte("x"), TTL: time.Minute}); err == nil || !check(err) {
 			t.Errorf("a %d gives %v", code, err)
 		}
 	}
 
+	status = http.StatusCreated
+	if err := sender.Send(context.Background(), to, Message{Content: []byte("x"), TTL: time.Minute}); err != nil ||
+		len(received.Header.Values("Topic"))+len(received.Header.Values("Urgency")) != 0 {
+		t.Errorf("without a topic: %v, headers = %v", err, received.Header)
+	}
+
 	service.Close()
-	err = sender.Send(context.Background(), to, []byte("x"), time.Minute)
+	err = sender.Send(context.Background(), to, Message{Content: []byte("x"), TTL: time.Minute})
 	if !Temporary(err) || strings.Contains(err.Error(), "/send/abc") {
 		t.Errorf("without a push service: %v", err)
 	}
-	if err := sender.Send(context.Background(), to, make([]byte, MaxPayload+1), time.Minute); err == nil {
+	if err := sender.Send(context.Background(), to, Message{Content: make([]byte, MaxPayload+1), TTL: time.Minute}); err == nil {
 		t.Error("a message that is too long was sent")
 	}
 }

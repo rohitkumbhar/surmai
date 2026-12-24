@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
+import utc from 'dayjs/plugin/utc';
 import i18next from 'i18next';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -10,6 +11,7 @@ import { noticeLink, noticeText, testNoticeText } from '@src/lib/notices.ts';
 import type { Notification } from '@src/types/notifications.ts';
 
 dayjs.extend(localizedFormat);
+dayjs.extend(utc);
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const texts = (language: string) => JSON.parse(read(`public/locales/${language}/translation.json`)) as object;
@@ -57,6 +59,14 @@ const english = { '/locales/en-US/translation.json': texts('en-US') };
 const notice = (kind: string, data: Record<string, unknown> = {}, fields: Partial<Notification> = {}) =>
   ({ id: 'n1', kind, data, subject: 'Saved title', text: 'Saved text', message: '', ...fields }) as Notification;
 
+const flight = {
+  flight: 'BA178 JFK → LHR',
+  time: '2027-01-10T14:05',
+  booked: '2027-01-10T13:20',
+  gate: 'B1',
+  terminal: '4',
+};
+
 const examples = [
   notice('invitation', { person: 'Ada', trip: 'Lisbon' }),
   notice('invitation_accepted', { person: 'Ada', trip: 'Lisbon' }),
@@ -69,6 +79,16 @@ const examples = [
   notice('import_failed'),
   notice('import_empty'),
   notice('announcement'),
+  notice('flight_delayed', { ...flight, parts: ['leaves_late', 'gate', 'terminal'] }),
+  notice('flight_on_time', { ...flight, parts: ['leaves', 'gate'] }),
+  notice('flight_gate', { ...flight, parts: ['leaves', 'terminal'] }),
+  notice('flight_gate_changed', { ...flight, parts: ['leaves_late'] }),
+  notice('flight_terminal_changed', { ...flight, parts: ['leaves', 'gate'] }),
+  notice('flight_reinstated', { ...flight, parts: ['leaves'] }),
+  notice('flight_baggage', { flight: flight.flight, claim: '6', terminal: '5', parts: ['terminal'] }),
+  notice('flight_baggage', { flight: flight.flight, claim: '6', parts: [] }, { text: '' }),
+  notice('flight_cancelled', { flight: flight.flight }),
+  notice('flight_diverted', { flight: flight.flight }),
 ];
 
 describe('the texts of notifications', () => {
@@ -108,18 +128,36 @@ describe('the texts of notifications', () => {
     expect(text(5).text).toContain('Feb 3, 2027 to Feb 5, 2027');
   });
 
+  it('say where a flight stands, on the clock at the airport', async () => {
+    const delayed = examples.find((example) => example.kind === 'flight_delayed')!;
+    const worker = startWorker(english);
+    for (const [clock, format, text] of [
+      [undefined, undefined, 'Leaves 2:05 PM instead of 1:20 PM · Gate B1 · Terminal 4'],
+      ['12', 'h:mm A', 'Leaves 2:05 PM instead of 1:20 PM · Gate B1 · Terminal 4'],
+      ['24', 'HH:mm', 'Leaves 14:05 instead of 13:20 · Gate B1 · Terminal 4'],
+    ]) {
+      expect(noticeText(t.t, delayed, format)).toEqual({ title: 'BA178 JFK → LHR is delayed', text });
+      await worker.receive({ kind: delayed.kind, data: delayed.data, title: 'x', body: 'y', lang: 'en-US', clock });
+      expect(worker.shown()).toEqual(['BA178 JFK → LHR is delayed', expect.objectContaining({ body: text })]);
+    }
+    const early = { ...delayed, data: { ...delayed.data, booked: '2027-01-10T00:05' } };
+    expect(noticeText(t.t, early, 'HH:mm').text).toContain('instead of 00:05');
+    await worker.receive({ kind: early.kind, data: early.data, title: 'x', body: 'y', lang: 'en-US', clock: '24' });
+    expect(worker.shown()[1].body).toContain('instead of 00:05');
+  });
+
   it('cover every kind the server sends', () => {
     const kinds = [...read('backend/notices/notices.go').matchAll(/^\t[A-Z]\w+ += "([a-z_]+)"$/gm)].map(
       ([, kind]) => kind
     );
     expect(kinds.length).toBeGreaterThan(8);
     const known = new Set(examples.map((example) => example.kind));
-    const groups = ['announcements', 'invitations', 'imports'];
+    const groups = ['announcements', 'invitations', 'imports', 'flights'];
     expect(kinds.filter((kind) => !groups.includes(kind) && !known.has(kind))).toEqual([]);
   });
 
   it('are left as they were saved for a kind this version does not know', () => {
-    expect(noticeText(t.t, notice('flight_gate'))).toEqual({ title: 'Saved title', text: 'Saved text' });
+    expect(noticeText(t.t, notice('train_platform'))).toEqual({ title: 'Saved title', text: 'Saved text' });
     expect(noticeText(t.t, notice('', {}, { message: 'Longer' }))).toEqual({ title: 'Saved title', text: 'Longer' });
   });
 });
@@ -152,6 +190,27 @@ describe('the service worker', () => {
     const worker = startWorker({});
     await worker.receive(message);
     expect(worker.shown()).toEqual([message.title, expect.objectContaining({ body: message.body })]);
+
+    // Nor half of one, when only a part of the text is missing
+    const partly = startWorker({
+      '/locales/de-DE/translation.json': { notice_flight_gate: '{{flight}}: Gate {{gate}}', flight_status_leaves: 'x' },
+    });
+    await partly.receive({
+      ...message,
+      kind: 'flight_gate',
+      lang: 'de-DE',
+      data: { flight: 'BA178', gate: 'B1', parts: ['leaves', 'terminal'] },
+    });
+    expect(partly.shown()).toEqual(['BA178: Gate B1', expect.objectContaining({ body: message.body })]);
+  });
+
+  it('makes itself heard again when newer news takes the place of old', async () => {
+    const worker = startWorker(english);
+    await worker.receive({ ...message, tag: 'flight-1' });
+    expect(worker.shown()[1]).toMatchObject({ tag: 'flight-1', renotify: true });
+    // A browser refuses to do that for one without a tag
+    await worker.receiveNothing();
+    expect(worker.shown()[1]).toMatchObject({ renotify: false });
   });
 
   it('always shows something, or the browser would stop delivering', async () => {

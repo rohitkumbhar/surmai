@@ -4,13 +4,16 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { listNotifications, markNotificationAsRead, markNotificationsAsRead } from '@src/lib/api';
 import { noticeLink, noticeText } from '@src/lib/notices.ts';
+import { getFormatTimeString } from '@src/lib/time.ts';
 
 import type { Notification } from '@src/types/notifications';
 
 export const UserNotifications = () => {
   const { t } = useTranslation();
+  const { user } = useCurrentUser();
   const queryClient = useQueryClient();
 
   const { data: notifications = [] } = useQuery<Notification[]>({
@@ -47,7 +50,7 @@ export const UserNotifications = () => {
       )}
       <Accordion onChange={handleToggle}>
         {notifications.map((notification) => {
-          const { title, text } = noticeText(t, notification);
+          const { title, text } = noticeText(t, notification, getFormatTimeString(user));
           const link = noticeLink(notification);
           const email = notification.data?.email;
           return (
@@ -86,7 +89,7 @@ export const UserNotifications = () => {
                         : t('open_trip', 'Open trip')}
                     </Button>
                   )}
-                  {notification.expiry && (
+                  {notification.expiry && !notification.kind?.startsWith('flight_') && (
                     <Text size="xs" c="dimmed">
                       {t('expires_at', 'Expires at')}: {dayjs(notification.expiry).format('LLL')}
                     </Text>

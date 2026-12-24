@@ -64,7 +64,7 @@ const profileSections: PageSection[] = [
     id: 'notifications',
     icon: IconBell,
     label: (t) => t('notifications', 'Notifications'),
-    description: (t) => t('notifications_section_about', 'Invitations, imported bookings and announcements'),
+    description: (t) => t('notifications_section_about', 'Invitations, flight changes, imported bookings and announcements'),
     component: () => (
       <Stack>
         <PushSettings />

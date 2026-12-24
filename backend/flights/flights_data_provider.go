@@ -27,4 +27,10 @@ type FlightInfoProviderConfig struct {
 	// BaseUrl points the provider at a different address, for a proxy or a
 	// test server. Empty means the provider's own public API.
 	BaseUrl string `json:"baseUrl"`
+
+	// Alerts tells people about changes to their flights, which takes lookups
+	// nobody asked for. MonthlyLookups ends that for the month; 0 means the
+	// default.
+	Alerts         bool `json:"alerts"`
+	MonthlyLookups int  `json:"monthlyLookups"`
 }

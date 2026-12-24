@@ -4,6 +4,8 @@ import (
 	"backend/settings"
 	"backend/webpush"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -50,7 +52,10 @@ type message struct {
 	Body  string         `json:"body,omitempty"`
 	Data  map[string]any `json:"data,omitempty"`
 	Url   string         `json:"url"`
-	Tag   string         `json:"tag"`
+	// Tag replaces a notification with the same tag that still shows
+	Tag string `json:"tag"`
+	// Clock is "12" or "24" when the user chose how times are shown
+	Clock string `json:"clock,omitempty"`
 }
 
 // shorten keeps a message within what push services take.
@@ -79,6 +84,14 @@ func messageFor(notice, user *core.Record) message {
 	if link == "" {
 		link = notificationsPage
 	}
+	tag := notice.GetString("key")
+	if tag == "" {
+		tag = notice.Id
+	}
+	clock := user.GetString("timeFormat")
+	if clock != "12" && clock != "24" {
+		clock = ""
+	}
 	return message{
 		Id:    notice.Id,
 		Kind:  notice.GetString("kind"),
@@ -87,8 +100,28 @@ func messageFor(notice, user *core.Record) message {
 		Body:  shorten(body, 300),
 		Data:  data,
 		Url:   link,
-		Tag:   notice.Id,
+		Tag:   tag,
+		Clock: clock,
 	}
+}
+
+// topicOf names a notice to the push service, which gets to see it, in a way
+// that says nothing about it.
+func topicOf(tag string) string {
+	sum := sha256.Sum256([]byte(tag))
+	return base64.RawURLEncoding.EncodeToString(sum[:])[:32]
+}
+
+// Reaches reports whether a notice of this kind would go to a device of the
+// user.
+func Reaches(app core.App, userId, kind string) bool {
+	if !settings.FetchPushSettings(app).Enabled {
+		return false
+	}
+	devices, err := devicesOf(app, userId)
+	return err == nil && slices.ContainsFunc(devices, func(device *core.Record) bool {
+		return !slices.Contains(mutedOf(device), groups[kind])
+	})
 }
 
 // push sends a saved notice to the devices of its user that want its kind.
@@ -143,6 +176,9 @@ func deliver(app core.App, device *core.Record, content message, ttl time.Durati
 			return
 		}
 		time.Sleep(retryAfter[attempt])
+		if _, err := app.FindRecordById(collectionName, content.Id); err != nil {
+			return // Newer news took its place, or it was removed
+		}
 	}
 }
 
@@ -163,7 +199,12 @@ func sendTo(app core.App, device *core.Record, content message, ttl time.Duratio
 	return sender.Send(context.Background(), webpush.Subscription{
 		Endpoint: device.GetString("endpoint"),
 		Keys:     webpush.Keys{P256dh: device.GetString("p256dh"), Auth: device.GetString("auth")},
-	}, encoded, ttl)
+	}, webpush.Message{
+		Content: encoded,
+		TTL:     ttl,
+		Topic:   topicOf(content.Tag),
+		Urgent:  groups[content.Kind] == GroupFlights,
+	})
 }
 
 // contact is this server's own address. It is not a person's: the push
@@ -260,7 +301,7 @@ func Register(app core.App, userId string, subscription webpush.Subscription, la
 		return nil, errors.Join(ErrInvalidDevice, err)
 	}
 	known := []string{}
-	for _, group := range []string{GroupAnnouncements, GroupInvitations, GroupImports} {
+	for _, group := range []string{GroupAnnouncements, GroupInvitations, GroupImports, GroupFlights} {
 		if slices.Contains(muted, group) {
 			known = append(known, group)
 		}
