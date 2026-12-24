@@ -81,6 +81,11 @@ test.describe('Settings', () => {
     createTrip,
     signInAsSuperuser,
   }) => {
+    // The job waits between lookups, so flights left by a run that failed would delay this one
+    const left = await api.listRecords('transportations', { filter: 'metadata.flightNumber ~ "ZZ%"' });
+    for (const flight of left.items) {
+      await api.deleteRecord('transportations', String(flight.id));
+    }
     await api.writeSetting('flight_info_provider', {
       enabled: true,
       provider: 'flightaware',
@@ -146,7 +151,6 @@ test.describe('Settings', () => {
       },
     });
 
-    // The job waits between lookups, so a flight left by a run that failed delays this one
     await expect
       .poll(
         async () => {
