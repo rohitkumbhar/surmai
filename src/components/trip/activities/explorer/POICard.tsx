@@ -31,6 +31,11 @@ export const POICard = ({
         <Text className={classes.resultName} lineClamp={1}>
           {place.name}
         </Text>
+        {place.nameEn && (
+          <Text size="xs" lineClamp={1}>
+            {place.nameEn}
+          </Text>
+        )}
         <Group gap={6} wrap="nowrap" mt={2}>
           <Badge size="xs" variant="light" color={info.color} style={{ flex: 'none' }}>
             {humanizeKind(place.kind) || t(info.labelKey, info.label)}

@@ -42,7 +42,7 @@ export const ExplorerView = ({
   useEffect(() => {
     if (lat !== undefined && lng !== undefined) {
       ownMove();
-      map.setView([lat, lng], 14, { animate: false });
+      map.setView([lat, lng], 13, { animate: false });
     }
      
   }, [lat, lng, map]);

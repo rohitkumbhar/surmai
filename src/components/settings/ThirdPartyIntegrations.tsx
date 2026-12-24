@@ -3,7 +3,8 @@ import { IconAlien } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { FlightInfoProviderSettings } from '@src/components/settings/FlightInfoProviderSettings.tsx';
-import { MapTilesSettingsCard, PlacesExplorerSettingsCard } from '@src/components/settings/MapSettings.tsx';
+import { MapTilesSettingsCard } from '@src/components/settings/MapSettings.tsx';
+import { PlacesExplorerSettingsCard } from '@src/components/settings/PlacesExplorerSettings.tsx';
 
 import type { ReactNode } from 'react';
 

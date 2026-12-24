@@ -5,6 +5,7 @@ import {
   Box,
   Group,
   Loader,
+  MultiSelect,
   ScrollArea,
   Select,
   Stack,
@@ -18,7 +19,6 @@ import { IconAdjustments, IconMapPin, IconSearch, IconX } from '@tabler/icons-re
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { CATEGORIES } from '@src/components/trip/activities/explorer/categories.ts';
 import classes from '@src/components/trip/activities/explorer/Explorer.module.css';
 import { POICard } from '@src/components/trip/activities/explorer/POICard.tsx';
 
@@ -119,7 +119,7 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
       <Box p="sm">
         <div className={classes.sectionLabel}>{t('explorer_categories', 'Categories')}</div>
         <div className={classes.categories}>
-          {CATEGORIES.map((category) => {
+          {state.offered.map((category) => {
             const active = state.categories.includes(category.value);
             const CategoryIcon = category.icon;
             return (
@@ -135,6 +135,24 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
             );
           })}
         </div>
+        {state.active.length > 0 && (
+          <MultiSelect
+            mt="xs"
+            size="sm"
+            aria-label={t('explorer_narrow', 'Only show')}
+            placeholder={state.kinds.length ? undefined : t('explorer_narrow_placeholder', 'Only show… museums, beaches')}
+            data={state.active.map((category) => ({
+              group: t(category.labelKey, category.label),
+              items: category.kinds.map((kind) => ({ value: kind.value, label: t(kind.labelKey, kind.label) })),
+            }))}
+            value={state.kinds}
+            onChange={state.setKinds}
+            clearable
+            searchable
+            hidePickedOptions
+            comboboxProps={{ zIndex: 1100 }}
+          />
+        )}
       </Box>
 
       <ScrollArea flex={1} offsetScrollbars type="auto" px="sm" py="xs" className={classes.results}>
@@ -151,6 +169,32 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
           {!state.isFetching && state.error && (
             <Alert color="red" variant="light" title={t('explorer_error', 'Could not load places')}>
               {t('explorer_error_desc', 'The places service did not answer. Try again in a moment.')}
+            </Alert>
+          )}
+
+          {!state.isFetching && state.preparing && !state.failing && (
+            <Group gap="xs" py="xs" wrap="nowrap" role="status">
+              <Loader size="xs" />
+              <Text size="sm" c="dimmed">
+                {state.destination && !state.movedAway
+                  ? t('explorer_preparing', 'Getting places for {{name}}…', { name: state.destination.name })
+                  : t('explorer_preparing_area', 'Getting places for this area…')}
+              </Text>
+            </Group>
+          )}
+
+          {!state.isFetching && state.failing && (
+            <Alert color="orange" variant="light" title={t('explorer_failing', 'Places are not here yet')}>
+              {t('explorer_failing_desc', 'The places server is not answering. Surmai keeps trying.')}
+            </Alert>
+          )}
+
+          {!state.isFetching && state.uncovered && (
+            <Alert color="yellow" variant="light" title={t('explorer_uncovered', 'No places for this area')}>
+              {t(
+                'explorer_uncovered_desc',
+                'The Gazetteer this server uses does not cover it. An administrator can add the area there.'
+              )}
             </Alert>
           )}
 
@@ -172,7 +216,7 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
               />
             ))}
 
-          {!state.isFetching && !state.error && state.places.length === 0 && (
+          {!state.isFetching && !state.error && !state.preparing && !state.uncovered && state.places.length === 0 && (
             <Stack align="center" py="xl" gap="sm">
               <ThemeIcon size={48} radius="xl" variant="light" color="gray">
                 <IconSearch size={24} />

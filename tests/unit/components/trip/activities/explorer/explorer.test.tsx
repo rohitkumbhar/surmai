@@ -78,7 +78,7 @@ describe('explorer helpers', () => {
       longitude: 12.4964,
       radius: 1400,
     });
-    expect(areaForView([41.9, 12.5], [43, 14]).radius).toBe(MAX_RADIUS);
+    expect(areaForView([41.9, 12.5], [45, 16]).radius).toBe(MAX_RADIUS);
     expect(areaForView([41.9, 12.5], [41.9, 12.5]).radius).toBe(MIN_RADIUS);
   });
 
@@ -119,7 +119,7 @@ describe('useExplorerState', () => {
   beforeEach(() => {
     explorePlaces.mockReset().mockImplementation(async (_tripId: string, search: { categories: string[] }) => {
       const category = search.categories[0];
-      return [colosseum, trattoria].filter((place) => place.category === category);
+      return { places: [colosseum, trattoria].filter((place) => place.category === category) };
     });
     listActivities.mockReset().mockResolvedValue([]);
     saveActivity.mockReset().mockResolvedValue({});
@@ -137,8 +137,9 @@ describe('useExplorerState', () => {
       ['outdoors'],
     ]);
     expect(explorePlaces).toHaveBeenCalledWith('trip1', {
-      area: { destinationId: 'rome', radius: 1500 },
+      area: { destinationId: 'rome', radius: 5000 },
       categories: ['attractions'],
+      kinds: [],
       name: '',
     });
     expect(result.current.center).toEqual([41.9028, 12.4964]);
@@ -167,9 +168,33 @@ describe('useExplorerState', () => {
     expect(explorePlaces).toHaveBeenCalledWith('trip1', {
       area: { latitude: 41.89, longitude: 12.49, radius: 2000 },
       categories: ['attractions'],
+      kinds: [],
       name: 'Colosseo',
     });
     expect(result.current.viewMoved).toBe(false);
+  });
+
+  it('shows only the kinds that were chosen', async () => {
+    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(3));
+
+    act(() => result.current.setKinds(['history']));
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(4));
+    expect(explorePlaces.mock.lastCall![1]).toMatchObject({ categories: ['attractions'], kinds: ['history'] });
+
+    // Without its category a kind means nothing
+    act(() => result.current.toggleCategory('attractions'));
+    expect(result.current.kinds).toEqual([]);
+  });
+
+  it('asks again while the server is getting the places', async () => {
+    explorePlaces.mockResolvedValueOnce({ places: [], preparing: true });
+    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+
+    await waitFor(() => expect(result.current.preparing).toBe(true));
+    expect(result.current.isFetching).toBe(false);
+    await waitFor(() => expect(result.current.preparing).toBe(false), { timeout: 4000 });
+    expect(explorePlaces).toHaveBeenCalledTimes(4);
   });
 
   it('adds a place to the trip and marks it added', async () => {

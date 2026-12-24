@@ -30,6 +30,9 @@ WORKDIR /build
 # Copy the go.mod and go.sum files to the /build directory
 COPY backend/go.mod .
 COPY backend/go.sum .
+# The backend shares the file format of the explorer's places with Gazetteer,
+# and finds it at ../gazetteer
+COPY gazetteer /gazetteer
 RUN go mod download
 
 COPY backend .

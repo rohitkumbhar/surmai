@@ -55,7 +55,7 @@ const ExplorerContent = ({ trip, onSuccess }: { trip: Trip; onSuccess: () => voi
       )}
       <MapContainer
         center={state.center}
-        zoom={14}
+        zoom={13}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom={true}
         zoomControl={false}

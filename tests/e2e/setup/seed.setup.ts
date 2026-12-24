@@ -41,7 +41,8 @@ setup('seed the test backend', async ({ request, baseURL }) => {
   });
   await api.writeSetting('places_explorer', {
     enabled: true,
-    overpassUrl: `${mockServices}/overpass/api/interpreter`,
+    source: 'gazetteer',
+    gazetteerUrl: `${mockServices}/gazetteer`,
   });
 
   // On for every test, sending to the mock server only. Nothing is sent until a

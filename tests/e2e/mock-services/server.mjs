@@ -7,12 +7,14 @@
  *   /openai   an OpenAI compatible Responses API, for the assistant
  *   /rates    the exchange rate API
  *   /tiles    map tiles, every one the same blank square
- *   /overpass the Overpass API, for the destination explorer
+ *   /gazetteer the files of the destination explorer
  *   /push     a browser maker's push service, which keeps what it is sent
  *
  * Responses are canned. Add a route rather than reaching for the real service.
  */
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
+import { gzipSync } from 'node:zlib';
 
 const port = Number(process.env.MOCK_SERVICES_PORT || 8099);
 
@@ -78,14 +80,21 @@ const responsesReply = (text) => ({
   ],
 });
 
-// What the destination explorer finds, wherever it looks. The queries it was
-// sent are kept, so a test can check what the backend asked for.
-const overpassElements = [
-  { type: 'way', id: 1001, center: { lat: 48.8606, lon: 2.3376 }, tags: { name: 'Louvre Museum', tourism: 'museum', 'addr:street': 'Rue de Rivoli', 'addr:city': 'Paris' } },
-  { type: 'node', id: 1002, lat: 48.8584, lon: 2.2945, tags: { name: 'Eiffel Tower', tourism: 'attraction' } },
-  { type: 'way', id: 1003, center: { lat: 48.8462, lon: 2.3372 }, tags: { name: 'Jardin du Luxembourg', leisure: 'garden' } },
-  { type: 'node', id: 1004, lat: 48.854, lon: 2.3325, tags: { name: 'Café de Flore', amenity: 'cafe' } },
+// What the destination explorer finds in Paris: the file of one map square, and
+// the index that names it by a fingerprint of its content. The fields of a place
+// are in alphabetical order, as Gazetteer writes them. See gazetteer/squares.
+const pois = [
+  { address: 'Rue de Rivoli, Paris', fame: 7, id: 'relation/1001', lat: 48.8606, lon: 2.3376, name: 'Louvre Museum', tags: ['tourism=attraction', 'tourism=museum'] },
+  { fame: 8, id: 'way/1002', lat: 48.8584, lon: 2.2945, name: 'Tour Eiffel', nameEn: 'Eiffel Tower', tags: ['tourism=attraction'] },
+  { id: 'way/1003', lat: 48.8462, lon: 2.3372, name: 'Jardin du Luxembourg', tags: ['leisure=garden'] },
+  { id: 'node/1004', lat: 48.854, lon: 2.3325, name: 'Café de Flore', tags: ['amenity=cafe'] },
 ];
+const fingerprint = createHash('sha256').update(JSON.stringify(pois)).digest('hex').slice(0, 12);
+const updated = '2026-12-20T00:00:00Z';
+const gazetteer = {
+  '/gazetteer/v1/index.json.gz': { version: 1, updated, areas: ['planet'], tags: [], squares: { '48.5_2.0': fingerprint } },
+  [`/gazetteer/v1/squares/48.5_2.0.${fingerprint}.json.gz`]: { version: 1, square: '48.5_2.0', updated, pois },
+};
 
 // A 1x1 light grey PNG, served for every map tile.
 const blankTile = Buffer.from(
@@ -159,12 +168,9 @@ const server = createServer(async (request, response) => {
     return response.end(blankTile);
   }
 
-  if (url.pathname === '/overpass/api/interpreter' && request.method === 'POST') {
-    const query = new URLSearchParams(await readBody(request)).get('data') || '';
-    if (!query.startsWith('[out:json][timeout:')) {
-      return json(response, 400, { error: 'not a query the backend builds' });
-    }
-    return json(response, 200, { elements: overpassElements });
+  if (gazetteer[url.pathname]) {
+    response.writeHead(200, { 'Content-Type': 'application/gzip' });
+    return response.end(gzipSync(JSON.stringify(gazetteer[url.pathname])));
   }
 
   if (/^\/push\/[\w-]+$/.test(url.pathname)) {

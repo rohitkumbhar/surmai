@@ -7,9 +7,9 @@ export type CategoryKey = (typeof CATEGORY_KEYS)[number];
 
 /** The server refuses circles outside these, in meters. */
 export const MIN_RADIUS = 100;
-export const MAX_RADIUS = 10000;
-/** Around a destination: a city center, walkable, and quick for Overpass to answer */
-export const DEFAULT_RADIUS = 1500;
+export const MAX_RADIUS = 50000;
+/** Around a destination: most of what a large city is known for */
+export const DEFAULT_RADIUS = 5000;
 
 const EARTH_RADIUS = 6371008.8;
 

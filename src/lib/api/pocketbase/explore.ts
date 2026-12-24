@@ -1,10 +1,12 @@
-import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
+import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
 
 /** One thing to do, as the server trimmed it from OpenStreetMap. */
 export type ExplorePlace = {
   /** The OpenStreetMap element, such as node/123 */
   id: string;
   name: string;
+  /** The English name, when it is another one */
+  nameEn?: string;
   category: string;
   /** The tag value that matched, such as museum */
   kind: string;
@@ -14,6 +16,8 @@ export type ExplorePlace = {
   website?: string;
   phone?: string;
   openingHours?: string;
+  /** Grows with how well-known it is */
+  fame?: number;
 };
 
 /** Around one of the trip's destinations, or around a point */
@@ -23,18 +27,46 @@ export type ExploreArea = { destinationId: string; radius?: number } | ExplorePo
 export type ExploreSearch = {
   area: ExploreArea;
   categories: string[];
+  /** Narrows the categories, such as to museums */
+  kinds?: string[];
   name?: string;
 };
 
-/**
- * Finds things to do around a trip destination or a point. The server builds
- * the Overpass query from these fields; nothing here is passed to Overpass as is.
- */
-export const explorePlaces = async (tripId: string, search: ExploreSearch): Promise<ExplorePlace[]> => {
-  const response = await pb.send<{ places: ExplorePlace[] }>(`/api/surmai/trip/${tripId}/explore-places`, {
+export type ExploreResult = {
+  places: ExplorePlace[];
+  /** The server is still getting places for this area, so there is more to come */
+  preparing?: boolean;
+  /** Where the server gets them from does not answer; it keeps trying */
+  failing?: boolean;
+  /** The server's source has nothing on this part of the world */
+  uncovered?: boolean;
+};
+
+/** Finds things to do around a trip destination or a point, among the places the server keeps. */
+export const explorePlaces = async (tripId: string, search: ExploreSearch): Promise<ExploreResult> => {
+  const response = await pb.send<ExploreResult>(`/api/surmai/trip/${tripId}/explore-places`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...search.area, categories: search.categories, name: search.name || '' }),
+    body: JSON.stringify({
+      ...search.area,
+      categories: search.categories,
+      kinds: search.kinds || [],
+      name: search.name || '',
+    }),
   });
-  return response.places || [];
+  return { ...response, places: response.places || [] };
 };
+
+export type PlacesExplorerStatus = {
+  squares: number;
+  waiting: number;
+  places: number;
+  bytes: number;
+  updated?: string;
+  areas?: string[];
+  error?: string;
+};
+
+/** For administrators: how many places the server has, and whether its source answers */
+export const getPlacesExplorerStatus = () =>
+  pbAdmin.send<PlacesExplorerStatus>('/api/surmai/settings/places-explorer', { method: 'GET' });

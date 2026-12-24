@@ -39,6 +39,11 @@ export const POIMarkers = ({
                   <Text fw={700} size="sm" component="div">
                     {place.name}
                   </Text>
+                  {place.nameEn && (
+                    <Text size="xs" component="div">
+                      {place.nameEn}
+                    </Text>
+                  )}
                   <Text size="xs" c="dimmed" component="div">
                     {humanizeKind(place.kind) || t(info.labelKey, info.label)}
                   </Text>

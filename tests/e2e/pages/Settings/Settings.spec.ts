@@ -211,6 +211,31 @@ test.describe('Settings', () => {
     await expect(page.getByText('Set up the AI provider first')).toBeHidden();
   });
 
+  test('the explorer settings show where places come from and how many there are', async ({
+    page,
+    user,
+    api,
+    createTrip,
+    signInAsSuperuser,
+  }) => {
+    await createTrip({
+      name: 'Paris for the status',
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await signInAsSuperuser(page, user);
+    await page.goto('/settings#explorer');
+    await expect(page.getByLabel('Gazetteer address')).toHaveValue(`${mockServices}/gazetteer`);
+    const status = page.getByTestId('places-explorer-status');
+    await expect(status).toContainText(/[1-9]\d* places around the destinations/);
+    await expect(status).toContainText('from: planet');
+
+    // An address is needed for the source that is chosen, and only for that one
+    await page.getByLabel('Gazetteer address').fill('gazetteer');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Use an http(s) address')).toBeVisible();
+    expect(await api.readSetting('places_explorer')).toMatchObject({ gazetteerUrl: `${mockServices}/gazetteer` });
+  });
+
   test('a link to the old Integrations section still opens one of its parts', async ({
     page,
     user,
