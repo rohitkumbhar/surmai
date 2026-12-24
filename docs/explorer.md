@@ -1,6 +1,6 @@
 # Destination explorer
 
-The explorer shows things to do around the destinations of a trip on a map, and adds them to the trip. It is **off** by
+The explorer shows things to do around the destinations of a trip on its map, and adds them to the trip. It is **off** by
 default.
 
 Surmai keeps the places itself. It fetches those around the destinations of current and upcoming trips ahead of time, so
@@ -13,7 +13,8 @@ exploring does not wait for another service, and one that is down is not noticed
 3. Choose **Gazetteer** and enter its address, such as `http://gazetteer:8080`.
 4. Turn the explorer on and save. The page shows how many places have arrived.
 
-People see the explorer the next time they open Surmai.
+People see it the next time they open Surmai: a destination opened on a trip's **Map** tab then lists things to do around
+it. The rest of the map is there with or without the explorer.
 
 | Setting                  | Default  |                                                                                                                 |
 | ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------- |

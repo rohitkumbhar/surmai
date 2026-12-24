@@ -1,3 +1,5 @@
+import { toStoredDay } from '@src/lib/localTime.ts';
+
 import type { ExplorePlace, ExplorePoint } from '@src/lib/api';
 import type { Place, Trip } from '@src/types/trips.ts';
 
@@ -60,15 +62,15 @@ export const humanizeKind = (kind: string): string => {
 };
 
 /**
- * The activity saved for a place: a draft on the trip's first day, with the
+ * The activity saved for a place: a draft on a day of the trip, with the
  * place's position so it shows on the trip map, to be filled in later.
  */
-export const activityFromPlace = (place: ExplorePlace, trip: Trip, fallbackAddress: string) => ({
+export const activityFromPlace = (place: ExplorePlace, day: string, fallbackAddress: string) => ({
   name: place.name,
   description: humanizeKind(place.kind),
   address: place.address || fallbackAddress,
-  startDate: trip.startDate,
-  endDate: trip.startDate,
+  startDate: toStoredDay(day)!,
+  endDate: toStoredDay(day)!,
   link: place.website || '',
   metadata: {
     isDraft: true,

@@ -36,3 +36,45 @@ export const centerFor = (map: LeafletMap, position: [number, number], zoom: num
   ];
   return map.unproject(map.project(position, zoom).subtract(offset), zoom);
 };
+
+/** Has a popup open clear of the panel. */
+export const popupPadding = (map: LeafletMap) => {
+  const free = freeArea(map);
+  return {
+    autoPanPaddingTopLeft: [free.left + 10, 10] as PointExpression,
+    autoPanPaddingBottomRight: [10, map.getSize().y - free.bottom + 10] as PointExpression,
+  };
+};
+
+/** Pixels between two pins that both have room */
+const ROOM = 24;
+
+/**
+ * The places that would lie on top of a better known one at this zoom, which
+ * the map shows as plain dots until it is closer.
+ */
+export const crowdedOut = (
+  places: { id: string; fame?: number; position: { x: number; y: number } }[]
+): Set<string> => {
+  const shown: { x: number; y: number }[] = [];
+  const out = new Set<string>();
+  for (const { id, position } of [...places].sort((a, b) => (b.fame || 0) - (a.fame || 0))) {
+    if (shown.some((other) => Math.hypot(other.x - position.x, other.y - position.y) < ROOM)) {
+      out.add(id);
+    } else {
+      shown.push(position);
+    }
+  }
+  return out;
+};
+
+/** Scrolls the list to show one of its entries. Not the page around it, as scrollIntoView would. */
+export const showInList = (entry: HTMLElement) => {
+  const list = entry.closest('[data-list]');
+  if (!list) {
+    return;
+  }
+  const [inner, outer] = [entry.getBoundingClientRect(), list.getBoundingClientRect()];
+  list.scrollTop += Math.min(0, inner.top - outer.top) || Math.max(0, inner.bottom - outer.bottom);
+  list.scrollLeft += Math.min(0, inner.left - outer.left) || Math.max(0, inner.right - outer.right);
+};

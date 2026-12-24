@@ -1,12 +1,14 @@
 import { Anchor, Button, Stack, Text } from '@mantine/core';
 import { IconCheck, IconPlus } from '@tabler/icons-react';
-import { useEffect, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Marker, Popup, useMap } from 'react-leaflet';
 
 import { categoryInfo, placeMarkerIcon } from '@src/components/trip/activities/explorer/categories.ts';
 import { humanizeKind } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
-import { freeArea } from '@src/components/trip/activities/explorer/mapView.ts';
+import { crowdedOut, popupPadding } from '@src/components/trip/activities/explorer/mapView.ts';
+import { useOpenPopup } from '@src/components/trip/map/useOpenPopup.ts';
+import { useZoom } from '@src/components/trip/map/useZoom.ts';
 
 import type { Selection } from '@src/components/trip/activities/explorer/useExplorerState.ts';
 import type { ExplorePlace } from '@src/lib/api';
@@ -33,28 +35,18 @@ export const POIMarkers = ({
   const map = useMap();
   const markers = useRef(new Map<string, LeafletMarker>());
 
-  // The map is still on its way to a place picked in the list. Its details open
-  // when it has arrived.
-  useEffect(() => {
-    if (selection?.from !== 'list') {
-      return;
-    }
-    const open = () => markers.current.get(selection.place.id)?.openPopup();
-    // Not the one that is open already, since closing it would unpick the place
-    if (!markers.current.get(selection.place.id)?.isPopupOpen()) {
-      map.closePopup();
-    }
-    map.once('moveend', open);
-    const timer = setTimeout(open, 1000);
-    return () => {
-      map.off('moveend', open);
-      clearTimeout(timer);
-    };
-  }, [selection, map]);
+  // One picked on the map is open already
+  const picked = useMemo(() => (selection?.from === 'list' ? { key: selection.place.id } : null), [selection]);
+  useOpenPopup(markers, picked);
 
-  // Popups stay clear of the search panel
-  const free = freeArea(map);
-  const size = map.getSize();
+  const zoom = useZoom();
+  const minor = crowdedOut(
+    places.map(({ id, fame, latitude, longitude }) => ({
+      id,
+      fame,
+      position: map.project([latitude, longitude], zoom),
+    }))
+  );
 
   return (
     <>
@@ -66,9 +58,9 @@ export const POIMarkers = ({
           <Marker
             key={place.id}
             position={[place.latitude, place.longitude]}
-            icon={placeMarkerIcon(place, isAdded, isSelected)}
+            icon={placeMarkerIcon(place, isAdded, isSelected ? 'selected' : minor.has(place.id) ? 'minor' : 'normal')}
             title={place.name}
-            zIndexOffset={isSelected ? 10_000 : 0}
+            zIndexOffset={isSelected ? 10_000 : minor.has(place.id) ? -5000 : 0}
             ref={(marker) => {
               if (marker) {
                 markers.current.set(place.id, marker);
@@ -81,10 +73,7 @@ export const POIMarkers = ({
               popupclose: () => onDeselect(place.id),
             }}
           >
-            <Popup
-              autoPanPaddingTopLeft={[free.left + 10, 10]}
-              autoPanPaddingBottomRight={[10, size.y - free.bottom + 10]}
-            >
+            <Popup {...popupPadding(map)}>
               <Stack gap={6} miw={220}>
                 <div>
                   <Text fw={700} size="sm" component="div">

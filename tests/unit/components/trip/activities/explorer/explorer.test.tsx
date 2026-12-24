@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { withQueryClient } from '@tests/unit/helpers/queryClient';
 
 import type { ExplorePlace } from '@src/lib/api';
-import type { Trip } from '@src/types/trips';
+import type { Place, Trip } from '@src/types/trips';
 
 const explorePlaces = vi.fn();
 const listActivities = vi.fn();
@@ -30,6 +30,7 @@ const {
   MAX_RADIUS,
   MIN_RADIUS,
 } = await import('@src/components/trip/activities/explorer/explorerHelpers');
+const { crowdedOut } = await import('@src/components/trip/activities/explorer/mapView');
 const { settle } = await import('@src/components/trip/activities/explorer/useBottomSheet');
 const { useExplorerState } = await import('@src/components/trip/activities/explorer/useExplorerState');
 
@@ -45,6 +46,7 @@ const trip = {
     { id: 'null-island', name: 'Zero', latitude: '0', longitude: '0' },
   ],
 } as Trip;
+const rome = trip.destinations![1];
 
 const colosseum: ExplorePlace = {
   id: 'way/1',
@@ -97,12 +99,12 @@ describe('explorer helpers', () => {
   });
 
   it('saves a place as a draft activity that shows on the trip map', () => {
-    expect(activityFromPlace(colosseum, trip, 'Unknown')).toEqual({
+    expect(activityFromPlace(colosseum, '2026-06-03T15:00:00', 'Unknown')).toEqual({
       name: 'Colosseum',
       description: 'Archaeological site',
       address: 'Piazza del Colosseo, Roma',
-      startDate: trip.startDate,
-      endDate: trip.startDate,
+      startDate: '2026-06-03T00:00:00Z',
+      endDate: '2026-06-03T00:00:00Z',
       link: 'https://colosseo.it',
       metadata: {
         isDraft: true,
@@ -112,7 +114,18 @@ describe('explorer helpers', () => {
         place: { id: 'way/1', name: 'Colosseum', latitude: '41.8902', longitude: '12.4922' },
       },
     });
-    expect(activityFromPlace(trattoria, trip, 'Unknown').address).toBe('Unknown');
+    expect(activityFromPlace(trattoria, trip.startDate, 'Unknown').address).toBe('Unknown');
+  });
+});
+
+describe('crowded places', () => {
+  it('gives way to better known ones nearby', () => {
+    const at = (id: string, x: number, fame?: number) => ({ id, fame, position: { x, y: 0 } });
+    expect([...crowdedOut([at('bench', 0), at('tower', 10, 7), at('museum', 20, 5), at('far', 100)])]).toEqual([
+      'museum',
+      'bench',
+    ]);
+    expect(crowdedOut([at('one', 0), at('two', 50)]).size).toBe(0);
   });
 });
 
@@ -143,8 +156,8 @@ describe('useExplorerState', () => {
     showSaveErrorNotification.mockReset();
   });
 
-  it('searches around the first destination with coordinates, one category at a time', async () => {
-    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+  it('searches around the destination, one category at a time', async () => {
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
 
     await waitFor(() => expect(result.current.places).toHaveLength(1));
     // food is off by default
@@ -159,7 +172,6 @@ describe('useExplorerState', () => {
       kinds: [],
       name: '',
     });
-    expect(result.current.center).toEqual([41.9028, 12.4964]);
     expect(result.current.places).toEqual([colosseum]);
 
     // turning a category on asks for that one only
@@ -173,7 +185,7 @@ describe('useExplorerState', () => {
   });
 
   it('searches the area the map was moved to, by name', async () => {
-    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
     await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(3));
 
     act(() => result.current.onViewMoved({ latitude: 41.89, longitude: 12.49, radius: 2000 }));
@@ -192,7 +204,7 @@ describe('useExplorerState', () => {
   });
 
   it('shows only the kinds that were chosen', async () => {
-    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
     await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(3));
 
     act(() => result.current.setKinds(['history']));
@@ -206,7 +218,7 @@ describe('useExplorerState', () => {
 
   it('asks again while the server is getting the places', async () => {
     explorePlaces.mockResolvedValueOnce({ places: [], preparing: true });
-    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
 
     await waitFor(() => expect(result.current.preparing).toBe(true));
     expect(result.current.isFetching).toBe(false);
@@ -215,31 +227,39 @@ describe('useExplorerState', () => {
   });
 
   it('adds a place to the trip and marks it added', async () => {
-    const onSuccess = vi.fn();
-    const { result } = renderHook(() => useExplorerState(trip, true, onSuccess), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome, '2026-06-03T15:00:00'), {
+      wrapper: withQueryClient(),
+    });
     await waitFor(() => expect(result.current.places).toHaveLength(1));
 
     await act(() => result.current.addPlace(colosseum));
 
     expect(saveActivity).toHaveBeenCalledWith(
       'trip1',
-      { entityData: expect.objectContaining({ name: 'Colosseum', metadata: expect.objectContaining({ isDraft: true }) }) },
+      {
+        entityData: expect.objectContaining({
+          name: 'Colosseum',
+          startDate: '2026-06-03T00:00:00Z',
+          metadata: expect.objectContaining({ isDraft: true }),
+        }),
+      },
       []
     );
     expect(result.current.addedIds.has('way/1')).toBe(true);
-    expect(onSuccess).toHaveBeenCalled();
   });
 
   it('knows places added on an earlier visit', async () => {
     listActivities.mockResolvedValue([{ id: 'a1', name: 'Colosseum', metadata: { osmId: 'way/1' } }]);
-    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
 
     await waitFor(() => expect(result.current.addedIds.has('way/1')).toBe(true));
+    // The map shows the activity's own pin for it
+    expect(result.current.plannedAs.get('way/1')).toBe('a1');
   });
 
   it('reports a place that could not be saved', async () => {
     saveActivity.mockRejectedValue(new Error('nope'));
-    const { result } = renderHook(() => useExplorerState(trip, true, vi.fn()), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
     await waitFor(() => expect(result.current.places).toHaveLength(1));
 
     await act(() => result.current.addPlace(colosseum));
@@ -248,11 +268,32 @@ describe('useExplorerState', () => {
     expect(result.current.addedIds.has('way/1')).toBe(false);
   });
 
-  it('does not search a trip without coordinates', () => {
-    const { result } = renderHook(() => useExplorerState({ ...trip, destinations: [] }, true, vi.fn()), {
+  it('starts over at another destination, with the same categories', async () => {
+    const venice = { id: 'venice', name: 'Venice', latitude: '45.4408', longitude: '12.3155' } as Place;
+    const { result, rerender } = renderHook(({ at }) => useExplorerState(trip, at), {
       wrapper: withQueryClient(),
+      initialProps: { at: rome as Place | null },
     });
-    expect(result.current.center).toBeNull();
+    await waitFor(() => expect(result.current.places).toHaveLength(1));
+    act(() => result.current.toggleCategory('culture'));
+    act(() => result.current.onViewMoved({ latitude: 41.89, longitude: 12.49, radius: 2000 }));
+    act(() => result.current.select(colosseum, 'list'));
+
+    explorePlaces.mockClear();
+    rerender({ at: venice });
+    expect(result.current.viewMoved).toBe(false);
+    expect(result.current.selection).toBeNull();
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(2));
+    expect(explorePlaces.mock.calls.map(([, search]) => search.area)).toEqual([
+      { destinationId: 'venice', radius: 5000 },
+      { destinationId: 'venice', radius: 5000 },
+    ]);
+  });
+
+  it('does not search the whole trip', () => {
+    const { result } = renderHook(() => useExplorerState(trip, null), { wrapper: withQueryClient() });
+    expect(result.current.places).toEqual([]);
     expect(explorePlaces).not.toHaveBeenCalled();
+    expect(listActivities).not.toHaveBeenCalled();
   });
 });

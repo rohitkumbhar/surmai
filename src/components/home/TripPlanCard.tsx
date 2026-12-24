@@ -21,6 +21,7 @@ import { ListTodoRow } from '@src/components/home/BeforeYouGoCard.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { openEditTrip } from '@src/components/trip/basic/tripActions.ts';
 import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
+import { exploreLink } from '@src/components/trip/map/tripStops.ts';
 import { stayOnNight, tripTodos } from '@src/lib/agenda.ts';
 import { travelPassport } from '@src/lib/passports.ts';
 import { tripSwatch } from '@src/lib/tripCover.ts';
@@ -116,11 +117,7 @@ export const TripPlanCard = ({
   const assigned = trip.travellers?.length || 0;
   const unchecked = travellers.filter((traveller) => !travelPassport(traveller.passports));
   const passportsOk =
-    hasOwnProfile &&
-    assigned > 0 &&
-    travellers.length >= assigned &&
-    unchecked.length === 0 &&
-    passports.length === 0;
+    hasOwnProfile && assigned > 0 && travellers.length >= assigned && unchecked.length === 0 && passports.length === 0;
   const passportTravellers = [
     ...passports.flatMap((todo) => ('traveller' in todo ? [todo.traveller] : [])),
     ...unchecked,
@@ -267,8 +264,8 @@ export const TripPlanCard = ({
           {canEdit && (
             <AddButton to={addLink(trip, 'activity', { from: start })}>{t('activity_label', 'Activity')}</AddButton>
           )}
-          {placesExplorerEnabled && !offline && (
-            <Button component={Link} to={`/trips/${trip.id}#map`} size="compact-sm" variant="subtle">
+          {canEdit && placesExplorerEnabled && !offline && (
+            <Button component={Link} to={exploreLink(trip)} size="compact-sm" variant="subtle">
               {t('activity_explore', 'Explore things to do')}
             </Button>
           )}

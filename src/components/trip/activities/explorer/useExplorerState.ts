@@ -4,36 +4,42 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { CATEGORIES } from '@src/components/trip/activities/explorer/categories.ts';
-import {
-  activityFromPlace,
-  DEFAULT_RADIUS,
-  explorableDestinations,
-} from '@src/components/trip/activities/explorer/explorerHelpers.ts';
+import { activityFromPlace, DEFAULT_RADIUS } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
 import { explorePlaces, listActivities, saveActivity } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 
 import type { ExploreArea, ExplorePlace, ExploreResult } from '@src/lib/api';
-import type { Activity, Trip } from '@src/types/trips.ts';
+import type { Activity, Place, Trip } from '@src/types/trips.ts';
 
 /** The place picked in the list, which the map then moves to, or on the map itself */
 export type Selection = { place: ExplorePlace; from: 'list' | 'map' };
 
 const DEFAULT_CATEGORIES = ['attractions', 'culture', 'outdoors'];
 
+const around = (destinationId?: string): ExploreArea | null =>
+  destinationId ? { destinationId, radius: DEFAULT_RADIUS } : null;
+
 /** How often to ask again while the server is still getting places, in milliseconds */
 const ASK_AGAIN = 1500;
 const ASK_AGAIN_FAILING = 10_000;
 
-export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => void) => {
+/**
+ * What the map finds to do around one of the trip's destinations. Without a
+ * destination it does not look for anything, and remembers which categories
+ * were on for the next one.
+ */
+export const useExplorerState = (
+  trip: Trip,
+  destination: Place | null,
+  /** The day a place is added on */
+  day: string = trip.startDate
+) => {
   const { t } = useTranslation();
   const { placesExplorerHidden } = useSurmaiContext();
   const queryClient = useQueryClient();
-  const destinations = useMemo(() => explorableDestinations(trip), [trip]);
+  const destinationId = destination?.id;
 
-  const [destinationId, setDestinationId] = useState<string | null>(destinations[0]?.id ?? null);
-  const [area, setArea] = useState<ExploreArea | null>(
-    destinations[0] ? { destinationId: destinations[0].id, radius: DEFAULT_RADIUS } : null
-  );
+  const [area, setArea] = useState<ExploreArea | null>(around(destinationId));
   // The area the map shows after the user moved it, until they search it
   const [viewArea, setViewArea] = useState<ExploreArea | null>(null);
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
@@ -45,7 +51,16 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
   const [addedHere, setAddedHere] = useState<Set<string>>(new Set());
   const [selection, setSelection] = useState<Selection | null>(null);
 
-  const destination = destinations.find((d) => d.id === destinationId) || null;
+  // Another destination starts a new search
+  const [searchedId, setSearchedId] = useState(destinationId);
+  if (searchedId !== destinationId) {
+    setSearchedId(destinationId);
+    setArea(around(destinationId));
+    setViewArea(null);
+    setName('');
+    setNameInput('');
+    setSelection(null);
+  }
 
   const offered = CATEGORIES.filter((category) => !placesExplorerHidden?.includes(category.value));
   const active = offered.filter((category) => categories.includes(category.value));
@@ -62,7 +77,7 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
         queryKey: ['explorePlaces', trip.id, area, name, category.value, chosenKinds(category)],
         queryFn: () =>
           explorePlaces(trip.id, { area: area!, categories: [category.value], kinds: chosenKinds(category), name }),
-        enabled: opened && !!area,
+        enabled: !!area,
         staleTime: 10 * 60 * 1000,
         retry: false,
         refetchInterval: ({ state }: { state: { data?: ExploreResult } }) =>
@@ -84,7 +99,7 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
   const { data: activities } = useQuery<Activity[]>({
     queryKey: ['listActivities', trip.id],
     queryFn: () => listActivities(trip.id),
-    enabled: opened,
+    enabled: !!area,
   });
   const addedIds = useMemo(() => {
     const ids = new Set(addedHere);
@@ -96,17 +111,16 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
     return ids;
   }, [activities, addedHere]);
 
-  const center: [number, number] | null = destination
-    ? [Number(destination.latitude), Number(destination.longitude)]
-    : null;
-
-  const changeDestination = (id: string | null) => {
-    setDestinationId(id);
-    setArea(id ? { destinationId: id, radius: DEFAULT_RADIUS } : null);
-    setViewArea(null);
-    setName('');
-    setNameInput('');
-  };
+  // The activity each of those is in the trip, whose own pin then stands for the place
+  const plannedAs = useMemo(
+    () =>
+      new Map(
+        (activities || [])
+          .filter((activity) => activity.metadata?.osmId)
+          .map((activity) => [String(activity.metadata!.osmId), activity.id])
+      ),
+    [activities]
+  );
 
   const toggleCategory = (key: string) => {
     setCategories((current) => (current.includes(key) ? current.filter((c) => c !== key) : [...current, key]));
@@ -137,12 +151,11 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
     try {
       await saveActivity(
         trip.id,
-        { entityData: activityFromPlace(place, trip, t('explorer_unknown_address', 'Address not known')) },
+        { entityData: activityFromPlace(place, day, t('explorer_unknown_address', 'Address not known')) },
         []
       );
       setAddedHere((current) => new Set(current).add(place.id));
       await queryClient.invalidateQueries({ queryKey: ['listActivities', trip.id] });
-      onSuccess();
     } catch (err) {
       showSaveErrorNotification({ error: err, title: t('activity_save_failed', 'Unable to save Activity') });
     } finally {
@@ -151,10 +164,7 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
   };
 
   return {
-    destinations,
     destination,
-    center,
-    changeDestination,
     categories,
     toggleCategory,
     offered,
@@ -177,11 +187,13 @@ export const useExplorerState = (trip: Trip, opened: boolean, onSuccess: () => v
     uncovered,
     error,
     addedIds,
+    plannedAs,
     savingId,
     addPlace,
     // Gone when a search no longer finds it
     selection: selection && seen.has(selection.place.id) ? selection : null,
     select: (place: ExplorePlace, from: Selection['from']) => setSelection({ place, from }),
+    unselect: () => setSelection(null),
     deselect: (id: string) => setSelection((current) => (current?.place.id === id ? null : current)),
   };
 };

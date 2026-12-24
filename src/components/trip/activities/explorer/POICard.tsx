@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { categoryInfo } from '@src/components/trip/activities/explorer/categories.ts';
 import classes from '@src/components/trip/activities/explorer/Explorer.module.css';
 import { humanizeKind } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
+import { showInList } from '@src/components/trip/activities/explorer/mapView.ts';
 
 import type { ExplorePlace } from '@src/lib/api';
 
@@ -31,8 +32,8 @@ export const POICard = ({
   // One picked on the map may be far down the list
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (isSelected) {
-      card.current?.scrollIntoView({ block: 'nearest' });
+    if (isSelected && card.current) {
+      showInList(card.current);
     }
   }, [isSelected]);
 

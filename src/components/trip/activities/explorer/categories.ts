@@ -1,7 +1,8 @@
 import { IconBinoculars, IconCheck, IconMasksTheater, IconToolsKitchen2, IconTree } from '@tabler/icons-react';
 
-import { buildMarkerIcon } from '@src/components/maps/markerIcons.ts';
+import { buildDotIcon } from '@src/components/maps/markerIcons.ts';
 
+import type { DotSize } from '@src/components/maps/markerIcons.ts';
 import type { CategoryKey } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
 import type { ExplorePlace } from '@src/lib/api';
 import type { Icon } from '@tabler/icons-react';
@@ -85,14 +86,13 @@ export const categoryInfo = (key: string): CategoryInfo => CATEGORIES.find((c) =
 
 const ADDED_COLOR = '#0ca678';
 
-export const placeMarkerIcon = (place: ExplorePlace, added: boolean, selected = false) => {
+export const placeMarkerIcon = (place: ExplorePlace, added: boolean, size: DotSize = 'normal') => {
   const info = categoryInfo(place.category);
-  return buildMarkerIcon({
-    key: added ? 'explorer-added' : `explorer-${info.value}`,
+  return buildDotIcon({
     icon: added ? IconCheck : info.icon,
     color: added ? ADDED_COLOR : info.color,
-    className: `surmai-map-marker-place-result surmai-map-marker-${info.value}${selected ? ' surmai-map-marker-selected' : ''}`,
-    size: selected ? 46 : undefined,
+    className: `surmai-map-marker-place-result surmai-map-marker-${info.value}${size === 'selected' ? ' surmai-map-marker-selected' : ''}`,
+    size,
     title: place.name,
   });
 };

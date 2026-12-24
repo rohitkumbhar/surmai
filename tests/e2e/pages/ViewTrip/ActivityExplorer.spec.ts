@@ -17,7 +17,7 @@ test.describe('Destination explorer', () => {
     await viewTripPage.openAccordionSection('Activities');
 
     const explorerRequest = page.waitForRequest(`**/api/surmai/trip/${trip.id}/explore-places`);
-    await page.getByRole('button', { name: 'Explore things to do' }).click();
+    await page.getByRole('link', { name: 'Explore things to do' }).click();
 
     // the browser sends a destination and categories, never a query
     const body = (await explorerRequest).postDataJSON();
@@ -27,7 +27,7 @@ test.describe('Destination explorer', () => {
     const results = page.getByTestId('explorer-result');
     await expect(results.filter({ hasText: 'Louvre Museum' })).toBeVisible();
     await expect(results.filter({ hasText: 'Jardin du Luxembourg' })).toBeVisible();
-    await expect(page.getByTestId('explorer-map').locator('.surmai-map-marker-place-result')).toHaveCount(3);
+    await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-place-result')).toHaveCount(3);
 
     // one category narrowed to some of its kinds
     const onlyShow = page.getByRole('combobox', { name: 'Only show' });
@@ -47,14 +47,16 @@ test.describe('Destination explorer', () => {
     await page.getByRole('button', { name: 'Add to trip: Louvre Museum' }).click();
     await expect(page.getByRole('button', { name: 'Added to the trip: Louvre Museum' })).toBeDisabled();
 
-    await page.keyboard.press('Escape');
+    // It is part of the plan at once, with a pin of its own
+    const map = page.getByTestId('trip-map');
+    await expect(page.getByTestId('trip-map-planned')).toContainText('Louvre Museum');
+    await expect(map.locator('.surmai-map-marker-activity')).toHaveCount(1);
+    await expect(map.locator('.surmai-map-marker-place-result').getByLabel('Louvre Museum')).toHaveCount(0);
+
+    await viewTripPage.switchToTab('Organization');
     const organization = page.getByLabel('Organization');
     await expect(organization.getByText('Louvre Museum')).toBeVisible();
     await expect(organization.getByText('Draft')).toBeVisible();
-
-    // the new activity has the place's position, so it is on the trip map
-    await viewTripPage.switchToTab('Map');
-    await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-activity')).toHaveCount(1);
   });
 
   for (const [device, viewport] of Object.entries({
@@ -71,9 +73,8 @@ test.describe('Destination explorer', () => {
       await page.setViewportSize(viewport);
       await signIn(page, user);
       await page.goto(`/trips/${trip.id}#map`);
-      await page.getByRole('button', { name: 'Explore things to do' }).click();
 
-      const map = page.getByTestId('explorer-map');
+      const map = page.getByTestId('trip-map');
       const selected = map.locator('.surmai-map-marker-selected');
       const popup = map.locator('.leaflet-popup');
       const card = (name: string) => page.getByTestId('explorer-result').filter({ hasText: name });
@@ -131,7 +132,6 @@ test.describe('Destination explorer', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, user);
     await page.goto(`/trips/${trip.id}#map`);
-    await page.getByRole('button', { name: 'Explore things to do' }).click();
     const louvre = page.getByTestId('explorer-result').filter({ hasText: 'Louvre Museum' });
     await expect(louvre).toBeVisible();
 
@@ -147,7 +147,7 @@ test.describe('Destination explorer', () => {
       await page.waitForTimeout(150);
       await page.mouse.up();
     };
-    // Once the dialog has come to rest
+    // Once the page has come to rest
     let half = 0;
     await expect(async () => {
       const before = half;
@@ -156,7 +156,7 @@ test.describe('Destination explorer', () => {
     }).toPass();
 
     await pull(-250);
-    await expect.poll(top).toBeLessThan(140);
+    await expect.poll(top).toBeLessThan(170);
 
     // Picking a place makes room for the map again
     await louvre.getByText('Louvre Museum').click();
@@ -168,7 +168,7 @@ test.describe('Destination explorer', () => {
 
     // and without dragging
     await page.getByRole('button', { name: 'Show more results' }).click();
-    await expect.poll(top).toBeLessThan(140);
+    await expect.poll(top).toBeLessThan(170);
     await page.getByRole('button', { name: 'Show more map' }).press('Enter');
     await expect.poll(top).toBe(half);
   });
@@ -192,30 +192,48 @@ test.describe('Destination explorer', () => {
 
     await signIn(page, user);
     await page.goto(`/trips/${trip.id}#map`);
-    await page.getByRole('button', { name: 'Explore things to do' }).click();
     await expect(page.getByText('Getting places for Paris…')).toBeVisible();
     // and then fills in by itself
     await expect(page.getByTestId('explorer-result').filter({ hasText: 'Louvre Museum' })).toBeVisible();
     await expect(page.getByText('Getting places for Paris…')).toBeHidden();
   });
 
-  test('opens from the map tab, above the trip map', async ({ page, user, createTrip, signIn }) => {
+  test('puts a place on the first day of the stay at its destination', async ({
+    page,
+    user,
+    createTrip,
+    signIn,
+    api,
+  }) => {
     const trip = await createTrip({
-      name: 'Paris weekend',
+      name: 'Rome, then Paris',
       startDate: isoDay(1),
-      endDate: isoDay(3),
-      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+      endDate: isoDay(9),
+      destinations: [
+        { id: 'pl-rome', name: 'Rome', latitude: '41.9028', longitude: '12.4964' },
+        { id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' },
+      ],
+    });
+    await api.createRecord('lodgings', {
+      trip: trip.id,
+      type: 'hotel',
+      name: 'Hotel Lutetia',
+      address: '45 Boulevard Raspail',
+      startDate: isoDay(5),
+      endDate: isoDay(9),
+      metadata: { place: { id: 'lutetia', name: 'Hotel Lutetia', latitude: '48.8511', longitude: '2.3275' } },
     });
 
     await signIn(page, user);
-    await page.goto(`/trips/${trip.id}#map`);
-    await expect(page.getByTestId('trip-map').locator('.leaflet-container')).toBeVisible();
-    await page.getByRole('button', { name: 'Explore things to do' }).click();
+    await page.goto(`/trips/${trip.id}?stop=2#map`);
+    const saved = page.waitForRequest((request) => request.method() === 'POST' && /activit/.test(request.url()));
+    await page.getByRole('button', { name: 'Add to trip: Louvre Museum' }).click();
+    expect((await saved).postData()).toContain(`${isoDay(5).slice(0, 10)}T00:00:00Z`);
 
-    // clicks reach the explorer, not the trip map underneath it
-    await page.getByRole('button', { name: 'Food & Drink' }).click();
-    await expect(page.getByTestId('explorer-result').filter({ hasText: 'Café de Flore' })).toBeVisible();
-    await page.getByTestId('explorer-result').filter({ hasText: 'Eiffel Tower' }).getByText('Eiffel Tower').click();
-    await expect(page.getByRole('button', { name: 'Add to trip: Tour Eiffel' })).toBeVisible();
+    // The other destination starts its own search
+    await page.getByRole('button', { name: 'Rome', exact: true }).click();
+    await expect(page).toHaveURL(/stop=1#map/);
+    await expect(page.getByRole('button', { name: 'Rome', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('trip-map').getByText('Nothing planned yet')).toBeVisible();
   });
 });

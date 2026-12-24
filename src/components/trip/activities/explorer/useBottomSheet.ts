@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import type { PointerEvent, RefObject } from 'react';
+import type { MouseEvent, PointerEvent, RefObject } from 'react';
 
 /** How much of the explorer the sheet takes up on a phone, in percent of its height */
 export const SHEET_SIZES = { low: 14, half: 58, full: 94 };
@@ -34,7 +34,7 @@ export const settle = (percent: number, velocity: number): SheetSize => {
 export const useBottomSheet = (panel: RefObject<HTMLElement | null>) => {
   const [size, setSize] = useState<SheetSize>('half');
   const drag = useRef<{ y: number; percent: number; lastY: number; lastTime: number; velocity: number } | null>(null);
-  // A drag that ends over the handle is no tap on it
+  // A drag that ends over a button is no tap on it
   const dragged = useRef(false);
 
   const around = () => panel.current?.parentElement;
@@ -48,12 +48,10 @@ export const useBottomSheet = (panel: RefObject<HTMLElement | null>) => {
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     dragged.current = false;
     const whole = around()?.clientHeight;
-    const pressed = (event.target as HTMLElement).closest('button');
-    // The other buttons in the header stay buttons
-    if (!whole || !event.isPrimary || (pressed && !pressed.hasAttribute('data-sheet-handle'))) {
+    if (!whole || !event.isPrimary) {
       return;
     }
-    // By what was pressed, since that is what gets the click afterwards: the handle has to stay a button
+    // By what was pressed, since that is what gets the click afterwards: the buttons have to stay buttons
     (event.target as Element).setPointerCapture(event.pointerId);
     const percent = ((panel.current?.clientHeight || 0) / whole) * 100;
     drag.current = { y: event.clientY, percent, lastY: event.clientY, lastTime: event.timeStamp, velocity: 0 };
@@ -87,19 +85,26 @@ export const useBottomSheet = (panel: RefObject<HTMLElement | null>) => {
       goTo(settle(position(event), velocity));
     }
     drag.current = null;
+    // The click of this very drag comes right after; a later one is meant
+    setTimeout(() => {
+      dragged.current = false;
+    }, 50);
+  };
+
+  const onClickCapture = (event: MouseEvent<HTMLElement>) => {
+    if (dragged.current) {
+      dragged.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }
   };
 
   return {
     size,
     goTo,
     /** For the part of the sheet it is pulled by */
-    dragProps: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
+    dragProps: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onClickCapture },
     /** For the handle, which can also be tapped or pressed with the keyboard */
-    toggle: () => {
-      if (!dragged.current) {
-        goTo(size === 'full' ? 'half' : 'full');
-      }
-      dragged.current = false;
-    },
+    toggle: () => goTo(size === 'full' ? 'half' : 'full'),
   };
 };
