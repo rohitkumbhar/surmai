@@ -1,0 +1,182 @@
+// Package osm knows which things on OpenStreetMap are points of interest.
+package osm
+
+import (
+	"gazetteer/squares"
+	"math/bits"
+	"sort"
+	"strings"
+)
+
+// Tags are the kinds of things that are kept. The list is generous: a kind that
+// is in the files can be offered by Surmai later without making them again.
+var Tags = []string{
+	"tourism=attraction", "tourism=museum", "tourism=gallery", "tourism=viewpoint", "tourism=zoo",
+	"tourism=aquarium", "tourism=theme_park",
+	"historic=monument", "historic=memorial", "historic=castle", "historic=ruins",
+	"historic=archaeological_site", "historic=fort", "historic=city_gate",
+	"boundary=national_park",
+	"leisure=park", "leisure=garden", "leisure=nature_reserve", "leisure=water_park",
+	"natural=beach", "natural=peak", "natural=cliff", "natural=hot_spring", "natural=cave_entrance",
+	"natural=volcano", "natural=geyser", "waterway=waterfall",
+	"amenity=theatre", "amenity=cinema", "amenity=arts_centre", "amenity=library", "amenity=planetarium",
+	"amenity=marketplace", "amenity=place_of_worship",
+	"amenity=restaurant", "amenity=cafe", "amenity=bar", "amenity=pub", "amenity=fast_food", "amenity=ice_cream",
+}
+
+// Some kinds are mostly things nobody travels for: every parish church, and
+// every plaque on a wall. Of those, only the well-known ones are kept.
+var onlyKnown = map[string]bool{
+	"amenity=place_of_worship": true,
+}
+
+var onlyKnownMemorials = map[string]bool{
+	"plaque": true, "blue_plaque": true, "stolperstein": true, "bench": true, "ghost_bike": true, "stone": true,
+}
+
+// Set is a set of tags to look for.
+type Set map[string]bool
+
+// NewSet returns Tags and the extra ones.
+func NewSet(extra ...string) Set {
+	set := Set{}
+	for _, tag := range append(append([]string{}, Tags...), extra...) {
+		set[tag] = true
+	}
+	return set
+}
+
+// List returns the tags in alphabetical order.
+func (set Set) List() []string {
+	list := make([]string, 0, len(set))
+	for tag := range set {
+		list = append(list, tag)
+	}
+	sort.Strings(list)
+	return list
+}
+
+// ByKey groups the values of the tags by their key, each in alphabetical order.
+func (set Set) ByKey() map[string][]string {
+	keys := map[string][]string{}
+	for _, tag := range set.List() {
+		key, value, _ := strings.Cut(tag, "=")
+		keys[key] = append(keys[key], value)
+	}
+	return keys
+}
+
+// Longer than any real value. Anyone can write these.
+const (
+	maxName  = 200
+	maxField = 500
+)
+
+// Poi makes a point of interest of an OpenStreetMap element from its tags. It
+// returns false when it has no name or is not one of the kinds in the set.
+func (set Set) Poi(id string, lat, lon float64, tags map[string]string) (squares.Poi, bool) {
+	name := clean(tags["name"], maxName)
+	if name == "" {
+		return squares.Poi{}, false
+	}
+	known := tags["wikidata"] != "" || tags["wikipedia"] != ""
+
+	var kinds []string
+	for key, value := range tags {
+		// A few elements have several values, as in tourism=museum;attraction
+		for _, v := range strings.Split(value, ";") {
+			tag := key + "=" + strings.TrimSpace(v)
+			if !set[tag] || (onlyKnown[tag] && !known) {
+				continue
+			}
+			if tag == "historic=memorial" && onlyKnownMemorials[tags["memorial"]] && !known {
+				continue
+			}
+			kinds = append(kinds, tag)
+		}
+	}
+	if len(kinds) == 0 {
+		return squares.Poi{}, false
+	}
+	sort.Strings(kinds)
+
+	poi := squares.Poi{
+		Id: id, Name: name, Lat: lat, Lon: lon, Tags: kinds, Fame: fame(tags, known),
+		Address: clean(address(tags), maxField),
+		Hours:   clean(tags["opening_hours"], maxField),
+		Phone:   clean(first(tags["phone"], tags["contact:phone"]), maxField),
+		Website: website(first(tags["website"], tags["contact:website"])),
+	}
+	if english := clean(tags["name:en"], maxName); !strings.EqualFold(english, name) {
+		poi.NameEn = english
+	}
+	return poi, true
+}
+
+// fame is how well-known something is, going by how many languages somebody
+// wrote its name in: the Eiffel Tower has about a hundred, and a museum only
+// its neighbours know has none. It grows with each doubling, so one more
+// translation rarely changes it.
+func fame(tags map[string]string, known bool) int {
+	languages := 0
+	for key := range tags {
+		if strings.HasPrefix(key, "name:") {
+			languages++
+		}
+	}
+	if !known && languages < 2 {
+		return 0
+	}
+	return bits.Len(uint(languages)) + 1
+}
+
+// UsedKeys are the keys Poi reads besides those of the kinds. A star stands for
+// anything, as osmium has it.
+func UsedKeys() []string {
+	return []string{
+		"name", "name:*", "wikidata", "wikipedia", "memorial", "addr:housenumber", "addr:street", "addr:city",
+		"opening_hours", "phone", "contact:phone", "website", "contact:website",
+	}
+}
+
+func first(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func clean(value string, longest int) string {
+	value = strings.Join(strings.Fields(strings.ToValidUTF8(value, "")), " ")
+	if runes := []rune(value); len(runes) > longest {
+		return string(runes[:longest])
+	}
+	return value
+}
+
+func address(tags map[string]string) string {
+	street := strings.TrimSpace(tags["addr:housenumber"] + " " + tags["addr:street"])
+	if tags["addr:street"] == "" {
+		street = ""
+	}
+	parts := []string{}
+	for _, part := range []string{street, strings.TrimSpace(tags["addr:city"])} {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// Only web links: the tags are written by anyone, and the link is shown to people.
+func website(link string) string {
+	link = strings.TrimSpace(link)
+	lower := strings.ToLower(link)
+	if len(link) > maxField || strings.ContainsAny(link, " \t\n\"<>") ||
+		!(strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://")) {
+		return ""
+	}
+	return link
+}

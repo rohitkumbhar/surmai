@@ -59,3 +59,33 @@ jobs:
         # If this build needs to be faster, a registry cache
         # (type=registry,ref=ghcr.io/rohitkumbhar/surmai:buildcache) keeps the
         # layers out of the Actions cache budget entirely.
+
+  gazetteer:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+    - name: Docker Meta
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ghcr.io/rohitkumbhar/surmai-gazetteer
+    - name: Login to the Container registry
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GHCR_PACKAGE_PAT }}
+    # The last stage installs packages, which for arm64 needs emulation
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@v3
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v6
+      with:
+        context: ./gazetteer
+        platforms: linux/amd64,linux/arm64
+        push: ${{ github.event_name != 'pull_request' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}

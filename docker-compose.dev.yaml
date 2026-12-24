@@ -1,5 +1,9 @@
 volumes:
   surmai_dev_data:
+  # One for every checkout: making the files again takes long, and for the whole
+  # world it starts with a download of 90 GB
+  gazetteer_data:
+    name: surmai_gazetteer_data
 
 services:
   surmai_dev_server:
@@ -16,3 +20,23 @@ services:
       SURMAI_ADMIN_EMAIL: admin@surmai.net
       SURMAI_ADMIN_PASSWORD: ChangeMe123#@!
       PB_DATA_DIRECTORY: /pb_data
+
+  # Makes and serves the places of the destination explorer. To use it, open
+  # Site Settings → Destination explorer, choose Gazetteer, and enter
+  # http://gazetteer:8080, or http://localhost:9091 for a server started with
+  # `pnpm dev`.
+  gazetteer:
+    container_name: surmai_gazetteer
+    image: surmai-gazetteer:latest
+    build:
+      context: ./gazetteer
+    volumes:
+      - gazetteer_data:/data
+    ports:
+      - "9091:8080"
+    restart: always
+    environment:
+      # A small country, ready in a minute. "planet" is the whole world.
+      GAZETTEER_AREAS: ${GAZETTEER_AREAS:-europe/iceland}
+      GAZETTEER_SCHEDULE: ${GAZETTEER_SCHEDULE:-weekly}
+      GAZETTEER_EXTRA_TAGS: ${GAZETTEER_EXTRA_TAGS:-}

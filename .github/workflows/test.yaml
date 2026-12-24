@@ -40,6 +40,9 @@ jobs:
       - name: Run tests with coverage
         # The argument is the minimum total coverage. Raise it as coverage improves.
         run: backend/scripts/coverage.sh 70
+      - name: Test Gazetteer
+        working-directory: gazetteer
+        run: go vet ./... && go test -race ./...
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v7
