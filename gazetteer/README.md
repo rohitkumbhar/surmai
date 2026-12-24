@@ -117,6 +117,8 @@ inside them, also the empty ones, and `partial` those that cross their border. W
 ```
 
 - `fame` goes by how many languages the name is written in, from 0 to about 8. It says what to show first.
+  Somewhere to eat or drink only has one with an entry of its own in Wikipedia or Wikidata, because the branches of a
+  chain have names in many languages too.
 - Fields that are empty are left out. Readers have to ignore fields and tags they do not know.
 - The fingerprint is the first 12 characters of the SHA-256 of `pois`, exactly as it is written in the file. The date is
   not part of it, so a square that did not change keeps its file.

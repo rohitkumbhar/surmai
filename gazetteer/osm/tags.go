@@ -4,6 +4,7 @@ package osm
 import (
 	"gazetteer/squares"
 	"math/bits"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -32,6 +33,13 @@ var onlyKnown = map[string]bool{
 
 var onlyKnownMemorials = map[string]bool{
 	"plaque": true, "blue_plaque": true, "stolperstein": true, "bench": true, "ghost_bike": true, "stone": true,
+}
+
+// Places to eat and drink. How many languages their names are in says nothing:
+// that is high for the branches of a chain, and for any restaurant in Tokyo.
+var toEat = map[string]bool{
+	"amenity=restaurant": true, "amenity=cafe": true, "amenity=bar": true, "amenity=pub": true,
+	"amenity=fast_food": true, "amenity=ice_cream": true,
 }
 
 // Set is a set of tags to look for.
@@ -101,7 +109,7 @@ func (set Set) Poi(id string, lat, lon float64, tags map[string]string) (squares
 	sort.Strings(kinds)
 
 	poi := squares.Poi{
-		Id: id, Name: name, Lat: lat, Lon: lon, Tags: kinds, Fame: fame(tags, known),
+		Id: id, Name: name, Lat: lat, Lon: lon, Tags: kinds, Fame: fame(tags, kinds, known),
 		Address: clean(address(tags), maxField),
 		Hours:   clean(tags["opening_hours"], maxField),
 		Phone:   clean(first(tags["phone"], tags["contact:phone"]), maxField),
@@ -116,8 +124,13 @@ func (set Set) Poi(id string, lat, lon float64, tags map[string]string) (squares
 // fame is how well-known something is, going by how many languages somebody
 // wrote its name in: the Eiffel Tower has about a hundred, and a museum only
 // its neighbours know has none. It grows with each doubling, so one more
-// translation rarely changes it.
-func fame(tags map[string]string, known bool) int {
+// translation rarely changes it. Somewhere to eat needs an entry of its own in
+// Wikipedia or Wikidata, not only its brand.
+func fame(tags map[string]string, kinds []string, known bool) int {
+	onlyToEat := !slices.ContainsFunc(kinds, func(kind string) bool { return !toEat[kind] })
+	if onlyToEat && (!known || tags["brand"] != "" || tags["brand:wikidata"] != "") {
+		return 0
+	}
 	languages := 0
 	for key := range tags {
 		if strings.HasPrefix(key, "name:") {
@@ -134,7 +147,7 @@ func fame(tags map[string]string, known bool) int {
 // anything, as osmium has it.
 func UsedKeys() []string {
 	return []string{
-		"name", "name:*", "wikidata", "wikipedia", "memorial", "addr:housenumber", "addr:street", "addr:city",
+		"name", "name:*", "wikidata", "wikipedia", "brand", "brand:wikidata", "memorial", "addr:housenumber", "addr:street", "addr:city",
 		"opening_hours", "phone", "contact:phone", "website", "contact:website",
 	}
 }

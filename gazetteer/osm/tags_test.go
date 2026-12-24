@@ -76,3 +76,25 @@ func TestFameGrowsWithTheLanguages(t *testing.T) {
 		t.Errorf("fame = %d, want 1 for something with an article only", poi.Fame)
 	}
 }
+
+func TestSomewhereToEatNeedsAnEntryOfItsOwn(t *testing.T) {
+	cases := []struct {
+		name string
+		tags map[string]string
+		want bool
+	}{
+		{"names in many languages", map[string]string{"amenity": "restaurant"}, false},
+		{"a branch of a chain", map[string]string{"amenity": "cafe", "brand": "Starbucks", "wikidata": "Q37158"}, false},
+		{"a famous one", map[string]string{"amenity": "cafe", "wikidata": "Q1026211"}, true},
+		{"a café in a sight", map[string]string{"amenity": "cafe", "tourism": "attraction"}, true},
+	}
+	for _, c := range cases {
+		c.tags["name"] = "X"
+		for _, language := range []string{"en", "ja", "ko", "zh"} {
+			c.tags["name:"+language] = "X"
+		}
+		if poi, _ := NewSet().Poi("node/1", 1, 2, c.tags); (poi.Fame > 0) != c.want {
+			t.Errorf("%s: fame = %d, want some: %v", c.name, poi.Fame, c.want)
+		}
+	}
+}
