@@ -91,7 +91,8 @@ test.describe('Settings', () => {
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
     await page.getByRole('link', { name: 'Integrations', exact: true }).click();
-    await page.getByRole('switch', { name: 'Tell people when their flight changes' }).click({ force: true });
+    // By keyboard: the card is still sliding open, and a click could land where the switch no longer is
+    await page.getByRole('switch', { name: 'Tell people when their flight changes' }).press('Space');
     await expect(page.getByLabel('Lookups a month')).toHaveValue('900');
     await expect(page.getByText(/\d+ used this month/)).toBeVisible();
     await page.getByRole('button', { name: 'Save' }).first().click();
