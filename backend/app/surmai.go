@@ -5,6 +5,7 @@ import (
 	"backend/jobs"
 	"backend/mcpserver"
 	"backend/middleware"
+	"backend/notices"
 	"backend/passports"
 	R "backend/routes"
 	"backend/timezones"
@@ -115,6 +116,14 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		mcpRoutes.GET("/status", mcpserver.Status)
 		mcpRoutes.POST("", mcpserver.CreateToken)
 
+		// Notifications on the user's phones and computers
+		pushRoutes := se.Router.Group("/api/surmai/push")
+		pushRoutes.Bind(apis.RequireAuth("users"))
+		pushRoutes.GET("", R.GetPush)
+		pushRoutes.POST("/devices", R.RegisterPushDevice)
+		pushRoutes.POST("/devices/remove", R.RemovePushDevice)
+		pushRoutes.POST("/test", R.TestPushDevice)
+
 		se.Router.GET("/api/surmai/expenses/summary", R.GetExpenseSummary).Bind(apis.RequireAuth("users"))
 
 		// General Utility Routes
@@ -184,6 +193,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordCreate("users").BindFunc(hooks.CreateNotificationsForNewUser)
 	app.OnRecordUpdate("users").BindFunc(hooks.AssignTravellerProfileOnUserVerified)
 	mcpserver.BindHooks(app)
+	notices.BindHooks(app)
 	timezones.BindHooks(app, surmai.TimezoneFinder)
 	tripdates.BindHooks(app)
 	app.OnCollectionAfterUpdateSuccess("users").BindFunc(hooks.VerifySuperuserAccounts)

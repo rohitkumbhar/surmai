@@ -2,9 +2,11 @@ package assistant
 
 import (
 	"backend/assistant/email"
+	"backend/settings"
 	bt "backend/types"
 	"fmt"
 	"strings"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -16,6 +18,12 @@ func ImportBookingsFromEmails(app core.App) error {
 		return err
 	}
 
+	config, err := settings.FetchEmailSyncConfig(app)
+	if err != nil {
+		return err
+	}
+	dedicated := dedicatedMailbox(app, config)
+
 	for _, msg := range emails {
 
 		user, usrErr := app.FindAuthRecordByEmail("users", msg.From)
@@ -24,22 +32,8 @@ func ImportBookingsFromEmails(app core.App) error {
 			continue
 		}
 
-		emailInfo, emailErr := email.ExtractEmailInfo(app, &msg)
-		if emailErr != nil {
-			app.Logger().Error(fmt.Sprintf("Could not extract info from email: %v", emailErr))
+		if !importEmail(app, &msg, user, dedicated, time.Now()) {
 			continue
-		}
-
-		if emailInfo.Category == email.ExpenseReceipt {
-			app.Logger().Debug("Processing expense receipt")
-		}
-		for _, plan := range PlanEmailBookings(app, &msg, user, emailInfo) {
-			if plan.trip == nil {
-				continue
-			}
-			if saveErr := SaveBookingPlan(app, plan); saveErr != nil {
-				break
-			}
 		}
 
 		err = email.MarkEmailAsRead(app, &msg)
