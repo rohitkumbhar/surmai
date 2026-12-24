@@ -35,7 +35,8 @@ const (
 	overpassVersion = "overpass"
 )
 
-// checkEvery is how often a Gazetteer is asked whether there is anything new.
+// checkEvery is how often a Gazetteer is asked whether there is anything new. It
+// also is when Surmai starts and when the settings are saved.
 const checkEvery = 24 * time.Hour
 
 // overpassAge is how long the places of an Overpass server are used, which
@@ -124,7 +125,7 @@ func (s *Store) saveIndexNote(db dbx.Builder, note indexNote) error {
 func (g *gazetteer) prepare(ctx context.Context, now time.Time) (bool, error) {
 	note := g.store.indexNote()
 	g.index = g.store.storedIndex(note, g.address)
-	if g.index != nil && now.Sub(note.Checked) < checkEvery {
+	if recheck := g.store.recheck.Swap(false); g.index != nil && !recheck && now.Sub(note.Checked) < checkEvery {
 		return false, nil
 	}
 

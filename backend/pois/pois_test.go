@@ -394,6 +394,33 @@ func TestAreaThatIsNotCovered(t *testing.T) {
 	}
 }
 
+func TestSavingTheSettingsAsksForNewsAtOnce(t *testing.T) {
+	g := newGazetteer(t)
+	g.publish(t, "one", louvre)
+	g.index.Covered = []string{"48.5_2.0"}
+	f := withGazetteer(t, g)
+	f.trip(t, now.Add(1000*time.Hour), "41.9", "12.5")
+	rome := explore.Search{Latitude: 41.9, Longitude: 12.5, Categories: []string{"attractions"}}
+	f.run(t, now)
+	if got := f.search(t, now, rome); !got.Uncovered {
+		t.Fatalf("Rome = %+v, want it not covered", got)
+	}
+
+	// The Gazetteer has the whole world a few minutes later
+	g.index.Areas, g.index.Covered = []string{"planet"}, nil
+	g.publish(t, "two", louvre, squares.Poi{Id: "way/5", Name: "Colosseo", Lat: 41.8902, Lon: 12.5, Tags: []string{"tourism=attraction"}})
+	soon := now.Add(10 * time.Minute)
+	f.run(t, soon)
+	if got := f.search(t, soon, rome); !got.Uncovered {
+		t.Fatalf("Rome = %+v, want it to stay as it is within the day", got)
+	}
+	testutil.SetSetting(t, f.app, "places_explorer", map[string]any{"enabled": true, "source": "gazetteer", "gazetteerUrl": g.URL})
+	f.run(t, soon)
+	if got := f.search(t, soon, rome); got.Uncovered || ids(got) != "way/5" {
+		t.Errorf("Rome = %+v, want it there after the settings were saved", got)
+	}
+}
+
 func TestOnlyCurrentAndUpcomingTripsCount(t *testing.T) {
 	g := newGazetteer(t)
 	g.publish(t, "one", louvre)

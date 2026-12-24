@@ -83,6 +83,7 @@ func lookAgain(app core.App, fresh bool) {
 	}
 	store.replan.Store(true)
 	if fresh {
+		store.recheck.Store(true)
 		store.answered()
 	}
 	if store.started.Load() {

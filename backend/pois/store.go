@@ -37,6 +37,8 @@ type Store struct {
 	started atomic.Bool
 	// Whether the trips have to be looked at again
 	replan atomic.Bool
+	// Whether to ask the source for news without waiting for the day to be over
+	recheck atomic.Bool
 
 	// What the runs know of the source
 	mutex       sync.Mutex
@@ -73,6 +75,7 @@ func For(app core.App) (*Store, error) {
 	}
 	store := &Store{app: app}
 	store.replan.Store(true)
+	store.recheck.Store(true)
 	app.Store().Set(storeKey, store)
 	return store, nil
 }

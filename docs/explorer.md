@@ -32,8 +32,8 @@ not to use it. A Gazetteer is the better choice.
 
 - They are in `data.db` with everything else, so a restored backup has them. A place takes about 200 bytes: 50 km around
   Paris has 45,000 of them and takes 10 MB, and all of Iceland takes a little over 1 MB.
-- Surmai asks the Gazetteer once a day whether there is anything new, and fetches only the squares that changed. The old
-  places stay in use until the new ones have arrived.
+- Surmai asks the Gazetteer whether there is anything new once a day, when it starts, and when the settings are saved. It
+  fetches only the squares that changed. The old places stay in use until the new ones have arrived.
 - Places that no trip needs and nobody looks at are deleted after 30 days. Activities that were added to a trip stay.
 - When the source does not answer, Surmai tries again after a while, at least every hour.
 
