@@ -9,15 +9,15 @@ export const freeArea = (map: LeafletMap) => {
   const container = map.getContainer();
   const whole = container.getBoundingClientRect();
   const free = { left: 0, top: 0, right: whole.width, bottom: whole.height };
-  const panel = container
-    .closest('[data-testid="explorer-map"]')
-    ?.querySelector('[data-explorer-panel]')
-    ?.getBoundingClientRect();
+  const explorer = container.closest('[data-explorer]');
+  const panel = explorer?.querySelector('[data-explorer-panel]')?.getBoundingClientRect();
   if (panel && panel.width > 0) {
     if (panel.width < whole.width * 0.9) {
       free.left = Math.min(whole.width, panel.right - whole.left);
     } else {
-      free.bottom = Math.max(0, panel.top - whole.top);
+      // Where the sheet is going, which it may still be on its way to
+      const height = parseFloat(getComputedStyle(explorer!).getPropertyValue('--sheet-height'));
+      free.bottom = height ? whole.height * (1 - height / 100) : Math.max(0, panel.top - whole.top);
     }
   }
   return free;

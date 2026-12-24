@@ -16,17 +16,20 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { IconAdjustments, IconMapPin, IconSearch, IconX } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import classes from '@src/components/trip/activities/explorer/Explorer.module.css';
 import { POICard } from '@src/components/trip/activities/explorer/POICard.tsx';
+import { useBottomSheet } from '@src/components/trip/activities/explorer/useBottomSheet.ts';
 
 import type { ExplorerState } from '@src/components/trip/activities/explorer/useExplorerState.ts';
 
 export const SearchPanel = ({ state }: { state: ExplorerState }) => {
   const { t } = useTranslation();
   const [showPanel, setShowPanel] = useState(true);
+  const panel = useRef<HTMLDivElement>(null);
+  const sheet = useBottomSheet(panel);
   const addedCount = state.places.filter((place) => state.addedIds.has(place.id)).length;
 
   if (!showPanel) {
@@ -55,22 +58,34 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
   }
 
   return (
-    <div className={classes.panel} data-explorer-panel>
-      <div className={classes.grabber} aria-hidden />
-      <Group p="sm" pb={0} justify="space-between">
-        <Text fw={700} size="sm">
-          {t('explorer_search_and_filter', 'Search & filter')}
-        </Text>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          size="sm"
-          onClick={() => setShowPanel(false)}
-          aria-label={t('explorer_hide_panel', 'Hide search')}
-        >
-          <IconX size={14} />
-        </ActionIcon>
-      </Group>
+    <div ref={panel} className={classes.panel} data-explorer-panel>
+      <div className={classes.sheetHeader} {...sheet.dragProps}>
+        <UnstyledButton
+          className={classes.grabber}
+          data-sheet-handle
+          aria-expanded={sheet.size === 'full'}
+          aria-label={
+            sheet.size === 'full'
+              ? t('explorer_sheet_less', 'Show more map')
+              : t('explorer_sheet_more', 'Show more results')
+          }
+          onClick={sheet.toggle}
+        />
+        <Group p="sm" pb={0} justify="space-between">
+          <Text fw={700} size="sm">
+            {t('explorer_search_and_filter', 'Search & filter')}
+          </Text>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            onClick={() => setShowPanel(false)}
+            aria-label={t('explorer_hide_panel', 'Hide search')}
+          >
+            <IconX size={14} />
+          </ActionIcon>
+        </Group>
+      </div>
 
       {state.destinations.length > 1 && (
         <Box p="sm" pb={0}>
@@ -140,7 +155,9 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
             mt="xs"
             size="sm"
             aria-label={t('explorer_narrow', 'Only show')}
-            placeholder={state.kinds.length ? undefined : t('explorer_narrow_placeholder', 'Only show… museums, beaches')}
+            placeholder={
+              state.kinds.length ? undefined : t('explorer_narrow_placeholder', 'Only show… museums, beaches')
+            }
             data={state.active.map((category) => ({
               group: t(category.labelKey, category.label),
               items: category.kinds.map((kind) => ({ value: kind.value, label: t(kind.labelKey, kind.label) })),
@@ -213,7 +230,13 @@ export const SearchPanel = ({ state }: { state: ExplorerState }) => {
                 isSaving={state.savingId === place.id}
                 isSelected={state.selection?.place.id === place.id}
                 onAdd={state.addPlace}
-                onSelect={(p) => state.select(p, 'list')}
+                onSelect={(p) => {
+                  // The map has to show for the place to be seen on it
+                  if (sheet.size === 'full') {
+                    sheet.goTo('half');
+                  }
+                  state.select(p, 'list');
+                }}
               />
             ))}
 

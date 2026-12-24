@@ -121,6 +121,58 @@ test.describe('Destination explorer', () => {
     });
   }
 
+  test('the results can be pulled up on a phone', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({
+      name: 'Paris sheet',
+      startDate: isoDay(1),
+      endDate: isoDay(3),
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+    await page.getByRole('button', { name: 'Explore things to do' }).click();
+    const louvre = page.getByTestId('explorer-result').filter({ hasText: 'Louvre Museum' });
+    await expect(louvre).toBeVisible();
+
+    const panel = page.locator('[data-explorer-panel]');
+    const top = async () => Math.round((await panel.boundingBox())!.y);
+    const pull = async (by: number) => {
+      const handle = (await page.getByRole('button', { name: /Show more (results|map)/ }).boundingBox())!;
+      const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + by, { steps: 8 });
+      // Held still before letting go, so it is no flick
+      await page.waitForTimeout(150);
+      await page.mouse.up();
+    };
+    // Once the dialog has come to rest
+    let half = 0;
+    await expect(async () => {
+      const before = half;
+      half = await top();
+      expect(half).toBe(before);
+    }).toPass();
+
+    await pull(-250);
+    await expect.poll(top).toBeLessThan(140);
+
+    // Picking a place makes room for the map again
+    await louvre.getByText('Louvre Museum').click();
+    await expect.poll(top).toBe(half);
+    await expect(page.locator('.leaflet-popup')).toContainText('Louvre Museum');
+
+    await pull(300);
+    await expect.poll(top).toBeGreaterThan(700);
+
+    // and without dragging
+    await page.getByRole('button', { name: 'Show more results' }).click();
+    await expect.poll(top).toBeLessThan(140);
+    await page.getByRole('button', { name: 'Show more map' }).press('Enter');
+    await expect.poll(top).toBe(half);
+  });
+
   test('says when it is still getting the places', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip({
       name: 'Somewhere new',

@@ -18,7 +18,8 @@
     top: auto;
     right: 0;
     width: 100%;
-    height: 55dvh;
+    height: var(--sheet-height, 58%);
+    transition: height 220ms ease;
     border-right: 0;
     border-top: 1px solid var(--surmai-border);
     border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
@@ -44,16 +45,37 @@
   }
 }
 
+/* What the sheet is pulled by on a phone */
+.sheetHeader {
+  flex: none;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+}
+
 .grabber {
   display: none;
 
   @media (max-width: $mantine-breakpoint-sm) {
-    display: block;
-    width: 36px;
-    height: 4px;
-    border-radius: 2px;
-    margin: 8px auto 0;
-    background: var(--surmai-border);
+    display: grid;
+    place-items: center;
+    width: 100%;
+    /* Easier to hit than it looks */
+    height: 24px;
+    margin-bottom: -8px;
+    cursor: grab;
+
+    &::before {
+      content: '';
+      width: 40px;
+      height: 5px;
+      border-radius: 3px;
+      background: var(--mantine-color-dimmed);
+      opacity: 0.55;
+    }
   }
 }
 
@@ -189,7 +211,13 @@
 
   @media (max-width: $mantine-breakpoint-sm) {
     &:has(.panel) :global(.leaflet-bottom) {
-      bottom: 55dvh;
+      bottom: var(--sheet-height, 58%);
+      transition: bottom 220ms ease;
+    }
+
+    &[data-dragging] .panel,
+    &[data-dragging] :global(.leaflet-bottom) {
+      transition: none;
     }
   }
 }

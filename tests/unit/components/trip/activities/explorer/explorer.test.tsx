@@ -30,6 +30,7 @@ const {
   MAX_RADIUS,
   MIN_RADIUS,
 } = await import('@src/components/trip/activities/explorer/explorerHelpers');
+const { settle } = await import('@src/components/trip/activities/explorer/useBottomSheet');
 const { useExplorerState } = await import('@src/components/trip/activities/explorer/useExplorerState');
 
 const trip = {
@@ -112,6 +113,22 @@ describe('explorer helpers', () => {
       },
     });
     expect(activityFromPlace(trattoria, trip, 'Unknown').address).toBe('Unknown');
+  });
+});
+
+describe('the sheet on a phone', () => {
+  it('comes to rest at the nearest height', () => {
+    expect(settle(20, 0)).toBe('low');
+    expect(settle(50, 0.1)).toBe('half');
+    expect(settle(80, -0.1)).toBe('full');
+  });
+
+  it('goes to the next height when it is flicked', () => {
+    expect(settle(60, -1)).toBe('full');
+    expect(settle(56, 1)).toBe('low');
+    expect(settle(90, 1)).toBe('half');
+    expect(settle(94, -1)).toBe('full');
+    expect(settle(14, 1)).toBe('low');
   });
 });
 

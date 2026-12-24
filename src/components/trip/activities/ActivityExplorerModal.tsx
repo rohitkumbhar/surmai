@@ -37,6 +37,7 @@ const ExplorerContent = ({ trip, onSuccess }: { trip: Trip; onSuccess: () => voi
     <Box
       style={{ position: 'absolute', inset: 0 }}
       data-testid="explorer-map"
+      data-explorer
       data-selected={state.selection ? true : undefined}
       className={classes.explorer}
     >
