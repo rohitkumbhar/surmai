@@ -214,6 +214,66 @@ func TestANoticeReachesThePhone(t *testing.T) {
 	}
 }
 
+func TestNewerNewsTakesThePlaceOfOld(t *testing.T) {
+	app := testutil.NewApp(t)
+	ada := testutil.CreateUser(t, app, "ada@example.com")
+	ada.Set("timeFormat", "24")
+	if err := app.Save(ada); err != nil {
+		t.Fatal(err)
+	}
+	p := newPhone(t)
+	setPush(t, app, true, p)
+	register(t, app, ada, p)
+	if !notices.Reaches(app, ada.Id, notices.FlightGate) {
+		t.Error("the phone is not reached")
+	}
+
+	gate := func(name string) notices.Notice {
+		return notices.Notice{Kind: notices.FlightGate, Subject: "Gate " + name, Key: "flight-1", Replace: true,
+			Data: map[string]any{"gate": name, notices.Parts: []string{"leaves", "terminal"}}}
+	}
+	notices.Tell(app, ada.Id, gate("B1"))
+	first := p.next()
+	notices.Settle(app, ada.Id, "flight-1")
+	notices.Tell(app, ada.Id, gate("C2"))
+	second := p.next()
+	if second["title"] != "Gate C2" || second["tag"] != first["tag"] || second["clock"] != "24" {
+		t.Errorf("messages = %v, %v", first, second)
+	}
+	if data, _ := second["data"].(map[string]any); fmt.Sprint(data["parts"]) != "[leaves terminal]" {
+		t.Errorf("data = %v", second["data"])
+	}
+	left, err := app.FindAllRecords("notifications")
+	if err != nil || len(left) != 1 || left[0].GetString("subject") != "Gate C2" || left[0].GetBool("read") {
+		t.Errorf("%d notifications are left, the first %v (%v)", len(left), left, err)
+	}
+
+	// What was replaced while the push service was busy is not sent after it
+	notices.SetRetryAfter(300*time.Millisecond, time.Millisecond)
+	defer notices.SetRetryAfter(time.Millisecond, time.Millisecond)
+	p.lock.Lock()
+	p.answers = []int{http.StatusServiceUnavailable}
+	p.requests = 0
+	p.lock.Unlock()
+	notices.Tell(app, ada.Id, gate("D3"))
+	eventually(t, "the first attempt", func() bool {
+		p.lock.Lock()
+		defer p.lock.Unlock()
+		return p.requests == 1
+	})
+	notices.Tell(app, ada.Id, gate("E4"))
+	if message := p.next(); message["title"] != "Gate E4" {
+		t.Errorf("message = %v", message)
+	}
+	time.Sleep(300 * time.Millisecond)
+	p.quiet()
+
+	register(t, app, ada, p, notices.GroupFlights)
+	if notices.Reaches(app, ada.Id, notices.FlightGate) || !notices.Reaches(app, ada.Id, notices.Invitation) {
+		t.Error("the phone's choice does not count")
+	}
+}
+
 func TestNothingIsSentUnlessTurnedOn(t *testing.T) {
 	app := testutil.NewApp(t)
 	ada := testutil.CreateUser(t, app, "ada@example.com")

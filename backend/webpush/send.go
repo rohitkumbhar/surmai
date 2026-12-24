@@ -91,20 +91,32 @@ type Sender struct {
 	Extra []string
 }
 
+// Message is what to send, and how.
+type Message struct {
+	Content []byte
+	// TTL is how long the push service keeps it for a browser it cannot reach
+	TTL time.Duration
+	// Topic replaces a message with the same topic that is still waiting. Up
+	// to 32 letters, digits, dashes and underscores; empty replaces none.
+	Topic string
+	// Urgent asks to wake a sleeping phone for it. Others can wait until the
+	// phone is next in use.
+	Urgent bool
+}
+
 // Not to be redirected: the address it came from was checked, the next one was not.
 var client = &http.Client{
 	Timeout:       15 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// Send gives a message to the push service, which keeps it for a browser that
-// cannot be reached for as long as ttl says.
-func (sender Sender) Send(ctx context.Context, to Subscription, message []byte, ttl time.Duration) error {
+// Send gives a message to the push service of a browser.
+func (sender Sender) Send(ctx context.Context, to Subscription, message Message) error {
 	endpoint, err := CheckEndpoint(to.Endpoint, sender.Extra)
 	if err != nil {
 		return err
 	}
-	body, err := encrypt(message, to.Keys)
+	body, err := encrypt(message.Content, to.Keys)
 	if err != nil {
 		return err
 	}
@@ -120,7 +132,13 @@ func (sender Sender) Send(ctx context.Context, to Subscription, message []byte, 
 	request.Header.Set("Authorization", authorization)
 	request.Header.Set("Content-Encoding", "aes128gcm")
 	request.Header.Set("Content-Type", "application/octet-stream")
-	request.Header.Set("TTL", strconv.Itoa(int(ttl.Seconds())))
+	request.Header.Set("TTL", strconv.Itoa(int(message.TTL.Seconds())))
+	if message.Topic != "" {
+		request.Header.Set("Topic", message.Topic)
+	}
+	if message.Urgent {
+		request.Header.Set("Urgency", "high")
+	}
 
 	response, err := client.Do(request)
 	if err != nil {

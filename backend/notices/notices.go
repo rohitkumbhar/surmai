@@ -27,6 +27,16 @@ const (
 	BookingsUnsaved    = "bookings_unsaved"
 	ImportFailed       = "import_failed"
 	ImportEmpty        = "import_empty"
+
+	FlightDelayed         = "flight_delayed"
+	FlightOnTime          = "flight_on_time"
+	FlightGate            = "flight_gate"
+	FlightGateChanged     = "flight_gate_changed"
+	FlightTerminalChanged = "flight_terminal_changed"
+	FlightCancelled       = "flight_cancelled"
+	FlightReinstated      = "flight_reinstated"
+	FlightDiverted        = "flight_diverted"
+	FlightBaggage         = "flight_baggage"
 )
 
 // Groups are what a person can turn off for a device.
@@ -34,6 +44,7 @@ const (
 	GroupAnnouncements = "announcements"
 	GroupInvitations   = "invitations"
 	GroupImports       = "imports"
+	GroupFlights       = "flights"
 )
 
 var groups = map[string]string{
@@ -46,12 +57,25 @@ var groups = map[string]string{
 	BookingsUnsaved:    GroupImports,
 	ImportFailed:       GroupImports,
 	ImportEmpty:        GroupImports,
+
+	FlightDelayed:         GroupFlights,
+	FlightOnTime:          GroupFlights,
+	FlightGate:            GroupFlights,
+	FlightGateChanged:     GroupFlights,
+	FlightTerminalChanged: GroupFlights,
+	FlightCancelled:       GroupFlights,
+	FlightReinstated:      GroupFlights,
+	FlightDiverted:        GroupFlights,
+	FlightBaggage:         GroupFlights,
 }
 
 // EmailSubject is the one value in a notice's data that never leaves for a
 // device: the subject of a booking email often has a confirmation code in it,
 // and a notification shows on a locked screen.
 const EmailSubject = "email"
+
+// Parts is the name in a notice's data for what its text is made of.
+const Parts = "parts"
 
 // Notice is something to tell one user.
 type Notice struct {
@@ -60,13 +84,18 @@ type Notice struct {
 	// kind, and for a language without a translation
 	Subject string
 	Text    string
-	// Data has the values that go into the translated text
+	// Data has the values that go into the translated text. A date or a time in
+	// it is shown the reader's way. With a list under Parts, the text is made of
+	// those parts, flight_status_<part>, instead of notice_<kind>_text.
 	Data map[string]any
 	// Link is the path in the app it is about
 	Link string
 	// Key keeps a user from being told the same thing twice. It is unique per
 	// user; empty means every one counts.
 	Key string
+	// Replace puts it in the place of an earlier notice with the same key, on
+	// the user's devices as well, for news that makes the old one wrong
+	Replace bool
 	// Expiry is when it is no longer of use, and is removed
 	Expiry types.DateTime
 }
@@ -82,9 +111,21 @@ func Tell(app core.App, userId string, notice Notice) {
 func save(app core.App, userId string, notice Notice) error {
 	if notice.Key != "" {
 		if existing, _ := find(app, userId, notice.Key); existing != nil {
-			return nil
+			if !notice.Replace {
+				return nil
+			}
+			return app.RunInTransaction(func(txApp core.App) error {
+				if err := txApp.Delete(existing); err != nil {
+					return err
+				}
+				return create(txApp, userId, notice)
+			})
 		}
 	}
+	return create(app, userId, notice)
+}
+
+func create(app core.App, userId string, notice Notice) error {
 	collection, err := app.FindCollectionByNameOrId(collectionName)
 	if err != nil {
 		return err
