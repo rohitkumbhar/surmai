@@ -7,6 +7,7 @@
  *   /rates    the exchange rate API
  *   /tiles    map tiles, every one the same blank square
  *   /overpass the Overpass API, for the destination explorer
+ *   /push     a browser maker's push service, which keeps what it is sent
  *
  * Responses are canned. Add a route rather than reaching for the real service.
  */
@@ -98,6 +99,15 @@ const readBody = (request) =>
     request.on('end', () => resolve(body));
   });
 
+// The messages sent to each device, for a test to fetch and decrypt as its browser would
+const pushed = new Map();
+
+const readBytes = async (request) => {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return Buffer.concat(chunks);
+};
+
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, `http://127.0.0.1:${port}`);
 
@@ -142,6 +152,14 @@ const server = createServer(async (request, response) => {
       return json(response, 400, { error: 'not a query the backend builds' });
     }
     return json(response, 200, { elements: overpassElements });
+  }
+
+  if (/^\/push\/[\w-]+$/.test(url.pathname)) {
+    if (request.method === 'GET') return json(response, 200, pushed.get(url.pathname) || []);
+    if (!/^vapid t=.+, k=.+$/.test(request.headers.authorization || '')) return json(response, 401, {});
+    const message = (await readBytes(request)).toString('base64');
+    pushed.set(url.pathname, [...(pushed.get(url.pathname) || []), message]);
+    return json(response, 201, {});
   }
 
   if (url.pathname === '/health') {

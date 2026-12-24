@@ -1,5 +1,6 @@
 import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { clearSavedData } from '@src/lib/offline/savedData.ts';
+import { turnOffPush } from '@src/lib/pushDevice.ts';
 
 import type { User } from '@src/types/auth.ts';
 import type { ClientResponseError } from 'pocketbase';
@@ -42,6 +43,10 @@ export const currentUser = async () => {
 };
 
 export const logoutCurrentUser = async () => {
+  // Whoever signs in next must not get this user's notifications. The server
+  // may be out of reach, which must not keep anyone from signing out.
+  const outOfTime = new Promise((resolve) => setTimeout(resolve, 3000));
+  await Promise.race([turnOffPush().catch(() => {}), outOfTime]);
   // Saved trips must not outlive the session
   await clearSavedData();
   pb.authStore.clear();

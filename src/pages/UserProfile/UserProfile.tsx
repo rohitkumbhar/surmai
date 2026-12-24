@@ -1,4 +1,4 @@
-import { Card } from '@mantine/core';
+import { Card, Stack } from '@mantine/core';
 import { IconBell, IconEPassport, IconInfoCircle, IconKey, IconPlugConnected } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,7 @@ import { McpTokens } from '@src/components/account/McpTokens.tsx';
 import { TextSizeSetting } from '@src/components/account/TextSizeSetting.tsx';
 import { UserAvatarForm } from '@src/components/account/UserAvatarForm.tsx';
 import { UserSettingsForm } from '@src/components/account/UserSettingsForm.tsx';
+import { PushSettings } from '@src/components/notifications/PushSettings.tsx';
 import { UserNotifications } from '@src/components/notifications/UserNotifications.tsx';
 import { MyTravelProfile } from '@src/components/traveller/MyTravelProfile.tsx';
 import { SectionedPage } from '@src/components/util/SectionedPage.tsx';
@@ -63,11 +64,14 @@ const profileSections: PageSection[] = [
     id: 'notifications',
     icon: IconBell,
     label: (t) => t('notifications', 'Notifications'),
-    description: (t) => t('notifications_section_desc', 'Announcements from the people who run this site'),
+    description: (t) => t('notifications_section_about', 'Invitations, imported bookings and announcements'),
     component: () => (
-      <Panel>
-        <UserNotifications />
-      </Panel>
+      <Stack>
+        <PushSettings />
+        <Panel>
+          <UserNotifications />
+        </Panel>
+      </Stack>
     ),
   },
   {

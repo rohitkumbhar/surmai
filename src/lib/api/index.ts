@@ -173,10 +173,20 @@ export {
 
 export {
   listNotifications,
+  markNotificationsAsRead,
   markNotificationAsRead,
   createAnnouncement,
   listAnnouncements,
 } from '@src/lib/api/pocketbase/notifications.ts';
+
+export {
+  getPushState,
+  testPushDevice,
+  PUSH_GROUPS,
+  type PushDevice,
+  type PushGroup,
+  type PushState,
+} from '@src/lib/api/pocketbase/push.ts';
 
 export * from '@src/lib/api/pocketbase/assistant.ts';
 

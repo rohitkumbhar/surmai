@@ -30,4 +30,6 @@ export type SiteSettings = {
   version: VersionInfo;
   mapTiles?: MapTilesSettings;
   placesExplorerEnabled?: boolean;
+  /** Notifications can be turned on for phones and computers */
+  pushNotificationsEnabled?: boolean;
 };

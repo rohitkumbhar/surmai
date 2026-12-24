@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { FlightInfoProviderSettings } from '@src/components/settings/FlightInfoProviderSettings.tsx';
 import { MapSettings } from '@src/components/settings/MapSettings.tsx';
+import { PushNotificationSettings } from '@src/components/settings/PushNotificationSettings.tsx';
 
 export const ThirdPartyIntegrations = () => {
   const { t } = useTranslation();
@@ -18,6 +19,7 @@ export const ThirdPartyIntegrations = () => {
       </Alert>
       <FlightInfoProviderSettings />
       <MapSettings />
+      <PushNotificationSettings />
     </Stack>
   );
 };
