@@ -112,11 +112,16 @@ export const OpenAIEndpointConfiguration = () => {
       </Modal>
       <form onSubmit={form.onSubmit(handleSubmission)}>
         <SettingCard
-          title={t('enable_openai_endpoint', 'AI provider')}
-          description={t(
-            'enable_openai_endpoint_desc',
-            'The URL, key and model of an OpenAI-compatible endpoint, such as Ollama or a hosted provider'
-          )}
+          title={t('enable_openai_endpoint', 'Enable the AI provider')}
+          description={
+            <>
+              {t(
+                'enable_openai_endpoint_desc',
+                'The URL, key and model of an OpenAI-compatible endpoint, such as Ollama or a hosted provider'
+              )}
+              <div>{t('ai_provider_needed_by', 'Email import works only while this is on.')}</div>
+            </>
+          }
           toggleKey={form.key('enabled')}
           toggle={form.getInputProps('enabled', { type: 'checkbox' })}
           expanded={opened}

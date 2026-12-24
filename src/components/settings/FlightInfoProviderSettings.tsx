@@ -195,7 +195,7 @@ export const FlightInfoProviderSettings = () => {
               label={t('flight_alerts', 'Tell people when their flight changes')}
               description={t(
                 'flight_alerts_desc',
-                'Gate, delays, cancellations and baggage claim, from 24 hours before a flight leaves until it lands. Flights are only followed for people who get notifications on a phone or computer, so those have to be on as well, below.'
+                'Gate, delays, cancellations and baggage claim, from 24 hours before a flight leaves until it lands. Flights are only followed for people who get notifications on a phone or computer, so those have to be on as well, under Notifications.'
               )}
               key={form.key('alerts')}
               {...form.getInputProps('alerts', { type: 'checkbox' })}

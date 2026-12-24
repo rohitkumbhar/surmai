@@ -1,4 +1,4 @@
-import { Alert, Button, Skeleton, Stack, Textarea, TextInput } from '@mantine/core';
+import { Alert, Button, Skeleton, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconDeviceFloppy, IconShieldLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -29,7 +29,7 @@ const isHttpUrl = (value: string) => {
 };
 
 /** Where every map loads its tiles from. The tile server sees which areas people look at. */
-const MapTilesSettingsCard = () => {
+export const MapTilesSettingsCard = () => {
   const { t } = useTranslation();
   const { data: tiles, refetch } = useQuery({
     queryKey: ['getSettingsForKey', tilesKey],
@@ -85,7 +85,7 @@ const MapTilesSettingsCard = () => {
   return (
     <form onSubmit={form.onSubmit(save)} data-testid="map-settings">
       <SettingCard
-        title={t('map_settings', 'Maps')}
+        title={t('map_tiles', 'Map images')}
         description={t(
           'map_tiles_desc',
           'Map images come from this tile server, which can see roughly where your users are looking. The default is OpenStreetMap; point it at a tile server you run or trust.'
@@ -141,7 +141,7 @@ const MapTilesSettingsCard = () => {
 };
 
 /** The Overpass endpoint the destination explorer asks. Off until an administrator turns it on. */
-const PlacesExplorerSettingsCard = () => {
+export const PlacesExplorerSettingsCard = () => {
   const { t } = useTranslation();
   const { data: explorer, refetch } = useQuery({
     queryKey: ['getSettingsForKey', explorerKey],
@@ -190,16 +190,13 @@ const PlacesExplorerSettingsCard = () => {
   return (
     <form onSubmit={form.onSubmit(save)} data-testid="places-explorer-settings">
       <SettingCard
-        title={t('places_explorer', 'Destination explorer')}
+        title={t('places_explorer_enable', 'Enable the destination explorer')}
         description={t(
           'places_explorer_desc',
           'Lets users browse a destination for things to do and add them to a trip. Places come from OpenStreetMap through an Overpass server.'
         )}
         toggleKey={form.key('enabled')}
-        toggle={{
-          'aria-label': t('places_explorer_enable', 'Enable the destination explorer'),
-          ...form.getInputProps('enabled', { type: 'checkbox' }),
-        }}
+        toggle={form.getInputProps('enabled', { type: 'checkbox' })}
         actions={
           <Button type="submit" leftSection={<IconDeviceFloppy size={14} />}>
             {t('save', 'Save')}
@@ -224,10 +221,3 @@ const PlacesExplorerSettingsCard = () => {
     </form>
   );
 };
-
-export const MapSettings = () => (
-  <Stack>
-    <MapTilesSettingsCard />
-    <PlacesExplorerSettingsCard />
-  </Stack>
-);

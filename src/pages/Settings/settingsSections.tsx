@@ -1,8 +1,12 @@
 import {
+  IconBell,
+  IconCompass,
   IconDatabase,
   IconEPassport,
   IconKey,
-  IconPlugConnected,
+  IconMailDown,
+  IconMap,
+  IconPlane,
   IconRobot,
   IconSparkles,
   IconSpeakerphone,
@@ -10,23 +14,30 @@ import {
 } from '@tabler/icons-react';
 
 import { Announcements } from '@src/components/settings/Announcements.tsx';
-import { AssistantConfiguration } from '@src/components/settings/AssistantConfiguration.tsx';
+import { AiProviderSection, EmailImportSection } from '@src/components/settings/AssistantConfiguration.tsx';
 import { Configuration } from '@src/components/settings/Configuration.tsx';
 import { Datasets } from '@src/components/settings/Datasets.tsx';
 import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
-import { ThirdPartyIntegrations } from '@src/components/settings/ThirdPartyIntegrations.tsx';
+import { PushNotificationSettings } from '@src/components/settings/PushNotificationSettings.tsx';
+import {
+  ExplorerIntegration,
+  FlightIntegration,
+  MapIntegration,
+} from '@src/components/settings/ThirdPartyIntegrations.tsx';
 import { TravellerAdmin } from '@src/components/settings/TravellerAdmin.tsx';
 import { UserList } from '@src/components/settings/UserList.tsx';
 
 import type { PageSection, PageSectionGroup } from '@src/components/util/SectionedPage.tsx';
 
-export type SettingsGroup = 'people' | 'data';
+export type SettingsGroup = 'people' | 'data' | 'integrations' | 'assistant';
 
 export type SettingsSection = PageSection<SettingsGroup>;
 
 export const settingsGroups: PageSectionGroup<SettingsGroup>[] = [
   { id: 'people', label: (t) => t('settings_group_people', 'People') },
   { id: 'data', label: (t) => t('settings_group_data', 'Data & services') },
+  { id: 'integrations', label: (t) => t('integrations_section', 'Integrations') },
+  { id: 'assistant', label: (t) => t('assistant', 'Assistant') },
 ];
 
 /**
@@ -75,24 +86,58 @@ export const settingsSections: SettingsSection[] = [
     component: Datasets,
   },
   {
-    id: 'integrations',
+    id: 'notifications',
     group: 'data',
-    icon: IconPlugConnected,
-    label: (t) => t('integrations_section', 'Integrations'),
-    description: (t) => t('integrations_section_desc', 'Optional third party services'),
-    component: ThirdPartyIntegrations,
+    icon: IconBell,
+    label: (t) => t('notifications', 'Notifications'),
+    description: (t) => t('push_section_desc', 'Whether they also reach phones and computers'),
+    component: PushNotificationSettings,
   },
   {
+    id: 'flights',
+    formerly: ['integrations'],
+    group: 'integrations',
+    icon: IconPlane,
+    label: (t) => t('flights_section', 'Flights'),
+    description: (t) => t('flights_section_desc', 'Where routes and flight status come from'),
+    component: FlightIntegration,
+  },
+  {
+    id: 'maps',
+    group: 'integrations',
+    icon: IconMap,
+    label: (t) => t('map_settings', 'Maps'),
+    description: (t) => t('maps_section_desc', 'The server that map images come from'),
+    component: MapIntegration,
+  },
+  {
+    id: 'explorer',
+    group: 'integrations',
+    icon: IconCompass,
+    label: (t) => t('places_explorer', 'Destination explorer'),
+    description: (t) => t('places_explorer_section_desc', 'Things to do around a destination'),
+    component: ExplorerIntegration,
+  },
+  {
+    // The id it had when this and the email import were one section
     id: 'assistant',
-    group: 'data',
+    group: 'assistant',
     icon: IconSparkles,
-    label: (t) => t('assistant', 'Assistant'),
-    description: (t) => t('assistant_section_desc', 'Language model endpoint and booking import'),
-    component: AssistantConfiguration,
+    label: (t) => t('ai_provider_section', 'AI provider'),
+    description: (t) => t('ai_provider_section_desc', 'The language model that Surmai asks'),
+    component: AiProviderSection,
+  },
+  {
+    id: 'email-import',
+    group: 'assistant',
+    icon: IconMailDown,
+    label: (t) => t('email_import_section', 'Email import'),
+    description: (t) => t('email_import_section_desc', 'Bookings from a mailbox, read by the AI provider'),
+    component: EmailImportSection,
   },
   {
     id: 'mcp',
-    group: 'data',
+    group: 'assistant',
     icon: IconRobot,
     label: (t) => t('mcp_server', 'MCP Server'),
     description: (t) => t('mcp_server_section_desc', 'Let assistants that users choose read their trips'),

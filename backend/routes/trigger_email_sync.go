@@ -12,6 +12,10 @@ func ImportBookingsNow(e *core.RequestEvent) error {
 		App: e.App,
 	}
 
+	if !job.Ready() {
+		return e.BadRequestError("Email import is off, or the AI provider it needs is.", nil)
+	}
+
 	go job.Execute()
 
 	return e.JSON(http.StatusOK, map[string]string{})

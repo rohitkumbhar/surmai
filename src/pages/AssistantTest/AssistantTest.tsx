@@ -464,9 +464,9 @@ const AssistantTest = () => {
 
       <Stack>
         <div>
-          <Anchor component={Link} to="/settings#assistant" size="sm" fw={600} className={classes.back}>
+          <Anchor component={Link} to="/settings#email-import" size="sm" fw={600} className={classes.back}>
             <IconChevronLeft size={16} />
-            {t('assistant_test_back', 'Back to assistant settings')}
+            {t('assistant_test_back', 'Back to email import')}
           </Anchor>
           <Title order={2} size="h3">
             {t('assistant_test', 'Assistant test')}
