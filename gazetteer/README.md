@@ -49,7 +49,17 @@ done there are two of it for a while.
 | Iceland         | 65 MB    | 0.2 GB      |
 | France          | 4.8 GB   | 12 GB       |
 | Europe          | 33 GB    | 80 GB       |
-| The whole world | 96 GB    | 210 GB      |
+| The whole world | 96 GB    | 220 GB      |
+
+### The whole world
+
+Measured in December 2026 on a machine with 20 cores and an NVMe disk:
+
+- **Changes:** ten days of them took 68 minutes, with 4.5 GB of memory and five cores. The whole file is written anew
+  several times.
+- **Files:** making them took 12 minutes.
+- **Result:** 6.4 million places in 53,000 squares. That is 217 MB, or 370 MB on a disk that gives each file whole blocks.
+  Half of the squares have six places or fewer, and the fullest, Tokyo, has 58,000 in 1.7 MB. The index is 0.5 MB.
 
 ### Behind a CDN
 
