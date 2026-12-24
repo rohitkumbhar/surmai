@@ -221,6 +221,20 @@ test.describe('Settings', () => {
     await expect(page.getByRole('heading', { name: 'Flights', exact: true })).toBeVisible();
   });
 
+  test('the explorer is only listed where it is on', async ({ page, user, signInAsSuperuser }) => {
+    await signInAsSuperuser(page, user);
+    await page.goto('/settings');
+    await expect(page.getByRole('link', { name: 'Destination explorer' })).toBeVisible();
+
+    await page.route('**/site-settings.json', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), placesExplorerEnabled: false } });
+    });
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Maps' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Destination explorer' })).toHaveCount(0);
+  });
+
   // The mail settings live in PocketBase's own settings rather than a record,
   // and their section is revealed by the same pattern.
   test('the mail settings show the saved host', async ({ page, user, api, signInAsSuperuser }) => {

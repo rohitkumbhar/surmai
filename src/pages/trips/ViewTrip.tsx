@@ -50,7 +50,7 @@ export const ViewTrip = () => {
   const [docTitle, setDocTitle] = useState('Trip Details');
   usePageTitle(docTitle);
 
-  const { offline } = useSurmaiContext();
+  const { offline, placesExplorerEnabled } = useSurmaiContext();
   const { user } = useCurrentUser();
   const { tripId } = useParams();
   const { t, i18n } = useTranslation();
@@ -139,7 +139,12 @@ export const ViewTrip = () => {
       value: t('itinerary', 'Itinerary'),
       count: trip ? t('trip_days_count', '{{count}} days', { count: tripDays(trip).length }) : undefined,
     },
-    { key: 'map', value: t('trip_map', 'Map') },
+    // Hidden except where the destination explorer is already on. The two are to become one map: this tab shows
+    // the plan, the explorer shows the same plan with things to do around it. Neither has been in a release, so
+    // people should not get used to two maps first. The explorer also still waits for a public Overpass server
+    // that is often too busy; Gazetteer, on the feature/gazetteer branch, replaces that. Show the tab to everyone
+    // again, and the explorer's section in Settings.tsx, once both are done.
+    ...(placesExplorerEnabled ? [{ key: 'map', value: t('trip_map', 'Map') }] : []),
     { key: 'attachments', value: t('attachments', 'Attachments'), count: tripAttachments?.length },
     { key: 'expenses', value: t('expenses', 'Expenses'), count: expenses?.length },
     { key: 'notes', value: t('notes', 'Notes') },
@@ -151,7 +156,7 @@ export const ViewTrip = () => {
   const activeTab = tabs.some((tab) => tab.key === fragment) ? fragment : tabs[0].key;
   const setActiveTab = (tab: string) => navigate({ hash: tab }, { replace: true });
 
-  // 1 to 6 switch tabs
+  // The number keys switch tabs
   useShortcuts(Object.fromEntries(tabs.map((tab, index) => [String(index + 1), () => setActiveTab(tab.key)])), !!trip);
 
   useEffect(() => {
@@ -220,9 +225,11 @@ export const ViewTrip = () => {
         <Tabs.Panel value="itinerary">
           <ItineraryView trip={trip} tripTravellers={tripTravellers} />
         </Tabs.Panel>
-        <Tabs.Panel value="map">
-          <TripMap trip={trip} />
-        </Tabs.Panel>
+        {placesExplorerEnabled && (
+          <Tabs.Panel value="map">
+            <TripMap trip={trip} />
+          </Tabs.Panel>
+        )}
         <Tabs.Panel value="attachments">
           <TripAttachments
             trip={trip}
