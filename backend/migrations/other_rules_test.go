@@ -183,7 +183,7 @@ func TestUserAccessRules(t *testing.T) {
 }
 
 func TestSuperuserOnlyCollections(t *testing.T) {
-	for _, collection := range []string{"surmai_settings", "account_invitations", "push_devices"} {
+	for _, collection := range []string{"surmai_settings", "account_invitations", "push_devices", "flight_checks"} {
 		t.Run(collection, func(t *testing.T) {
 			expectation{
 				allowed:       []actor{superuser},

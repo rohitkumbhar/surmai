@@ -1,4 +1,4 @@
-import { Button, Group, PasswordInput, Select, Skeleton, Text } from '@mantine/core';
+import { Button, Group, NumberInput, PasswordInput, Select, Skeleton, Stack, Switch, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDeviceFloppy } from '@tabler/icons-react';
@@ -14,9 +14,16 @@ export type FlightInfoProviderSettings = {
   enabled: boolean;
   provider?: 'adsdb_com' | 'flightaware';
   apiKey?: string;
+  /** Tells people about changes to their flights */
+  alerts?: boolean;
+  /** Lookups a month after which that ends; the server has a default */
+  monthlyLookups?: number | string;
 };
 
 const settingsKey = 'flight_info_provider';
+
+/** As in backend/settings/flight_alerts.go */
+const DEFAULT_MONTHLY_LOOKUPS = 900;
 
 export const FlightInfoProviderSettings = () => {
   const { t } = useTranslation();
@@ -25,8 +32,16 @@ export const FlightInfoProviderSettings = () => {
     queryFn: () => getSettingsForKey<FlightInfoProviderSettings>(settingsKey),
   });
 
+  const { data: lookups } = useQuery({
+    queryKey: ['getSettingsForKey', 'flight_lookups'],
+    queryFn: async () => (await getSettingsForKey<{ month: string; count: number }>('flight_lookups')) || null,
+  });
+  // Counted by the month in UTC
+  const usedThisMonth = lookups?.month === new Date().toISOString().slice(0, 7) ? lookups.count : 0;
+
   const [opened, { open: openForm, close: closeForm }] = useDisclosure(flightInfo?.enabled);
   const [apiKeyRequired, setApiKeyRequired] = useState(flightInfo?.provider === 'flightaware');
+  const [alerts, setAlerts] = useState(!!flightInfo?.alerts);
 
   const form = useForm<FlightInfoProviderSettings>({
     mode: 'uncontrolled',
@@ -34,6 +49,8 @@ export const FlightInfoProviderSettings = () => {
       enabled: !!flightInfo?.enabled,
       provider: flightInfo?.provider,
       apiKey: flightInfo?.apiKey,
+      alerts: !!flightInfo?.alerts,
+      monthlyLookups: flightInfo?.monthlyLookups || DEFAULT_MONTHLY_LOOKUPS,
     },
   });
 
@@ -49,8 +66,11 @@ export const FlightInfoProviderSettings = () => {
       enabled: !!flightInfo.enabled,
       provider: flightInfo.provider,
       apiKey: flightInfo.apiKey,
+      alerts: !!flightInfo.alerts,
+      monthlyLookups: flightInfo.monthlyLookups || DEFAULT_MONTHLY_LOOKUPS,
     });
     setApiKeyRequired(flightInfo.provider === 'flightaware');
+    setAlerts(!!flightInfo.alerts);
 
     if (flightInfo.enabled) {
       openForm();
@@ -73,11 +93,19 @@ export const FlightInfoProviderSettings = () => {
     setApiKeyRequired(value === 'flightaware');
   });
 
+  form.watch('alerts', ({ value }) => setAlerts(!!value));
+
   const handleSubmission = async (values: FlightInfoProviderSettings) => {
     const payload = {
+      // What is not in this form stays, such as an address set by hand
+      ...flightInfo,
       enabled: values.enabled,
       provider: values.provider,
       apiKey: values.apiKey,
+      ...(values.provider === 'flightaware' && {
+        alerts: values.alerts || undefined,
+        ...(values.alerts && { monthlyLookups: Number(values.monthlyLookups) || DEFAULT_MONTHLY_LOOKUPS }),
+      }),
     };
 
     setSettingsForKey(settingsKey, payload)
@@ -145,7 +173,7 @@ export const FlightInfoProviderSettings = () => {
             description={t('api_key_desc', 'API Key for the integration')}
             required={apiKeyRequired}
             withAsterisk={apiKeyRequired}
-            miw={'300px'}
+            miw="min(300px, 100%)"
             key={form.key('apiKey')}
             {...form.getInputProps('apiKey')}
           />
@@ -161,6 +189,37 @@ export const FlightInfoProviderSettings = () => {
                 'adsbdb.com has routes only, so flights show no gate or delay on the day they fly. FlightAware does.'
               )}
         </Text>
+        {apiKeyRequired && (
+          <Stack gap="sm" mt="md">
+            <Switch
+              label={t('flight_alerts', 'Tell people when their flight changes')}
+              description={t(
+                'flight_alerts_desc',
+                'Gate, delays, cancellations and baggage claim, from 24 hours before a flight leaves until it lands. Flights are only followed for people who get notifications on a phone or computer, so those have to be on as well, below.'
+              )}
+              key={form.key('alerts')}
+              {...form.getInputProps('alerts', { type: 'checkbox' })}
+            />
+            {alerts && (
+              <NumberInput
+                label={t('flight_lookups_limit', 'Lookups a month')}
+                description={t(
+                  'flight_lookups_limit_desc',
+                  'A flight takes about 40. When the month reaches this number, Surmai stops following flights until the next. {{used}} used this month.',
+                  { used: usedThisMonth }
+                )}
+                min={1}
+                max={1000000}
+                allowDecimal={false}
+                allowNegative={false}
+                required
+                maw={400}
+                key={form.key('monthlyLookups')}
+                {...form.getInputProps('monthlyLookups')}
+              />
+            )}
+          </Stack>
+        )}
       </SettingCard>
     </form>
   );

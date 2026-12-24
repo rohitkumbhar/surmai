@@ -1,6 +1,7 @@
 package app
 
 import (
+	"backend/flightwatch"
 	"backend/hooks"
 	"backend/jobs"
 	"backend/mcpserver"
@@ -212,6 +213,15 @@ func (surmai *SurmaiApp) StartJobs() {
 	surmai.startSyncCurrencyConversionRatesJob()
 	surmai.startEmailSyncJob()
 	surmai.startCleanupExpiredContentJob()
+	surmai.startFollowFlightsJob()
+}
+
+// startFollowFlightsJob tells people about changes to their flights, once an
+// administrator turns that on. A run looks up only the flights that are due.
+func (surmai *SurmaiApp) startFollowFlightsJob() {
+	surmai.Pb.Cron().MustAdd("FollowFlightsJob", "*/5 * * * *", func() {
+		flightwatch.Run(surmai.Pb.App, time.Now)
+	})
 }
 
 func (surmai *SurmaiApp) startSyncCurrencyConversionRatesJob() {

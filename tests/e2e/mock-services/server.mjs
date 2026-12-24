@@ -3,6 +3,7 @@
  * depends on the internet. Started by playwright.config.ts.
  *
  *   /adsbdb   the adsbdb flight route API
+ *   /aeroapi  the FlightAware API, with the flights a test puts there
  *   /openai   an OpenAI compatible Responses API, for the assistant
  *   /rates    the exchange rate API
  *   /tiles    map tiles, every one the same blank square
@@ -99,6 +100,9 @@ const readBody = (request) =>
     request.on('end', () => resolve(body));
   });
 
+// What FlightAware says about each flight number, as a test left it
+const flights = new Map();
+
 // The messages sent to each device, for a test to fetch and decrypt as its browser would
 const pushed = new Map();
 
@@ -119,6 +123,15 @@ const server = createServer(async (request, response) => {
       return json(response, 404, { response: 'unknown callsign' });
     }
     return json(response, 200, { response: { flightroute: { callsign: callsign[1], ...route } } });
+  }
+
+  // FlightAware: /aeroapi/flights/{flightNumber}
+  if (/^\/aeroapi\/flights\/\w+$/.test(url.pathname)) {
+    if (request.method === 'PUT') {
+      flights.set(url.pathname, JSON.parse(await readBody(request)));
+      return json(response, 200, {});
+    }
+    return json(response, 200, { flights: flights.has(url.pathname) ? [flights.get(url.pathname)] : [] });
   }
 
   // the assistant's model endpoint

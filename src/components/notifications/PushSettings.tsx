@@ -39,6 +39,7 @@ export const PushSettings = () => {
       const [state, subscription] = await Promise.all([getPushState(), currentSubscription()]);
       return {
         publicKey: state.publicKey,
+        flights: !!state.flights,
         device: state.devices.find((device) => device.endpoint === subscription?.endpoint) || null,
       };
     },
@@ -50,6 +51,7 @@ export const PushSettings = () => {
 
   const title = t('push_title', 'Notifications on this device');
   const groupLabels: Record<PushGroup, string> = {
+    flights: t('push_group_flights', 'Your flights: gate, delays, cancellations and baggage claim'),
     invitations: t('push_group_invitations', 'Invitations and answers to them'),
     imports: t('push_group_imports', 'Bookings imported from email'),
     announcements: t('push_group_announcements', 'Announcements from the people who run this site'),
@@ -155,7 +157,7 @@ export const PushSettings = () => {
           {t('push_groups', 'Tell me about')}
         </Text>
         <Stack gap="xs" role="group" aria-labelledby="push-groups">
-          {PUSH_GROUPS.map((group) => (
+          {PUSH_GROUPS.filter((group) => group !== 'flights' || data?.flights).map((group) => (
             <Checkbox
               key={group}
               label={groupLabels[group]}

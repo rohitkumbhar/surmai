@@ -161,6 +161,14 @@ export class SurmaiApi {
     return (await response.json()) as Record<string, unknown>;
   }
 
+  /** Runs one of the server's jobs now rather than when it is due. */
+  async runJob(id: string) {
+    const response = await this.request.post(`/api/crons/${id}`, { headers: this.headers });
+    if (!response.ok()) {
+      throw new Error(`could not run ${id}: ${response.status()} ${await response.text()}`);
+    }
+  }
+
   /** Reads a settings record's value. */
   async readSetting(id: string): Promise<Record<string, unknown>> {
     const response = await this.request.get(`/api/collections/surmai_settings/records/${id}`, {

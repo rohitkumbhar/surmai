@@ -1,11 +1,17 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 
 /** What a person can turn off for a device; the server knows which notifications are in each. */
-export const PUSH_GROUPS = ['invitations', 'imports', 'announcements'] as const;
+export const PUSH_GROUPS = ['flights', 'invitations', 'imports', 'announcements'] as const;
 export type PushGroup = (typeof PUSH_GROUPS)[number];
 
 export type PushDevice = { endpoint: string; label: string; muted: PushGroup[] };
-export type PushState = { enabled: boolean; publicKey: string; devices: PushDevice[] };
+export type PushState = {
+  enabled: boolean;
+  publicKey: string;
+  /** Whether this server tells people about changes to their flights */
+  flights?: boolean;
+  devices: PushDevice[];
+};
 
 export const getPushState = (): Promise<PushState> => pb.send('/api/surmai/push', { method: 'GET' });
 
