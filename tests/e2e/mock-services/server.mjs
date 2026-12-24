@@ -156,7 +156,7 @@ const server = createServer(async (request, response) => {
 
   if (/^\/push\/[\w-]+$/.test(url.pathname)) {
     if (request.method === 'GET') return json(response, 200, pushed.get(url.pathname) || []);
-    if (!/^vapid t=.+, k=.+$/.test(request.headers.authorization || '')) return json(response, 401, {});
+    if (!/^vapid t=[^,\s]+, k=[^,\s]+$/.test(request.headers.authorization || '')) return json(response, 401, {});
     const message = (await readBytes(request)).toString('base64');
     pushed.set(url.pathname, [...(pushed.get(url.pathname) || []), message]);
     return json(response, 201, {});
