@@ -61,6 +61,8 @@ hour. Upload the squares before the index.
 
 1. **Update.** The area's file is downloaded the first time, and checked. After that
    [pyosmium](https://osmcode.org/pyosmium/) applies the changes OpenStreetMap publishes.
+   If that fails, for instance because the server is away, the run goes on with the file as it is and the next one
+   catches up. The file is only downloaded again when it is damaged, or more than 60 days old and still cannot be updated.
 2. **Pick.** [Osmium](https://osmcode.org/osmium-tool/) takes out what has one of the tags in [osm/tags.go](osm/tags.go),
    and writes it as GeoJSON.
 3. **Split.** Each point of interest goes to the square of the map it is in. An area larger than 5 km, such as a national

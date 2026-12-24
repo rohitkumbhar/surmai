@@ -296,3 +296,60 @@ func TestDownloadGoesOnWhereItStopped(t *testing.T) {
 		t.Error("the damaged part is still there")
 	}
 }
+
+// updateTool puts a stand-in for pyosmium-up-to-date in the path.
+func updateTool(t *testing.T, script string) {
+	t.Helper()
+	folder := t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, "pyosmium-up-to-date"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", folder+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestTheFileIsOnlyDownloadedAgainWhenItHasToBe(t *testing.T) {
+	const fresh = "a new file"
+	for name, test := range map[string]struct {
+		script string
+		age    time.Duration
+		want   string
+	}{
+		"up to date":              {"exit 0", 8 * 24 * time.Hour, "the file"},
+		"the server is away":      {"echo cannot download >&2; exit 3", 8 * 24 * time.Hour, "the file"},
+		"it broke off":            {"exit 254", 8 * 24 * time.Hour, "the file"},
+		"it is damaged":           {"exit 2", 8 * 24 * time.Hour, fresh},
+		"it was away for so long": {"exit 3", 80 * 24 * time.Hour, fresh},
+	} {
+		t.Run(name, func(t *testing.T) {
+			updateTool(t, test.script)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, ".md5") {
+					fmt.Fprintf(w, "%x  planet.osm.pbf\n", md5.Sum([]byte(fresh)))
+					return
+				}
+				_, _ = w.Write([]byte(fresh))
+			}))
+			defer server.Close()
+
+			b := &Builder{Data: t.TempDir(), Log: slog.New(slog.DiscardHandler), PlanetURL: server.URL + "/planet.osm.pbf", Now: time.Now}
+			path := b.sourcePath(Planet)
+			_ = os.MkdirAll(filepath.Dir(path), 0o755)
+			_ = os.WriteFile(path, []byte("the file"), 0o644)
+			then := time.Now().Add(-test.age)
+			_ = os.Chtimes(path, then, then)
+			// What a run that was stopped left
+			left := filepath.Join(filepath.Dir(path), "tmp95_sq6pj-planet.osm.pbf")
+			_ = os.WriteFile(left, []byte("half"), 0o644)
+
+			if err := b.fetchSource(context.Background(), Planet); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := os.ReadFile(path); string(got) != test.want {
+				t.Errorf("the file is %q, want %q", got, test.want)
+			}
+			if _, err := os.Stat(left); err == nil {
+				t.Error("the file of the run that was stopped is still there")
+			}
+		})
+	}
+}

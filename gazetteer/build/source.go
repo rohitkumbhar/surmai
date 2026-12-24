@@ -51,12 +51,27 @@ func (b *Builder) sourceURL(area string) string {
 	return b.ExtractsURL + "/" + area + "-latest.osm.pbf"
 }
 
+// tooOld is when a file that cannot be brought up to date is downloaded again.
+// OpenStreetMap keeps its changes for longer, but pyosmium refuses to apply more
+// than 90 days of them.
+const tooOld = 60 * 24 * time.Hour
+
+// errUnreadable is returned when pyosmium can make nothing of the file.
+var errUnreadable = errors.New("the file cannot be read")
+
 // fetchSource makes sure there is a recent file of the area: it brings the one
-// there is up to date with OpenStreetMap's changes, or downloads it.
+// there is up to date with OpenStreetMap's changes, or downloads it. The file of
+// the world is close to 100 GB, so a fault that may be gone at the next run is no
+// reason to download it again.
 func (b *Builder) fetchSource(ctx context.Context, area string) error {
 	path := b.sourcePath(area)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
+	}
+	// A run that was stopped leaves the file it was writing
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "tmp*-"+filepath.Base(path)))
+	for _, name := range left {
+		_ = os.Remove(name)
 	}
 
 	if _, err := os.Stat(path); err == nil {
@@ -64,6 +79,12 @@ func (b *Builder) fetchSource(ctx context.Context, area string) error {
 		err := b.applyChanges(ctx, path)
 		if err == nil || ctx.Err() != nil {
 			return ctx.Err()
+		}
+		// It is newer than before if some of the changes were applied
+		info, statErr := os.Stat(path)
+		if statErr == nil && !errors.Is(err, errUnreadable) && b.Now().Sub(info.ModTime()) < tooOld {
+			b.Log.Warn("could not apply the changes, so the file is used as it is", "area", area, "error", err)
+			return nil
 		}
 		b.Log.Warn("could not apply the changes, so the file is downloaded again", "area", area, "error", err)
 	}
@@ -83,18 +104,26 @@ func (b *Builder) fetchSource(ctx context.Context, area string) error {
 }
 
 // applyChanges runs pyosmium-up-to-date until nothing is left to apply. It
-// writes a new file beside the old one, and replaces it at the end.
+// writes a new file beside the old one, and replaces it at the end. The time of
+// the file says when it was last up to date.
 func (b *Builder) applyChanges(ctx context.Context, path string) error {
 	const runs = 20
-	for range runs {
+	for run := 1; run <= runs; run++ {
 		command := exec.CommandContext(ctx, "pyosmium-up-to-date", "--size", "2000", "--tmpdir", filepath.Dir(path), path)
 		output, err := command.CombinedOutput()
 		if err == nil {
-			return nil
+			return os.Chtimes(path, b.Now(), b.Now())
 		}
-		// 1 means that there is more to apply
 		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		if !errors.As(err, &exit) {
+			return err
+		}
+		switch exit.ExitCode() {
+		case 1:
+			b.Log.Info("applied some of the changes, and there are more", "run", run)
+		case 2:
+			return fmt.Errorf("%w: %s", errUnreadable, lastLine(output))
+		default:
 			return fmt.Errorf("%w: %s", err, lastLine(output))
 		}
 	}
