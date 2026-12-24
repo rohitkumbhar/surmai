@@ -14,6 +14,8 @@ export const markNotificationAsRead = async (id: string) => {
   });
 };
 
+export const markNotificationsAsRead = (ids: string[]) => Promise.all(ids.map(markNotificationAsRead));
+
 export const createAnnouncement = async (announcement: Partial<Announcement>) => {
   return await pbAdmin.collection('announcements').create(announcement);
 };

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"backend/notices"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -44,6 +45,7 @@ func CreateNotificationsForNewUser(e *core.RecordEvent) error {
 		notification.Set("expiry", announcement.Get("expiry"))
 		notification.Set("sender", announcement.GetString("sender"))
 		notification.Set("read", false)
+		notification.Set("kind", notices.Announcement)
 
 		if err := e.App.Save(notification); err != nil {
 			logger.Error("Save error", "userId", userId, "announcementId", announcement.Id, "error", err)
@@ -87,6 +89,7 @@ func CreateNotificationsForAnnouncement(e *core.RecordEvent) error {
 		notification.Set("expiry", expiry)
 		notification.Set("sender", sender)
 		notification.Set("read", false)
+		notification.Set("kind", notices.Announcement)
 
 		if err := e.App.Save(notification); err != nil {
 			logger.Error("Save error", "userId", user.Id, "announcementId", announcement.Id, "error", err)

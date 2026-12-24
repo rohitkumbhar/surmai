@@ -44,6 +44,10 @@ setup('seed the test backend', async ({ request, baseURL }) => {
     overpassUrl: `${mockServices}/overpass/api/interpreter`,
   });
 
+  // On for every test, sending to the mock server only. Nothing is sent until a
+  // test turns notifications on for a device.
+  await api.writeSetting('push_notifications', { enabled: true, extraServices: [mockServices] });
+
   const existing = await api.listRecords('users', { filter: `email="${defaultUser.email}"` });
   if (existing.totalItems === 0) {
     await api.createUser(defaultUser.email, defaultUser.password, 'Default Test User');

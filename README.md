@@ -34,10 +34,12 @@ built around three goals:
 - **Travel Board:** look back at where you have been
 - **Languages:** use Surmai in several languages, translated by the community
 
-Two more features are optional, and off until an administrator sets them up:
+Three more features are optional, and off until an administrator sets them up:
 
 - **[Booking import](https://surmai.app/documentation/configuration/importing-booking-from-email):** forward a
   confirmation email, and an AI model picked by the administrator turns it into a booking
+- **[Notifications](docs/notifications.md) on phones and computers:** hear about invitations, imported bookings and
+  announcements while Surmai is closed
 - **[AI assistants](docs/MCP.md):** let an assistant such as Claude read your trips through a built-in MCP server
 
 ## Screenshots

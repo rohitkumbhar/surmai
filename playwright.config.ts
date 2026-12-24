@@ -42,7 +42,20 @@ export default defineConfig({
         storageState: 'tests/playwright/.auth/user.json',
       },
       dependencies: ['setup'],
-      testIgnore: [/.*\.setup\.ts/, /SignIn|SignUp/],
+      testIgnore: [/.*\.setup\.ts/, /SignIn|SignUp/, /DeviceNotifications/],
+    },
+    {
+      // The light headless browser the other tests use blocks notifications.
+      // This is the full one, which allows them.
+      name: 'notifications',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chromium',
+        viewport: { width: 1280, height: 900 },
+        storageState: 'tests/playwright/.auth/user.json',
+      },
+      dependencies: ['setup'],
+      testMatch: /DeviceNotifications\.spec\.ts/,
     },
     {
       name: 'firefox',
@@ -55,7 +68,7 @@ export default defineConfig({
       // Settings.spec.ts rewrites settings shared by the whole instance. Its
       // tests run one at a time within a project, but a second project would
       // run them alongside the first, each changing what the other is testing.
-      testIgnore: [/.*\.setup\.ts/, /SignIn|SignUp/, /Settings\/Settings\.spec\.ts/],
+      testIgnore: [/.*\.setup\.ts/, /SignIn|SignUp/, /DeviceNotifications/, /Settings\/Settings\.spec\.ts/],
     },
     {
       // The sign-in and sign-up screens need to start signed out.

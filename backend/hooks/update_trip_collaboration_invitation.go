@@ -1,10 +1,12 @@
 package hooks
 
 import (
+	"backend/notices"
 	bt "backend/types"
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
@@ -22,7 +24,9 @@ func UpdateTripCollaborationInvitation(e *core.RecordRequestEvent) error {
 	stored := e.Record.Original()
 	tripId := stored.GetString("trip")
 
-	if stored.GetString("recipientEmail") != info.Auth.GetString("email") {
+	// The app sends invitations in lower case, and the list shows them to an
+	// account whose email is the same but for that
+	if info.Auth == nil || !strings.EqualFold(stored.GetString("recipientEmail"), info.Auth.GetString("email")) {
 		return errors.New("cannot update invitation")
 	}
 
@@ -35,12 +39,39 @@ func UpdateTripCollaborationInvitation(e *core.RecordRequestEvent) error {
 		return err
 	}
 
-	if e.Record.GetString("status") != bt.Accepted.String() {
-		return nil
+	accepted := e.Record.GetString("status") == bt.Accepted.String()
+	if accepted {
+		if err := addUserAsCollaborator(e, tripId, info); err != nil {
+			return err
+		}
 	}
 
-	return addUserAsCollaborator(e, tripId, info)
+	notices.Settle(e.App, info.Auth.Id, invitationKey(e.Record))
+	tellSender(e.App, e.Record, info.Auth, accepted)
+	return nil
+}
 
+// tellSender notifies whoever sent an invitation of the answer.
+func tellSender(app core.App, invitation, recipient *core.Record, accepted bool) {
+	trip, err := app.FindRecordById("trips", invitation.GetString("trip"))
+	if err != nil {
+		return
+	}
+	name, tripName := notices.NameOf(recipient), trip.GetString("name")
+	notice := notices.Notice{
+		Kind:    notices.InvitationDeclined,
+		Subject: fmt.Sprintf("%s declined your invitation", name),
+		Text:    tripName,
+		Data:    map[string]any{"person": name, "trip": tripName},
+		Link:    "/trips/" + trip.Id,
+		Key:     "invitation-answer-" + invitation.Id,
+	}
+	if accepted {
+		notice.Kind = notices.InvitationAccepted
+		notice.Subject = fmt.Sprintf("%s joined %s", name, tripName)
+		notice.Text = "They can now see and edit the trip."
+	}
+	notices.Tell(app, invitation.GetString("from"), notice)
 }
 
 // checkIsAnswer allows one kind of update: accepting or rejecting an invitation

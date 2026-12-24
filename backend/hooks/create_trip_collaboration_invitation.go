@@ -1,9 +1,11 @@
 package hooks
 
 import (
+	"backend/notices"
 	bt "backend/types"
 	"bytes"
 	"errors"
+	"fmt"
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/mailer"
@@ -156,6 +158,8 @@ func CreateTripCollaborationInvitation(e *core.RecordRequestEvent) error {
 		return err
 	}
 
+	tellInvited(e.App, record, info.Auth, trip)
+
 	// send email
 	var emailContents bytes.Buffer
 	invitationEmailTemplate := template.Must(template.New("InvitationEmail").Parse(InvitationEmail))
@@ -181,6 +185,31 @@ func CreateTripCollaborationInvitation(e *core.RecordRequestEvent) error {
 	}
 
 	return e.App.NewMailClient().Send(message)
+}
+
+// invitationKey names the notice about an invitation, to settle it later.
+func invitationKey(invitation *core.Record) string { return "invitation-" + invitation.Id }
+
+// tellInvited notifies the person who was invited, if they have an account.
+// The email goes to everyone, and is all there is for those who do not.
+func tellInvited(app core.App, invitation, sender, trip *core.Record) {
+	recipient := &core.Record{}
+	err := app.RecordQuery("users").
+		AndWhere(dbx.NewExp("LOWER(email) = LOWER({:email})", dbx.Params{"email": invitation.GetString("recipientEmail")})).
+		Limit(1).One(recipient)
+	if err != nil {
+		return
+	}
+	name, tripName := notices.NameOf(sender), trip.GetString("name")
+	notices.Tell(app, recipient.Id, notices.Notice{
+		Kind:    notices.Invitation,
+		Subject: fmt.Sprintf("%s invited you to a trip", name),
+		Text:    tripName,
+		Data:    map[string]any{"person": name, "trip": tripName},
+		Link:    "/invitations",
+		Key:     invitationKey(invitation),
+		Expiry:  invitation.GetDateTime("expiresOn"),
+	})
 }
 
 func buildMetadata(e *core.RecordRequestEvent, info *core.RequestInfo, trip *core.Record) (string, map[string]interface{}, error) {

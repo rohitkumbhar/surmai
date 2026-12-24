@@ -31,6 +31,7 @@ import { NotificationIndicator } from '@src/components/notifications/Notificatio
 import { ConnectionStatus } from '@src/components/offline/ConnectionStatus.tsx';
 import { useOfflineSync } from '@src/components/offline/useOfflineSync.ts';
 import { UserInfo } from '@src/components/user/UserInfo.tsx';
+import { useDeviceNotifications } from '@src/lib/hooks/useDeviceNotifications.ts';
 import { useDefaultPageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { updateDayJsLanguage } from '@src/lib/i18n.ts';
 
@@ -45,6 +46,7 @@ function App() {
   const { i18n, t } = useTranslation();
   const { user, reloadUser } = useCurrentUser();
   useOfflineSync(user?.id);
+  useDeviceNotifications();
 
   // Only the trip list and the trips themselves are saved on the device
   const availableOffline = pathname === '/' || (/^\/trips(\/[^/]+)?\/?$/.test(pathname) && pathname !== '/trips/create');
@@ -125,8 +127,8 @@ function App() {
               <IconSearch size={18} />
             </ActionIcon>
             <ConnectionStatus />
+            <NotificationIndicator />
             <Group gap={'xs'} visibleFrom={'xs'} wrap="nowrap">
-              <NotificationIndicator />
               <UserInfo />
             </Group>
           </Group>

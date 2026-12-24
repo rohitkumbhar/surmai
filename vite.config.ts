@@ -1,6 +1,8 @@
 /// <reference types="vitest" />
 
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -60,10 +62,17 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Shows notifications. A change to it has to change the service worker,
+          // or browsers would go on with the copy they have
+          importScripts: [
+            `push-sw.js?v=${createHash('sha256').update(readFileSync('public/push-sw.js')).digest('hex').slice(0, 12)}`,
+          ],
           maximumFileSizeToCacheInBytes: 4194304,
           // The app has to start without a server, which takes the
           // translations and the PDF worker as well as the code
           globPatterns: ['**/*.{js,mjs,css,html,json,png,svg,ico,webmanifest}'],
+          // Kept by the browser as part of the service worker
+          globIgnores: ['push-sw.js'],
           // Don't return index.html for any API calls
           navigateFallbackDenylist: [/^\/api/],
 
