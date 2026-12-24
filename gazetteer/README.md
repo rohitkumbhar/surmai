@@ -1,10 +1,29 @@
 # Gazetteer
 
 Gazetteer makes small files of points of interest out of [OpenStreetMap](https://www.openstreetmap.org/) and serves
-them. Surmai's destination explorer has its places from there. How to connect the two, and what administrators can set in
-Surmai, is in [docs/explorer.md](../docs/explorer.md).
+them. Surmai's destination explorer has its places from there: the museums, parks and restaurants it shows around the
+destinations of a trip. (A gazetteer is an index of places.)
 
-It is a program of its own, with its own image. It needs no database, no account and no access to Surmai.
+It is a program of its own, with its own image. It needs no database, no account and no access to Surmai. How to connect
+the two, and what administrators can set in Surmai, is in [docs/explorer.md](../docs/explorer.md).
+
+## Why it exists
+
+Surmai used to ask a public [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server each time somebody
+explored. Those servers are often busy, and the explorer then showed an error. The operators of the best known one also
+ask apps like Surmai not to use it.
+
+Gazetteer does the slow part once a week, for everyone: it reads all of OpenStreetMap, keeps what travelers look for, and
+divides it into one small file per square of the map. Surmai fetches the few squares around its trips ahead of time and
+searches its own copy. So exploring is quick, and goes on working while Gazetteer is off.
+
+```
+OpenStreetMap  ── once, then weekly changes ──▶  Gazetteer  ── a few squares per trip ──▶  Surmai  ──▶  explorer
+   96 GB                                          217 MB                                   data.db
+```
+
+**You may not need one.** Surmai works without it: the explorer is off by default, and can use Overpass instead. One
+Gazetteer can serve any number of Surmai servers.
 
 ## Running it
 
@@ -24,8 +43,8 @@ volumes:
   gazetteer_data:
 ```
 
-It makes the files when it starts and then on schedule, and serves them on port 8080 the whole time. For development,
-`docker-compose.dev.yaml` in the root folder starts one with Iceland.
+It makes the files when it starts and then on schedule, and serves them on port 8080 the whole time.
+[Development](#development) says how to start one from this repository.
 
 | Variable               | Default       |                                                                                                                       |
 | ---------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -39,21 +58,38 @@ It makes the files when it starts and then on schedule, and serves them on port 
 
 Changing the areas or the tags makes new files at the next start.
 
-### Disk
+## What it costs to run
 
-The file of an area stays on the disk and is only brought up to date, so the large download happens once. While that is
-done there are two of it for a while.
+The software and the data are free. What it takes is disk, a large download the first time, and some traffic each week.
+Measured in December 2026:
 
-| Area            | Download | Allow about |
-| --------------- | -------- | ----------- |
-| Iceland         | 65 MB    | 0.2 GB      |
-| France          | 4.8 GB   | 12 GB       |
-| Europe          | 33 GB    | 80 GB       |
-| The whole world | 96 GB    | 220 GB      |
+| Area            | First download | Changes a week | Disk to allow |
+| --------------- | -------------- | -------------- | ------------- |
+| Iceland         | 65 MB          | 0.2 MB         | 0.2 GB        |
+| France          | 5.1 GB         | 40 MB          | 12 GB         |
+| Europe          | 33 GB          | not measured   | 80 GB         |
+| The whole world | 96 GB          | 0.8 GB         | 220 GB        |
+
+- **Disk:** the file of an area stays, so that only the changes have to be downloaded. An update writes a second one
+  beside it and then removes the first, so the disk needs room for two. Between updates the world takes about 101 GB. Use
+  an SSD for it.
+- **Deleting the volume** means the first download again.
+- **More than one area:** add them up. Countries are far cheaper than the world, but a trip to anywhere else has no
+  places.
+
+What Surmai servers fetch from it is small:
+
+| What                                                          | Size                                                                    |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| The index of the whole world, again only after it has changed | 0.5 MB                                                                  |
+| The squares within 50 km of a destination                     | Tokyo 3.1 MB, Paris 1.8 MB, Lisbon 0.6 MB, Nairobi and Reykjavík 0.1 MB |
+
+After that, a server only fetches the squares that changed. For a server with ten trips that is a few MB a week. The browsers
+of the people who explore never talk to Gazetteer.
 
 ### The whole world
 
-Measured in December 2026 on a machine with 20 cores and an NVMe disk:
+On a machine with 20 cores and an NVMe disk:
 
 - **Changes:** ten days of them took 68 minutes, with 4.5 GB of memory and five cores. The whole file is written anew
   several times.
@@ -147,7 +183,51 @@ another way, say it there too.
 
 ## Development
 
+You only need Gazetteer to work on the destination explorer or on Gazetteer itself. The tests of both have their own small
+data, and need neither Gazetteer, osmium nor the internet:
+
 ```sh
-go test ./...                     # needs neither osmium nor the internet
-docker compose -f ../docker-compose.dev.yaml up --build gazetteer
+cd gazetteer && go test ./...
 ```
+
+### With Docker
+
+In `docker-compose.dev.yaml` in the root folder, uncomment the `gazetteer` service and the `gazetteer_data` volume. Then,
+in that folder:
+
+```sh
+docker compose -f docker-compose.dev.yaml up --build -d gazetteer
+docker logs -f surmai_gazetteer
+```
+
+It downloads Iceland, 65 MB, and is ready in about a minute, when the log says `published`. The image takes 210 MB. Other
+areas work too, but look at [what they cost](#what-it-costs-to-run) first: `planet` starts with 96 GB.
+
+Then, in Surmai:
+
+1. Sign in as the administrator and open **Site Settings → Destination explorer**.
+2. Choose **Gazetteer** and enter its address: `http://gazetteer:8080` for the `surmai_dev_server` of the same file, or
+   `http://localhost:9091` for one started with `pnpm dev`.
+3. Turn the explorer on and save.
+4. Make a trip to Reykjavík and explore it. Elsewhere, the explorer says that the area is not covered.
+
+To start over, remove the container and its volume. If port 9091 is taken, by another Gazetteer for example, change the
+first number of `9091:8080`. Never have two Gazetteers write to one volume.
+
+### Without Docker
+
+This needs `osmium` and `pyosmium-up-to-date`. On Debian and Ubuntu they are in the packages `osmium-tool` and `pyosmium`.
+
+```sh
+cd gazetteer
+GAZETTEER_AREAS=europe/iceland GAZETTEER_DATA=/tmp/gazetteer GAZETTEER_LISTEN=:9091 go run .
+```
+
+### Finding your way around
+
+| Folder    |                                                                                      |
+| --------- | ------------------------------------------------------------------------------------ |
+| `build`   | downloads and updates the OpenStreetMap files, divides them into squares, publishes  |
+| `osm`     | which tags are kept, and what is made of them. Surmai's backend uses it for Overpass |
+| `squares` | the squares and the format of the files. Surmai's backend reads them with it         |
+| `main.go` | the settings and the schedule; `files.go` is the web server                          |
