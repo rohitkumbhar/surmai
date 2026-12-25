@@ -113,7 +113,7 @@ export const SectionedPage = ({
 
   const header = (
     <Header>
-      <Text size={'md'} fw={650}>
+      <Text component="h1" size={'md'} fw={650}>
         {title}
       </Text>
     </Header>

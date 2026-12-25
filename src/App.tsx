@@ -26,6 +26,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Error } from '@src/components/error/Error.tsx';
 import { JumpTo } from '@src/components/nav/JumpTo.tsx';
 import { Navbar } from '@src/components/nav/Navbar.tsx';
+import { PageChange, SkipLink } from '@src/components/nav/PageChange.tsx';
 import { openJumpTo } from '@src/components/nav/shortcuts.ts';
 import { NotificationIndicator } from '@src/components/notifications/NotificationIndicator.tsx';
 import { ConnectionStatus } from '@src/components/offline/ConnectionStatus.tsx';
@@ -96,6 +97,7 @@ function App() {
       padding={0}
       className={classes.shell}
     >
+      <SkipLink />
       <AppShell.Header className={classes.header}>
         <Group h={'100%'} px={{ base: 'sm', sm: 'md' }} justify={'space-between'} wrap="nowrap">
           <Group gap={'xs'} align={'center'} wrap="nowrap" miw={0} h={'100%'} style={{ overflow: 'hidden' }}>
@@ -143,7 +145,7 @@ function App() {
           }}
         />
       </AppShell.Navbar>
-      <AppShell.Main className={classes.main}>
+      <AppShell.Main id="main" tabIndex={-1} className={classes.main}>
         <div className={classes.page}>
           {/* Going anywhere, also to the same page again, leaves the error page */}
           <ErrorBoundary FallbackComponent={Error} resetKeys={[locationKey]}>
@@ -168,6 +170,7 @@ function App() {
         </div>
       </AppShell.Main>
       <JumpTo />
+      <PageChange />
     </AppShell>
   );
 }

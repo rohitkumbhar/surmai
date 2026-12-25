@@ -1,5 +1,4 @@
 import { Button, Grid, Textarea, TextInput } from '@mantine/core';
-import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +8,7 @@ import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { DateTimePicker } from '@src/components/util/DateFields.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
 import { saveActivity } from '@src/lib/api';
 import i18n from '@src/lib/i18n.ts';

@@ -1,5 +1,4 @@
 import { Button, Grid, Stack, Textarea, TextInput } from '@mantine/core';
-import { DateTimePicker } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { IconChairDirector, IconCodeCircle, IconLink, IconPlane } from '@tabler/icons-react';
@@ -14,6 +13,7 @@ import { AirlineSelect } from '@src/components/trip/transportation/AirlineSelect
 import { AirportSelect } from '@src/components/trip/transportation/AirportSelect.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { DateTimePicker } from '@src/components/util/DateFields.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
 import { getFlightRoute, saveTransportation } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';

@@ -21,16 +21,20 @@
   }
 }
 
-.control {
+/* The control, inside the heading that a screen reader finds the section by */
+.header > :first-child {
   flex: 1 1 11rem;
   min-width: 0;
-  padding-block: 8px;
-  padding-inline-start: var(--mantine-spacing-sm);
-  background: transparent;
 
   @media (max-width: $mantine-breakpoint-sm) {
     flex-basis: 0;
   }
+}
+
+.control {
+  padding-block: 8px;
+  padding-inline-start: var(--mantine-spacing-sm);
+  background: transparent;
 
   &:hover {
     background: transparent;

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useShortcuts } from '@src/lib/hooks/useShortcuts';
 
@@ -14,6 +14,8 @@ const Page = ({ onKey, dialog = false }: { onKey: () => void; dialog?: boolean }
 };
 
 describe('useShortcuts', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('leaves plain keys to a field, and takes Ctrl+K from it', () => {
     const onKey = vi.fn();
     render(<Page onKey={onKey} />);
@@ -32,5 +34,16 @@ describe('useShortcuts', () => {
     // still kept from the browser, whose own Ctrl+K would take the focus away
     expect(fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })).toBe(false);
     expect(onKey).not.toHaveBeenCalled();
+  });
+
+  it('leaves only the ones with Ctrl when single keys are turned off', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'off' });
+    const onKey = vi.fn();
+    render(<Page onKey={onKey} />);
+
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(onKey).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    expect(onKey).toHaveBeenCalledTimes(1);
   });
 });

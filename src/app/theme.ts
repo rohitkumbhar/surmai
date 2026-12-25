@@ -5,10 +5,12 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   createTheme,
   Menu,
   Modal,
   Paper,
+  Radio,
   Table,
   Tabs,
   Input,
@@ -19,11 +21,12 @@ import {
 } from '@mantine/core';
 
 import classes from '@src/app/theme.module.css';
+import { contrast, darken, readableShade } from '@src/lib/contrast.ts';
 import i18n from '@src/lib/i18n.ts';
 
 import type { CSSVariablesResolver } from '@mantine/core';
 
-const availableColors: { [key: string]: string[] } = {
+export const availableColors: { [key: string]: string[] } = {
   shrimp: [
     '#f7f3f3',
     '#e6e4e4',
@@ -106,19 +109,59 @@ const systemFonts =
   "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /**
- * Mantine's own variables, with secondary text dark enough to read: its
- * dimmed grey is 3.3:1 on white, and AA asks for 4.5:1.
+ * What a palette is used for besides its ten shades. Each is worked out from
+ * the palette, so a new or lighter one stays readable without extra care.
  */
-export const surmaiCssVariables: CSSVariablesResolver = (theme) => {
-  const resolved = v8CssVariablesResolver(theme);
+export const paletteRoles = (palette: readonly string[]) => {
+  const surface = readableShade(palette, 4.6);
   return {
-    ...resolved,
-    light: { ...resolved.light, '--mantine-color-dimmed': '#5b6372' },
-    dark: { ...resolved.dark, '--mantine-color-dimmed': '#a3abbb' },
+    /** Text and links in the colour: a bit above AA's 4.5:1, so it holds on tinted backgrounds as well */
+    strong: readableShade(palette, 5.5),
+    /** The lightest that white text can sit on: the start of the gradients */
+    surface,
+    /** Where those gradients end */
+    deep: contrast(palette[9], '#ffffff') > contrast(surface, '#ffffff') ? palette[9] : darken(surface, 0.25),
+    /** The shade of filled buttons: white text on it reads well, or the palette is light enough for dark text */
+    filled: ([7, 8, 9] as const).find((shade) => contrast(palette[shade], '#ffffff') >= 4.5) ?? (7 as const),
   };
 };
 
-export const buildTheme = (primaryColor: string = 'blueGray') => {
+/**
+ * Mantine's own variables, with text dark enough to read: AA asks for 4.5:1,
+ * and its dimmed grey is 3.3:1 on white, its placeholders 2:1.
+ */
+export const surmaiCssVariables: CSSVariablesResolver = (theme) => {
+  const resolved = v8CssVariablesResolver(theme);
+  const { strong, surface, deep } = paletteRoles(theme.colors[theme.primaryColor]);
+  return {
+    ...resolved,
+    variables: {
+      ...resolved.variables,
+      '--surmai-primary-strong': strong,
+      '--surmai-primary-surface': surface,
+      '--surmai-primary-deep': deep,
+    },
+    light: {
+      ...resolved.light,
+      '--mantine-color-dimmed': '#5b6372',
+      '--mantine-color-placeholder': '#697181',
+      '--mantine-color-error': 'var(--mantine-color-red-9)',
+      '--mantine-color-red-text': 'var(--mantine-color-red-9)',
+      '--mantine-color-anchor': strong,
+      [`--mantine-color-${theme.primaryColor}-light-color`]: strong,
+    },
+    dark: {
+      ...resolved.dark,
+      '--mantine-color-dimmed': '#a3abbb',
+      '--mantine-color-placeholder': '#9098aa',
+      '--mantine-color-error': 'var(--mantine-color-red-5)',
+    },
+  };
+};
+
+export const buildTheme = (requestedColor: string = 'blueGray') => {
+  const primaryColor = availableColors[requestedColor] ? requestedColor : 'blueGray';
+  const { filled } = paletteRoles(availableColors[primaryColor]);
   return createTheme({
     fontFamily: systemFonts,
     black: '#1d2330',
@@ -135,10 +178,10 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
     },
     // @ts-expect-error type not exposed
     colors: { ...availableColors, dark },
-    primaryColor: availableColors[primaryColor] ? primaryColor : 'blueGray',
-    // Shade 7 keeps white text on filled buttons above 4.5:1; palettes too
-    // light for white text get dark text instead
-    primaryShade: { light: 7, dark: 7 },
+    primaryColor,
+    // Keeps white text on filled buttons above 4.5:1; palettes too light for
+    // white text get dark text instead
+    primaryShade: { light: filled, dark: filled },
     autoContrast: true,
     respectReducedMotion: true,
     defaultRadius: 'md',
@@ -174,12 +217,20 @@ export const buildTheme = (primaryColor: string = 'blueGray') => {
         },
         classNames: { title: classes.modalTitle },
       }),
-      Alert: Alert.extend({ defaultProps: { radius: 'md' }, classNames: { root: classes.alert, title: classes.alertTitle } }),
+      Alert: Alert.extend({
+        defaultProps: { radius: 'md' },
+        classNames: { root: classes.alert, title: classes.alertTitle },
+      }),
       Menu: Menu.extend({ defaultProps: { radius: 'md', shadow: 'md' } }),
       Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm' } }),
       Table: Table.extend({ classNames: { th: classes.th } }),
-      Input: Input.extend({ classNames: { input: classes.input } }),
-      InputWrapper: InputWrapper.extend({ classNames: { label: classes.inputLabel, description: classes.inputDescription } }),
+      Input: Input.extend({ classNames: { wrapper: classes.inputWrapper, input: classes.input } }),
+      Checkbox: Checkbox.extend({ classNames: { input: classes.check } }),
+      Radio: Radio.extend({ classNames: { radio: classes.check } }),
+      InputClearButton: { defaultProps: { 'aria-label': i18n.t('clear', 'Clear') } },
+      InputWrapper: InputWrapper.extend({
+        classNames: { label: classes.inputLabel, description: classes.inputDescription },
+      }),
     },
   });
 };

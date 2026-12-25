@@ -36,7 +36,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--mantine-color-white);
   transition: background-color 120ms ease, color 120ms ease;
 
   @media (max-width: $mantine-breakpoint-sm) {
@@ -54,7 +54,7 @@
     &:hover {
       box-shadow: var(--mantine-shadow-sm);
       background-color: var(--mantine-color-white);
-      color: var(--mantine-primary-color-7);
+      color: var(--surmai-primary-strong);
     }
 
     [data-mantine-color-scheme='dark'] & {

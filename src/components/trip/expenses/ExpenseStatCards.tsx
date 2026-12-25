@@ -45,7 +45,7 @@ export const ExpenseStatCards = ({
   return (
     <section className={classes.strip} aria-label={t('expenses_summary', 'Summary')}>
       <div className={classes.cell}>
-        <div className={classes.label}>{t('budget_overview', 'Budget Overview')}</div>
+        <h2 className={classes.label}>{t('budget_overview', 'Budget Overview')}</h2>
         <Text className={`${classes.big} surmai-numbers`}>{formatCost({ value: totalExpenses, currency })}</Text>
         {budgetAmount > 0 ? (
           <>
@@ -81,7 +81,7 @@ export const ExpenseStatCards = ({
       </div>
 
       <div className={classes.cell}>
-        <div className={classes.label}>{t('expenses_by_category', 'Expenses by Category')}</div>
+        <h2 className={classes.label}>{t('expenses_by_category', 'Expenses by Category')}</h2>
         <div className={classes.stack} role="img" aria-label={t('expenses_by_category', 'Expenses by Category')}>
           {sortedCategories.map(([category, amount]) => (
             <Tooltip
@@ -115,7 +115,7 @@ export const ExpenseStatCards = ({
       </div>
 
       <div className={classes.cell}>
-        <div className={classes.label}>{t('expenses_by_curency', 'Expenses by Currency')}</div>
+        <h2 className={classes.label}>{t('expenses_by_curency', 'Expenses by Currency')}</h2>
         <ul className={`${classes.currencies} surmai-numbers`}>
           {Object.entries(totalsByCurrency).map(([currencyCode, amount]) => (
             <li key={currencyCode}>

@@ -24,7 +24,7 @@ const Invitations = () => {
   return (
     <Container size={'xl'} px={0} py={'sm'}>
       <Header>
-        <Text size={'md'} fw={650}>
+        <Text component="h1" size={'md'} fw={650}>
           {t('invitations', 'Invitations')}
         </Text>
       </Header>

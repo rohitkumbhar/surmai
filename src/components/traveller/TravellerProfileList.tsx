@@ -204,7 +204,7 @@ export const TravellerProfileList = () => {
 
   const header = (
     <Header>
-      <Text size={'md'} fw={650}>
+      <Text component="h1" size={'md'} fw={650}>
         {t('manage_traveller_profiles', 'Traveler Profiles')}
       </Text>
     </Header>

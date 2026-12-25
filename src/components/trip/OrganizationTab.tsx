@@ -52,7 +52,7 @@ export const OrganizationTab = ({
   const panelProps = { trip, tripAttachments, expenseMap, tripTravellers, refetchTrip };
 
   return (
-    <Accordion chevronPosition="left" variant="separated" multiple value={open} onChange={setOpen} mt="sm">
+    <Accordion order={2} chevronPosition="left" variant="separated" multiple value={open} onChange={setOpen} mt="sm">
       <BasicInfo trip={trip} refetch={refetchTrip} />
       <TransportationPanel {...panelProps} />
       <LodgingPanel {...panelProps} />
