@@ -136,6 +136,14 @@ describe('tripTodos', () => {
     }
   });
 
+  it('does not count a night with a rented or parked car as a night spent travelling', () => {
+    const cars = [flight({ id: 'r', type: 'rental_car' }), flight({ id: 'p', type: 'parking' })];
+    for (const car of cars) {
+      const todos = tripTodos({ trip, transportations: [car], lodgings: [hotel('2027-01-12', '2027-01-15')] }, [], now);
+      expect(todos).toMatchObject([{ kind: 'nights_without_lodging', nights: 1 }]);
+    }
+  });
+
   it('says nothing about lodging before it has loaded', () => {
     expect(tripTodos({ trip, transportations: [flight({ metadata: { reservation: 'X' } })] }, [], now)).toEqual([]);
   });
