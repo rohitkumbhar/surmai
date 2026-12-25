@@ -73,6 +73,8 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		se.Router.GET("/settings/{path...}", R.ShowIndexPage).Bind()
 		se.Router.GET("/profile", R.ShowIndexPage).Bind()
 		se.Router.GET("/invitations", R.ShowIndexPage).Bind()
+		se.Router.GET("/travellers", R.ShowIndexPage).Bind()
+		se.Router.GET("/travel-board", R.ShowIndexPage).Bind()
 		se.Router.GET("/register", R.ShowIndexPage).Bind()
 
 		// Create invited user
