@@ -15,6 +15,7 @@ type Lists struct {
 }
 
 type ListItem struct {
+	Id        string `json:"id"`
 	Name      string `json:"name"`
 	Done      bool   `json:"done"`
 	Quantity  int    `json:"quantity,omitempty"`
@@ -33,39 +34,58 @@ func (c *caller) lists(trip *core.Record) (*Lists, error) {
 		return records[i].GetFloat("position") < records[j].GetFloat("position")
 	})
 
-	names := map[string]string{}
-	if ids := trip.GetStringSlice("travellers"); len(ids) > 0 {
-		profiles, err := c.find("traveller_profiles", dbx.In("traveller_profiles.id", toAny(ids)...), "")
-		if err != nil {
-			return nil, err
-		}
-		for _, profile := range profiles {
-			names[profile.Id] = profile.GetString("legalName")
-		}
+	names, err := c.travellersOn(trip)
+	if err != nil {
+		return nil, err
 	}
 
 	lists := &Lists{}
 	for _, r := range records {
-		item := ListItem{
-			Name:      r.GetString("name"),
-			Done:      r.GetBool("done"),
-			Quantity:  r.GetInt("quantity"),
-			Traveller: names[r.GetString("traveller")],
-			Link:      r.GetString("link"),
-			Notes:     r.GetString("notes"),
-		}
-		if due := r.GetDateTime("due"); !due.IsZero() {
-			item.Due = due.Time().UTC().Format(dateLayout)
-		}
+		item := toListItem(r, names)
 		switch r.GetString("kind") {
 		case "todo":
 			lists.Todos = append(lists.Todos, item)
 		case "packing":
 			lists.Packing = append(lists.Packing, item)
 		case "idea":
-			item.Done = r.GetString("activity") != ""
 			lists.Ideas = append(lists.Ideas, item)
 		}
 	}
 	return lists, nil
+}
+
+// travellersOn returns the names, by profile id, of the trip's travellers the
+// user may see.
+func (c *caller) travellersOn(trip *core.Record) (map[string]string, error) {
+	names := map[string]string{}
+	ids := trip.GetStringSlice("travellers")
+	if len(ids) == 0 {
+		return names, nil
+	}
+	profiles, err := c.find("traveller_profiles", dbx.In("traveller_profiles.id", toAny(ids)...), "")
+	if err != nil {
+		return nil, err
+	}
+	for _, profile := range profiles {
+		names[profile.Id] = profile.GetString("legalName")
+	}
+	return names, nil
+}
+
+// toListItem gives a list entry in the tools' shape, with names from travellersOn.
+func toListItem(r *core.Record, names map[string]string) ListItem {
+	item := ListItem{
+		Id:        r.Id,
+		Name:      r.GetString("name"),
+		Done:      r.GetBool("done"),
+		Quantity:  r.GetInt("quantity"),
+		Traveller: names[r.GetString("traveller")],
+		Due:       localDate(r.GetDateTime("due")),
+		Link:      r.GetString("link"),
+		Notes:     r.GetString("notes"),
+	}
+	if r.GetString("kind") == "idea" {
+		item.Done = r.GetString("activity") != ""
+	}
+	return item
 }
