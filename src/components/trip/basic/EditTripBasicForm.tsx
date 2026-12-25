@@ -1,10 +1,10 @@
 import { MultiSelect, Stack, Textarea, TextInput } from '@mantine/core';
-import { DatePickerInput } from '@mantine/dates';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { PlaceMultiSelect } from '@src/components/places/PlaceMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
+import { DatePickerInput } from '@src/components/util/DateFields.tsx';
 import { listTravellerProfiles } from '@src/lib/api/pocketbase/traveller_profiles.ts';
 
 import type { UseFormReturnType } from '@mantine/form';

@@ -7,12 +7,14 @@
   --surmai-border: #e3e6ec;
   --surmai-hover: color-mix(in srgb, var(--mantine-primary-color-6) 6%, transparent);
   --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-6) 11%, #ffffff);
-  --surmai-tint-text: var(--mantine-primary-color-8);
+  --surmai-tint-text: var(--surmai-primary-strong);
+  --surmai-focus: var(--surmai-primary-strong);
   /* Warm, and dark enough for text on white and on its soft tint */
   --surmai-accent: #9c5428;
   --surmai-accent-soft: #fbeee6;
-  --surmai-hero: linear-gradient(135deg, var(--mantine-primary-color-6) 0%, var(--mantine-primary-color-9) 100%);
-  --surmai-rail: linear-gradient(180deg, var(--mantine-primary-color-7), var(--mantine-primary-color-9));
+  /* White text sits on both, so they start at a shade dark enough for it in every theme colour */
+  --surmai-hero: linear-gradient(135deg, var(--surmai-primary-surface) 0%, var(--surmai-primary-deep) 100%);
+  --surmai-rail: linear-gradient(180deg, var(--surmai-primary-surface), var(--surmai-primary-deep));
   --surmai-header-bg: rgba(255, 255, 255, 0.85);
 }
 
@@ -24,12 +26,13 @@
   --surmai-hover: rgba(255, 255, 255, 0.04);
   --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-4) 16%, var(--mantine-color-dark-7));
   --surmai-tint-text: var(--mantine-primary-color-2);
+  --surmai-focus: var(--mantine-primary-color-4);
   --surmai-accent: #e29a6c;
   --surmai-accent-soft: #3a2a20;
   --surmai-hero: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--mantine-primary-color-7) 70%, #12141a) 0%,
-    color-mix(in srgb, var(--mantine-primary-color-9) 45%, #12141a) 100%
+    color-mix(in srgb, var(--surmai-primary-surface) 70%, #12141a) 0%,
+    color-mix(in srgb, var(--surmai-primary-deep) 45%, #12141a) 100%
   );
   --surmai-rail: linear-gradient(180deg, var(--mantine-color-dark-7), var(--mantine-color-dark-8));
   --surmai-header-bg: color-mix(in srgb, var(--mantine-color-dark-7) 85%, transparent);
@@ -72,8 +75,26 @@ body {
 
 /* Keyboard focus is always drawn, on every control */
 :focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled);
+  outline: 2px solid var(--surmai-focus);
   outline-offset: 2px;
+}
+
+/* Gets the focus when a page opens, so the next Tab starts there. Not a control, so it draws no ring */
+main:focus {
+  outline: none;
+}
+
+/* Calendar days: Mantine's red and half-faded grey are too faint to read */
+:where([data-mantine-color-scheme='light']) table button[data-weekend]:not([data-selected], [data-outside]) {
+  color: var(--mantine-color-red-9);
+}
+
+table button[data-outside] {
+  opacity: 0.92;
+}
+
+.mantine-NavLink-description {
+  --description-opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

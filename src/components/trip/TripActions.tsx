@@ -27,6 +27,7 @@ import {
   saveForOffline,
 } from '@src/components/trip/basic/tripActions.ts';
 import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
+import { singleKeyShortcutsOn } from '@src/lib/singleKeyShortcuts.ts';
 
 import type { Trip } from '@src/types/trips.ts';
 
@@ -53,7 +54,7 @@ export const TripActions = ({ trip, refetch }: { trip: Trip; refetch: () => void
         variant="default"
         leftSection={<IconPencil size={16} />}
         rightSection={
-          isMobile ? undefined : (
+          isMobile || !singleKeyShortcutsOn() ? undefined : (
             <Kbd size="xs" aria-hidden>
               E
             </Kbd>

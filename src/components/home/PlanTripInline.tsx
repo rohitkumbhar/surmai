@@ -1,5 +1,4 @@
 import { Anchor, Button, Text, TextInput } from '@mantine/core';
-import { DatePickerInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -10,6 +9,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/home/Home.module.css';
 import { PlaceMultiSelect } from '@src/components/places/PlaceMultiSelect.tsx';
 import { basicInfoFormValidation } from '@src/components/trip/basic/validation.ts';
+import { DatePickerInput } from '@src/components/util/DateFields.tsx';
 import { createTrip } from '@src/lib/api';
 import { toNewTrip } from '@src/lib/newTrip.ts';
 import { showErrorNotification } from '@src/lib/notifications.tsx';

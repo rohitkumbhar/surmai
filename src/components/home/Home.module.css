@@ -145,7 +145,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   font-weight: 700;
-  opacity: 0.8;
 }
 
 .pass {
@@ -168,7 +167,6 @@
 
 .place {
   font-size: 12.5px;
-  opacity: 0.8;
   margin-top: 4px;
 }
 
@@ -183,7 +181,6 @@
 
 .placeName {
   font-size: 12px;
-  opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -224,7 +221,7 @@
   min-width: 48px;
   padding: 4px 8px;
   border-radius: var(--mantine-radius-md);
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(0, 0, 0, 0.16);
   text-align: center;
 
   & b {
@@ -237,7 +234,6 @@
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    opacity: 0.8;
   }
 }
 
@@ -248,7 +244,6 @@
   row-gap: 2px;
   margin-top: var(--mantine-spacing-sm);
   font-size: 13px;
-  opacity: 0.92;
 }
 
 /* The days of a trip under way */

@@ -2,6 +2,7 @@ import { ActionIcon, Anchor, Badge, Table, Text, Tooltip } from '@mantine/core';
 import { openContextModal } from '@mantine/modals';
 import { IconPaperclip, IconPencil } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
@@ -28,6 +29,7 @@ export const ExpenseRow = ({
 }) => {
   const { t } = useTranslation();
   const { isMobile } = useSurmaiContext();
+  const nameId = useId();
 
   const openAttachmentViewer = (attachment: Attachment) => {
     const url = getAttachmentUrl(attachment, attachment.file);
@@ -63,7 +65,7 @@ export const ExpenseRow = ({
         {expense.occurredOn ? dayjs(expense.occurredOn).format('ll') : '—'}
       </Table.Td>
       <Table.Td className={classes.name}>
-        <Text size="sm" fw={600} span>
+        <Text size="sm" fw={600} span id={nameId}>
           {expense.name}
         </Text>
         <NotSyncedBadge tripId={expense.trip} recordId={expense.id} />
@@ -106,7 +108,13 @@ export const ExpenseRow = ({
       </Table.Td>
       <Table.Td className={classes.actions}>
         <Tooltip label={t('edit_expense', 'Edit Expense')} openDelay={400}>
-          <ActionIcon variant="subtle" color="gray" aria-label={t('edit_expense', 'Edit Expense')} onClick={onEdit}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label={t('edit_expense', 'Edit Expense')}
+            aria-describedby={nameId}
+            onClick={onEdit}
+          >
             <IconPencil size={17} stroke={1.6} />
           </ActionIcon>
         </Tooltip>

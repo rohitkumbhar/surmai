@@ -5,6 +5,5 @@
 
   [data-active] & {
     color: inherit;
-    opacity: 0.8;
   }
 }

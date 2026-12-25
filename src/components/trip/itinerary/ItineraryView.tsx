@@ -17,6 +17,7 @@ import { TransportationLine } from '@src/components/trip/itinerary/Transportatio
 import { listActivities, listLodgings, listTransportations } from '@src/lib/api';
 import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
 import { scrollBehavior } from '@src/lib/motion.ts';
+import { singleKeyShortcutsOn } from '@src/lib/singleKeyShortcuts.ts';
 
 import type { Activity, ItineraryLine, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
 import type { Dayjs } from 'dayjs';
@@ -115,9 +116,11 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
               <span className={classes.dayCount}>{lines.length || ''}</span>
             </UnstyledButton>
           ))}
-          <Text size="xs" c="dimmed" className={classes.daysHint} visibleFrom="md">
-            <Kbd size="xs">J</Kbd> <Kbd size="xs">K</Kbd> {t('itinerary_days_hint', 'next and previous day')}
-          </Text>
+          {singleKeyShortcutsOn() && (
+            <Text size="xs" c="dimmed" className={classes.daysHint} visibleFrom="md">
+              <Kbd size="xs">J</Kbd> <Kbd size="xs">K</Kbd> {t('itinerary_days_hint', 'next and previous day')}
+            </Text>
+          )}
         </nav>
       )}
 
@@ -136,9 +139,9 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
                 data-empty={lines.length === 0 || undefined}
               >
                 <header className={classes.dayHeader}>
-                  <h3 id={headingId} tabIndex={-1} className={classes.dayTitle}>
+                  <h2 id={headingId} tabIndex={-1} className={classes.dayTitle}>
                     {day.format('dddd')}, {day.format('LL')}
-                  </h3>
+                  </h2>
                   {inTrip(day) && (
                     <Text span size="xs" c="dimmed" fw={600} style={{ whiteSpace: 'nowrap' }}>
                       {t('trip_day_n', 'Day {{day}}', { day: dayNumber(day) })}

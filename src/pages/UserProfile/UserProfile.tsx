@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChangePasswordForm } from '@src/components/account/ChangePasswordForm.tsx';
 import { McpTokens } from '@src/components/account/McpTokens.tsx';
+import { ShortcutsSetting } from '@src/components/account/ShortcutsSetting.tsx';
 import { TextSizeSetting } from '@src/components/account/TextSizeSetting.tsx';
 import { UserAvatarForm } from '@src/components/account/UserAvatarForm.tsx';
 import { UserSettingsForm } from '@src/components/account/UserSettingsForm.tsx';
@@ -33,6 +34,7 @@ const profileSections: PageSection[] = [
       <Panel>
         <UserAvatarForm />
         <TextSizeSetting />
+        <ShortcutsSetting />
         <UserSettingsForm />
       </Panel>
     ),

@@ -54,6 +54,7 @@ export const NotesTab = ({
         </Text>
       )}
       <Accordion
+        order={2}
         chevronPosition="left"
         variant="separated"
         multiple

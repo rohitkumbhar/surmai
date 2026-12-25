@@ -57,7 +57,8 @@ export const ShortcutsHelp = () => {
         </div>
       ))}
       <Text size="xs" c="dimmed">
-        {t('shortcuts_note', 'Shortcuts wait while you type in a field. On a Mac, Cmd works in place of Ctrl.')}
+        {t('shortcuts_note', 'Shortcuts wait while you type in a field. On a Mac, Cmd works in place of Ctrl.')}{' '}
+        {t('shortcuts_note_off', 'You can turn the single-key ones off in your profile.')}
       </Text>
     </Stack>
   );

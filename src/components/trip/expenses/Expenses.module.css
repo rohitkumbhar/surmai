@@ -33,7 +33,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--mantine-color-dimmed);
-  margin-bottom: 6px;
+  margin: 0 0 6px;
 }
 
 .big {

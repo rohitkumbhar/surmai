@@ -14,6 +14,11 @@ export const supportedLanguages = [
 ];
 
 export const configureI18next = async () => {
+  // So a screen reader speaks the page in its own language
+  i18n.on('languageChanged', (language) => {
+    document.documentElement.lang = language;
+  });
+
   await i18n
     .use(Backend)
     .use(LanguageDetector)
