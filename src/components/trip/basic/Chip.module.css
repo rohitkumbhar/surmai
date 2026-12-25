@@ -11,6 +11,10 @@
   background: var(--surmai-surface);
 }
 
+.chip[data-pending] {
+  border-style: dashed;
+}
+
 button.chip:hover {
   background: var(--surmai-hover);
 }

@@ -84,6 +84,7 @@ export default defineConfig(({ mode }) => {
               handler: async ({ request }) => {
                 const url = new URL(request.url);
                 url.searchParams.delete('download');
+                url.searchParams.delete('token');
                 const cache = await caches.open('surmai-files');
                 return (await cache.match(url.href, { ignoreVary: true })) || fetch(request);
               },

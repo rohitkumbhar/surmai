@@ -1,7 +1,7 @@
 import { Alert, Anchor, Button, Grid, NumberInput, PasswordInput, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
-import { IconDeviceFloppy, IconSparkles } from '@tabler/icons-react';
+import { IconDeviceFloppy, IconShieldCheck, IconSparkles } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -207,6 +207,17 @@ export const ImportBookingsConfiguration = () => {
           </>
         }
       >
+        <Alert
+          variant="light"
+          mb="md"
+          icon={<IconShieldCheck size={18} />}
+          title={t('email_import_sender_title', 'Your mail server has to check who sent an email')}
+        >
+          {t(
+            'email_import_sender_desc',
+            'Surmai adds the bookings to the trips of the user whose address is in the From line, and does not check that they really sent the email. Use a mailbox that rejects emails that fail DMARC (SPF and DKIM), or moves them out of the inbox. Otherwise anyone who knows its address can add bookings to someone’s trip.'
+          )}
+        </Alert>
         <Grid>
           <Grid.Col span={{ base: 12, md: 6 }}>
             <TextInput

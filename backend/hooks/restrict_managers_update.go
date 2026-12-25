@@ -14,7 +14,8 @@ import (
 // It handles two cases:
 //   - "managers" in the request body: direct replacement (used for removal).
 //   - "addManagerEmails" in the request body: each email is resolved to a user ID
-//     on the backend and appended to the current managers list.
+//     on the backend and appended to the managers list. With both in one request,
+//     the emails are added to what "managers" keeps.
 func RestrictManagersUpdate(e *core.RecordRequestEvent) error {
 	info, err := e.RequestInfo()
 	if err != nil {
@@ -47,7 +48,8 @@ func RestrictManagersUpdate(e *core.RecordRequestEvent) error {
 	}
 
 	if len(addManagerEmails) > 0 {
-		managers := original.GetStringSlice("managers")
+		// e.Record already has the managers the request keeps
+		managers := e.Record.GetStringSlice("managers")
 		for _, item := range addManagerEmails {
 			email, ok := item.(string)
 			if !ok || email == "" {

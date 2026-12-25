@@ -32,7 +32,7 @@ export type MockClient = {
   createBatch: MockFn;
   send: MockFn;
   autoCancellation: MockFn;
-  files: { getURL: MockFn };
+  files: { getURL: MockFn; getToken: MockFn };
   authStore: { isValid: boolean; record: { id: string }; clear: MockFn };
   settings: { update: MockFn; getAll: MockFn };
 };
@@ -124,7 +124,10 @@ export const createMockPocketBase = (): MockPocketBase => {
     createBatch: vi.fn(createBatch) as unknown as MockFn,
     send: vi.fn().mockResolvedValue({}),
     autoCancellation: vi.fn(),
-    files: { getURL: vi.fn(() => 'http://localhost/file') as unknown as MockFn },
+    files: {
+      getURL: vi.fn(() => 'http://localhost/file') as unknown as MockFn,
+      getToken: vi.fn().mockResolvedValue('token'),
+    },
     authStore: { isValid: true, record: { id: 'u' }, clear: vi.fn() },
     settings: { update: vi.fn().mockResolvedValue({}), getAll: vi.fn().mockResolvedValue({}) },
   });

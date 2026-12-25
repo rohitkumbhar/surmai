@@ -15,6 +15,8 @@ vi.mock('@src/lib/api', () => ({
   sendTestPrompt: vi.fn(),
   testImapConnectivity: vi.fn(),
   triggerImportBookingsJob: vi.fn(),
+  enableUserSignups: vi.fn(),
+  disableUserSignups: vi.fn(),
 }));
 
 vi.mock('@src/lib/notifications.tsx', () => ({
@@ -36,6 +38,7 @@ const { OpenAIEndpointConfiguration } = await import(
 const { ImportBookingsConfiguration } = await import(
   '@src/components/settings/ImportBookingsConfiguration.tsx'
 );
+const { NewUserSignups } = await import('@src/components/settings/NewUserSignups.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 
 const renderSetting = (ui: ReactElement) =>
@@ -251,5 +254,25 @@ describe('Map tile settings', () => {
 
     await screen.findByLabelText(/Tile URL template/);
     expect(screen.queryByText(warning)).toBeNull();
+  });
+});
+
+describe('New user signups', () => {
+  const warning = () => screen.queryByText(/Anyone can sign up with someone else/);
+  const show = (userModel?: object) =>
+    renderSetting(<NewUserSignups userModel={userModel as never} refetch={vi.fn()} />);
+
+  it('warns while signups are on and addresses are not verified', () => {
+    show({ createRule: '', authRule: '' });
+    expect(warning()).not.toBeNull();
+  });
+
+  it.each([
+    ['verified email is required', { createRule: '', authRule: 'verified = true' }],
+    ['signups are off', { createRule: null, authRule: '' }],
+    ['the settings are still loading', undefined],
+  ])('does not warn when %s', (_, userModel) => {
+    show(userModel);
+    expect(warning()).toBeNull();
   });
 });

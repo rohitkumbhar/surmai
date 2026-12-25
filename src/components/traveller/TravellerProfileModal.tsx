@@ -1,13 +1,13 @@
-import { Anchor, Avatar, Button, Divider, Group, Modal, rem, Stack, Text, Tooltip } from '@mantine/core';
+import { Avatar, Button, Divider, Group, Modal, rem, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconEdit, IconFile } from '@tabler/icons-react';
+import { IconEdit } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import { OtherIds } from '@src/components/traveller/OtherIds.tsx';
 import { PassportLine } from '@src/components/traveller/PassportLine.tsx';
 import classes from '@src/components/traveller/Traveller.module.css';
-import { getAttachmentUrl } from '@src/lib/api/index.ts';
+import { TravellerFiles } from '@src/components/traveller/TravellerFiles.tsx';
 
 import type { TravellerProfile } from '@src/types/trips.ts';
 
@@ -91,18 +91,7 @@ export const TravellerProfileModal = ({ profile, opened, onClose, onEdit }: Prop
               <Text size="sm" fw={500} c="dimmed">
                 {t('attachments', 'Attachments')}
               </Text>
-              <Group gap="xs">
-                {profile.attachments.map((file, idx) => (
-                  <Tooltip key={idx} label={file}>
-                    <Anchor href={getAttachmentUrl(profile, file)} target="_blank" size="sm">
-                      <Group gap={4}>
-                        <IconFile style={{ width: rem(16), height: rem(16) }} />
-                        <Text size="xs">{file}</Text>
-                      </Group>
-                    </Anchor>
-                  </Tooltip>
-                ))}
-              </Group>
+              <TravellerFiles profile={profile} />
             </Stack>
           </>
         )}

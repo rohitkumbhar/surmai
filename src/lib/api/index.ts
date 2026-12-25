@@ -82,7 +82,13 @@ export {
   setSettingsForKey,
 } from '@src/lib/api/pocketbase/settings.ts';
 
-export { sendCollaborationInvitation, listInvitations, invitationAction } from '@src/lib/api/pocketbase/invitations.ts';
+export {
+  sendCollaborationInvitation,
+  listInvitations,
+  invitationAction,
+  listTripInvitations,
+  cancelTripInvitation,
+} from '@src/lib/api/pocketbase/invitations.ts';
 
 export { pocketBaseUrl as apiUrl } from '@src/lib/api/pocketbase/pocketbase.ts';
 export {
@@ -110,6 +116,7 @@ export {
   renameAttachment,
   uploadAttachments,
   getHtmlFile,
+  openableFileUrl,
   attachmentFileName,
 } from '@src/lib/api/pocketbase/attachments.ts';
 
@@ -159,6 +166,7 @@ export {
   listTripTravellerProfiles,
   updateTravellerProfile,
   deleteTravellerProfile,
+  removeTravellerManager,
   sharesInTheWay,
   uploadTravellerAttachments,
 } from '@src/lib/api/pocketbase/traveller_profiles.ts';

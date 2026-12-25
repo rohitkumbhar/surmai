@@ -190,14 +190,32 @@ func CreateTripCollaborationInvitation(e *core.RecordRequestEvent) error {
 // invitationKey names the notice about an invitation, to settle it later.
 func invitationKey(invitation *core.Record) string { return "invitation-" + invitation.Id }
 
-// tellInvited notifies the person who was invited, if they have an account.
-// The email goes to everyone, and is all there is for those who do not.
-func tellInvited(app core.App, invitation, sender, trip *core.Record) {
+// invitedUser finds the account of the person invited, or nil without one.
+func invitedUser(app core.App, invitation *core.Record) *core.Record {
 	recipient := &core.Record{}
 	err := app.RecordQuery("users").
 		AndWhere(dbx.NewExp("LOWER(email) = LOWER({:email})", dbx.Params{"email": invitation.GetString("recipientEmail")})).
 		Limit(1).One(recipient)
 	if err != nil {
+		return nil
+	}
+	return recipient
+}
+
+// SettleDeletedInvitation marks the notice about an invitation as read once
+// the invitation is gone, such as one that was cancelled.
+func SettleDeletedInvitation(e *core.RecordEvent) error {
+	if recipient := invitedUser(e.App, e.Record); recipient != nil {
+		notices.Settle(e.App, recipient.Id, invitationKey(e.Record))
+	}
+	return e.Next()
+}
+
+// tellInvited notifies the person who was invited, if they have an account.
+// The email goes to everyone, and is all there is for those who do not.
+func tellInvited(app core.App, invitation, sender, trip *core.Record) {
+	recipient := invitedUser(app, invitation)
+	if recipient == nil {
 		return
 	}
 	name, tripName := notices.NameOf(sender), trip.GetString("name")

@@ -119,6 +119,11 @@ export const updateTravellerProfile = async (
   return collection.update(id, { ...data, passports });
 };
 
+/** Only the owner of the profile may do this. */
+export const removeTravellerManager = (id: string, managerId: string) => {
+  return collection.update(id, { 'managers-': managerId });
+};
+
 /** Refused while the traveler has a share in an expense: see sharesInTheWay. */
 export const deleteTravellerProfile = (id: string) => {
   return collection.delete(id);

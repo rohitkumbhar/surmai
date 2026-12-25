@@ -1,6 +1,7 @@
 import { Alert, Container, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconMacroOff } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
@@ -22,11 +23,13 @@ export const Collaborators = ({
   const { trip } = innerProps;
   const { t } = useTranslation();
   const { emailEnabled } = useSurmaiContext();
+  const queryClient = useQueryClient();
   const [showAlert, { close: closeAlert }] = useDisclosure(!emailEnabled);
 
   const handleSubmit = (email: string, message: string) => {
     sendCollaborationInvitation(email, message, trip.id)
       .then(() => {
+        queryClient.invalidateQueries({ queryKey: ['listTripInvitations', trip.id] });
         showSaveSuccessNotification({
           title: t('invite_collaborator', 'Invite Collaborator'),
           message: t('collaborator_invitation_success', 'Invitation sent to {{email}}', { email: email }),

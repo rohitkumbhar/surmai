@@ -72,3 +72,20 @@ describe('attachmentFileName', () => {
     expect(api.attachmentFileName({ name: 'notes', file: 'notes_abc' })).toBe('notes');
   });
 });
+
+describe('openableFileUrl', () => {
+  const url = 'http://localhost/api/files/trip_attachments/a1/ticket.pdf';
+  const { getToken } = client.pb.files;
+
+  it('falls back to the plain address without a server, and reuses a token only for the same user', async () => {
+    getToken.mockRejectedValueOnce(new Error('offline'));
+    expect(await api.openableFileUrl(url)).toBe(url);
+
+    getToken.mockResolvedValueOnce('first').mockResolvedValueOnce('second');
+    expect(await api.openableFileUrl(url)).toBe(`${url}?token=first`);
+    expect(await api.openableFileUrl(url)).toBe(`${url}?token=first`);
+
+    client.pb.authStore.record = { id: 'someone else' };
+    expect(await api.openableFileUrl(url)).toBe(`${url}?token=second`);
+  });
+});
