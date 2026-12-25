@@ -390,10 +390,10 @@ func number(value any) (float64, bool) {
 	return 0, false
 }
 
-var stripAccents = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-
 // normalize compares place names ignoring case, accents and spacing.
 func normalize(s string) string {
+	// A chain keeps notes while it works, so bookings saved at the same time cannot share one
+	stripAccents := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
 	s, _, _ = transform.String(stripAccents, s)
 	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
 }
