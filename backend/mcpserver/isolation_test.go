@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+const readToolNames = "check_trip,get_itinerary,get_trip,list_expenses,list_trips,search_trips"
+
 // tripTools are the tools that take a trip id, with the arguments to call them with.
 var tripTools = map[string]map[string]any{
 	"get_trip":      {},
@@ -15,6 +17,11 @@ var tripTools = map[string]map[string]any{
 	"list_expenses": {},
 	"add_expense":   {"name": "Sneaky", "amount": 1, "currency": "EUR"},
 	"add_trip_note": {"text": "Sneaky"},
+
+	"check_trip":      {},
+	"add_list_items":  {"list": "todo", "items": []map[string]any{{"name": "Sneaky"}}},
+	"check_list_item": {"itemId": "todo00000000001", "done": true},
+	"add_activity":    {"name": "Sneaky", "start": "2096-06-02T10:00"},
 }
 
 func withTrip(args map[string]any, id string) map[string]any {
@@ -30,6 +37,7 @@ func withTrip(args map[string]any, id string) map[string]any {
 func TestToolsDoNotReachOtherUsersTrips(t *testing.T) {
 	s := newServer(t)
 	setSettings(t, s.app, mcpserver.Settings{Enabled: true, WriteToolsEnabled: true})
+	addLists(t, s)
 
 	cases := []struct {
 		who    string
@@ -65,6 +73,12 @@ func TestToolsDoNotReachOtherUsersTrips(t *testing.T) {
 	}
 	if sneaky, _ := s.app.FindAllRecords("trip_expenses"); len(sneaky) != 3 {
 		t.Fatalf("no expense should have been added, found %d", len(sneaky))
+	}
+	if sneaky, _ := s.app.FindRecordsByFilter("trip_list_items", "name = 'Sneaky' || done = true", "", 0, 0); len(sneaky) != 0 {
+		t.Fatalf("no list entry should have been added or ticked, found %d", len(sneaky))
+	}
+	if sneaky, _ := s.app.FindRecordsByFilter("activities", "name = 'Sneaky'", "", 0, 0); len(sneaky) != 0 {
+		t.Fatalf("no activity should have been added, found %d", len(sneaky))
 	}
 }
 
@@ -131,6 +145,10 @@ func TestTravellerCannotUseWriteTools(t *testing.T) {
 		map[string]any{"tripId": tripId, "name": "Taxi", "amount": 20, "currency": "EUR"}, "can view this trip but not change it")
 	s.expectToolError(tokens["traveller"], "add_trip_note",
 		map[string]any{"tripId": tripId, "text": "Hello"}, "can view this trip but not change it")
+	s.expectToolError(tokens["traveller"], "add_list_items",
+		map[string]any{"tripId": tripId, "list": "todo", "items": []map[string]any{{"name": "x"}}}, "can view this trip but not change it")
+	s.expectToolError(tokens["traveller"], "add_activity",
+		map[string]any{"tripId": tripId, "name": "x", "start": "2096-06-02T10:00"}, "can view this trip but not change it")
 }
 
 func TestTravellerProfilesShareOnlyNames(t *testing.T) {
@@ -153,7 +171,7 @@ func TestWriteToolsAreOffUnlessTurnedOn(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 
-	if got := names(); got != "get_itinerary,get_trip,list_expenses,list_trips" {
+	if got := names(); got != readToolNames {
 		t.Fatalf("expected only the read tools, got %s", got)
 	}
 	recorder := s.post("Bearer "+tokens["owner"], "tools/call", map[string]any{
@@ -167,7 +185,7 @@ func TestWriteToolsAreOffUnlessTurnedOn(t *testing.T) {
 	}
 
 	setSettings(t, s.app, mcpserver.Settings{Enabled: true, WriteToolsEnabled: true})
-	if got := names(); got != "add_expense,add_trip_note,get_itinerary,get_trip,list_expenses,list_trips" {
+	if got := names(); got != "add_activity,add_expense,add_list_items,add_trip_note,check_list_item,"+readToolNames {
 		t.Fatalf("expected the read and write tools, got %s", got)
 	}
 }
@@ -184,7 +202,7 @@ func TestReadOnlyTokensGetNoWriteTools(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	sort.Strings(names)
-	if got := strings.Join(names, ","); got != "get_itinerary,get_trip,list_expenses,list_trips" {
+	if got := strings.Join(names, ","); got != readToolNames {
 		t.Fatalf("a read-only token should see the read tools only, got %s", got)
 	}
 

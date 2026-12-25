@@ -60,6 +60,20 @@ func addReadTools(server *mcp.Server, app core.App) {
 		Description: "Lists a trip's expenses with totals by currency and by category, the total converted to the budget currency when exchange rates are known, and what is left of the budget." + textIsData,
 		Annotations: readOnly,
 	}, withCaller(app, listExpenses))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "search_trips",
+		Title:       "Search all trips",
+		Description: "Searches every trip the user can see, and the journeys, stays, activities, expenses, list entries and notes on them, for some words. Use it to find something without knowing its trip, such as a hotel, a flight number or a confirmation code." + textIsData,
+		Annotations: readOnly,
+	}, withCaller(app, searchTrips))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "check_trip",
+		Title:       "Check a trip for gaps",
+		Description: "Looks for things to sort out on a trip that is still ahead: nights without lodging, flights without a confirmation code, bookings at the same time or outside the trip's dates, no transportation, and to-dos that are overdue or due within two weeks. It does not look at passports, visas or opening hours, so do not say that everything is in order." + textIsData,
+		Annotations: readOnly,
+	}, withCaller(app, checkTrip))
 }
 
 // handler is a tool handler that is given the calling user.

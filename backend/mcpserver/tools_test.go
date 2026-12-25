@@ -149,10 +149,10 @@ func TestGetTrip(t *testing.T) {
 func TestGetTripLists(t *testing.T) {
 	s := newServer(t)
 	for _, item := range []map[string]any{
-		{"kind": "packing", "name": "Socks", "quantity": 5, "traveller": profileId, "position": 2},
-		{"kind": "packing", "name": "Adapter", "position": 1},
-		{"kind": "todo", "name": "Buy insurance", "done": true, "due": "2096-05-20 00:00:00.000Z"},
-		{"kind": "idea", "name": "See the Mona Lisa", "notes": "Go early", "activity": activityId},
+		{"id": "socks0000000001", "kind": "packing", "name": "Socks", "quantity": 5, "traveller": profileId, "position": 2},
+		{"id": "adapter00000001", "kind": "packing", "name": "Adapter", "position": 1},
+		{"id": "insurance000001", "kind": "todo", "name": "Buy insurance", "done": true, "due": "2096-05-20 00:00:00.000Z"},
+		{"id": "monalisa0000001", "kind": "idea", "name": "See the Mona Lisa", "notes": "Go early", "activity": activityId},
 	} {
 		item["trip"] = tripId
 		testutil.CreateRecord(t, s.app, "trip_list_items", item)
@@ -163,9 +163,9 @@ func TestGetTripLists(t *testing.T) {
 	}
 	s.ok(tokens["owner"], "get_trip", map[string]any{"tripId": tripId}, &out)
 	want := &mcpserver.Lists{
-		Todos:   []mcpserver.ListItem{{Name: "Buy insurance", Done: true, Due: "2096-05-20"}},
-		Packing: []mcpserver.ListItem{{Name: "Adapter"}, {Name: "Socks", Quantity: 5, Traveller: "Tia Traveller"}},
-		Ideas:   []mcpserver.ListItem{{Name: "See the Mona Lisa", Done: true, Notes: "Go early"}},
+		Todos:   []mcpserver.ListItem{{Id: "insurance000001", Name: "Buy insurance", Done: true, Due: "2096-05-20"}},
+		Packing: []mcpserver.ListItem{{Id: "adapter00000001", Name: "Adapter"}, {Id: "socks0000000001", Name: "Socks", Quantity: 5, Traveller: "Tia Traveller"}},
+		Ideas:   []mcpserver.ListItem{{Id: "monalisa0000001", Name: "See the Mona Lisa", Done: true, Notes: "Go early"}},
 	}
 	if !reflect.DeepEqual(out.Lists, want) {
 		t.Fatalf("lists = %s", pretty(out.Lists))

@@ -237,10 +237,7 @@ func addLodging(days *calendar, r *core.Record) {
 		return
 	}
 	name := r.GetString("name")
-	detail := r.GetString("address")
-	if code := r.GetString("confirmationCode"); code != "" {
-		detail = strings.TrimPrefix(detail+"; confirmation "+code, "; ")
-	}
+	detail := placeDetail(r)
 
 	days.add(checkIn.Time(), true, Entry{Kind: "lodging", Event: "check-in", Title: "Check in at " + name, Detail: detail, Id: r.Id})
 	if checkOut.IsZero() || !checkOut.Time().After(checkIn.Time()) {

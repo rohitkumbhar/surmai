@@ -14,15 +14,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"backend/localtime"
+	"backend/textmatch"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"golang.org/x/text/runes"
-	"golang.org/x/text/transform"
-	"golang.org/x/text/unicode/norm"
 )
 
 // Source says how a zone was found. It is kept per zone field in the
@@ -322,7 +319,7 @@ func (r *Resolver) tripDestinations(tripId string) []destination {
 	var result []destination
 	for _, place := range places {
 		zone := r.fromPlace(place)
-		result = append(result, destination{name: normalize(name(place)), zone: zone.Name})
+		result = append(result, destination{name: textmatch.Fold(name(place)), zone: zone.Name})
 	}
 	return result
 }
@@ -331,7 +328,7 @@ func (r *Resolver) tripDestinations(tripId string) []destination {
 // named after.
 func fromDestinationName(destinations []destination, names ...string) Zone {
 	for _, n := range names {
-		n = normalize(n)
+		n = textmatch.Fold(n)
 		if n == "" {
 			continue
 		}
@@ -388,12 +385,4 @@ func number(value any) (float64, bool) {
 		return f, err == nil
 	}
 	return 0, false
-}
-
-// normalize compares place names ignoring case, accents and spacing.
-func normalize(s string) string {
-	// A chain keeps notes while it works, so bookings saved at the same time cannot share one
-	stripAccents := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-	s, _, _ = transform.String(stripAccents, s)
-	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
 }
