@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Text on the page with too little contrast, measured from the colours the
- * browser really uses. AA asks for 4.5:1, or 3:1 for large text. A gradient
- * counts as its first colour, which is the lightest in this app.
+ * Text and fields on the page with too little contrast, measured from the
+ * colours the browser really uses. AA asks for 4.5:1 for text, 3:1 for large
+ * text and for the edge of a field. A gradient counts as its first colour,
+ * which is the lightest in this app.
  */
-export const faintText = (page: Page): Promise<string[]> =>
+export const lowContrast = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     type Color = [number, number, number, number];
     const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -75,6 +76,16 @@ export const faintText = (page: Page): Promise<string[]> =>
     }
     document.querySelectorAll<HTMLInputElement>('input[placeholder], textarea[placeholder]').forEach((field) => {
       if (!field.value) check(field, field.placeholder, getComputedStyle(field, '::placeholder').color);
+    });
+    document.querySelectorAll('input, textarea, button[aria-haspopup="dialog"]').forEach((field) => {
+      const style = getComputedStyle(field);
+      const { width } = field.getBoundingClientRect();
+      const bordered = Number.parseFloat(style.borderTopWidth) > 0 && read(style.borderTopColor)[3] > 0;
+      if (width < 2 || !bordered || style.opacity === '0' || field.matches(':disabled, :checked, :focus')) return;
+      const around = backgroundOf(field.parentElement!);
+      const ratio = contrast(over(read(style.borderTopColor), around), around);
+      const name = field.getAttribute('aria-label') || (field as HTMLInputElement).labels?.[0]?.innerText || field.id;
+      if (ratio < 2.99) faint.add(`${ratio.toFixed(2)}: the border of "${name}"`);
     });
     return [...faint];
   });

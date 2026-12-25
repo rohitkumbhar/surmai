@@ -5,6 +5,8 @@
   --surmai-surface: #ffffff;
   --surmai-surface-2: #f7f8fa;
   --surmai-border: #e3e6ec;
+  /* Around fields and checkboxes: 3:1 on cards and on the page, so an empty one is easy to find */
+  --surmai-field-border: #858c9a;
   --surmai-hover: color-mix(in srgb, var(--mantine-primary-color-6) 6%, transparent);
   --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-6) 11%, #ffffff);
   --surmai-tint-text: var(--surmai-primary-strong);
@@ -23,6 +25,7 @@
   --surmai-surface: var(--mantine-color-dark-7);
   --surmai-surface-2: var(--mantine-color-dark-6);
   --surmai-border: #2b303c;
+  --surmai-field-border: #70788b;
   --surmai-hover: rgba(255, 255, 255, 0.04);
   --surmai-tint: color-mix(in srgb, var(--mantine-primary-color-4) 16%, var(--mantine-color-dark-7));
   --surmai-tint-text: var(--mantine-primary-color-2);

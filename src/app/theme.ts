@@ -5,10 +5,12 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   createTheme,
   Menu,
   Modal,
   Paper,
+  Radio,
   Table,
   Tabs,
   Input,
@@ -143,10 +145,17 @@ export const surmaiCssVariables: CSSVariablesResolver = (theme) => {
       ...resolved.light,
       '--mantine-color-dimmed': '#5b6372',
       '--mantine-color-placeholder': '#697181',
+      '--mantine-color-error': 'var(--mantine-color-red-9)',
+      '--mantine-color-red-text': 'var(--mantine-color-red-9)',
       '--mantine-color-anchor': strong,
       [`--mantine-color-${theme.primaryColor}-light-color`]: strong,
     },
-    dark: { ...resolved.dark, '--mantine-color-dimmed': '#a3abbb', '--mantine-color-placeholder': '#9098aa' },
+    dark: {
+      ...resolved.dark,
+      '--mantine-color-dimmed': '#a3abbb',
+      '--mantine-color-placeholder': '#9098aa',
+      '--mantine-color-error': 'var(--mantine-color-red-5)',
+    },
   };
 };
 
@@ -215,7 +224,9 @@ export const buildTheme = (requestedColor: string = 'blueGray') => {
       Menu: Menu.extend({ defaultProps: { radius: 'md', shadow: 'md' } }),
       Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm' } }),
       Table: Table.extend({ classNames: { th: classes.th } }),
-      Input: Input.extend({ classNames: { input: classes.input } }),
+      Input: Input.extend({ classNames: { wrapper: classes.inputWrapper, input: classes.input } }),
+      Checkbox: Checkbox.extend({ classNames: { input: classes.check } }),
+      Radio: Radio.extend({ classNames: { radio: classes.check } }),
       InputClearButton: { defaultProps: { 'aria-label': i18n.t('clear', 'Clear') } },
       InputWrapper: InputWrapper.extend({
         classNames: { label: classes.inputLabel, description: classes.inputDescription },

@@ -70,8 +70,8 @@ test('a trip belongs to its owner', async ({ page, user, createTrip, signIn }) =
 | `api` | the REST API as the superuser, for seeding anything else |
 | `apiAs(user)` | the REST API as a given user, for what only they may do |
 
-`fixtures/a11y.ts` has `faintText(page)` and `namelessControls(page)`, which list the
-text with too little contrast and the controls a screen reader has no name for.
+`fixtures/a11y.ts` has `lowContrast(page)` and `namelessControls(page)`, which list the
+text and fields with too little contrast and the controls a screen reader has no name for.
 `Accessibility.spec.ts` runs them on the main pages; add a new page to its list.
 
 Because each test makes its own user, tests do not share state and the suite

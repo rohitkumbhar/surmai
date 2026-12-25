@@ -132,6 +132,19 @@
   color: color-mix(in srgb, var(--alert-color) 58%, #000);
 }
 
+.inputWrapper[data-variant='default'] {
+  --input-bd-focus: var(--surmai-focus);
+
+  /* An error keeps its red */
+  :root &:not([data-error], [data-success]) {
+    --input-bd: var(--surmai-field-border);
+  }
+}
+
+.check:not(:checked, :disabled, [data-indeterminate], [data-error]) {
+  border-color: var(--surmai-field-border);
+}
+
 /* A ring, not only a border colour, shows which field has the focus */
 .input:focus,
 .input:focus-within {

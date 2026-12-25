@@ -1,4 +1,4 @@
-import { faintText, namelessControls } from '@tests/e2e/fixtures/a11y';
+import { lowContrast, namelessControls } from '@tests/e2e/fixtures/a11y';
 import { isoDay } from '@tests/e2e/fixtures/api';
 import { expect, test } from '@tests/e2e/fixtures/test';
 
@@ -80,7 +80,7 @@ test.describe('Accessibility', () => {
           await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();
           // The theme follows once the user has loaded
           await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', websiteAppearance);
-          await expect.poll(() => faintText(page), `faint text on ${address}`).toEqual([]);
+          await expect.poll(() => lowContrast(page), `low contrast on ${address}`).toEqual([]);
           await expect.poll(() => namelessControls(page), `controls without a name on ${address}`).toEqual([]);
           await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         }
@@ -138,7 +138,13 @@ test.describe('Accessibility', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test('a date field reads out its date', async ({ page, api, user, createTrip, signIn }) => {
+  test('a form has fields that can be seen, and dates that are read out', async ({
+    page,
+    api,
+    user,
+    createTrip,
+    signIn,
+  }) => {
     const trip = await createTrip({ startDate: isoDay(3), endDate: isoDay(8), destinations: [paris] });
     await fill(api, trip);
     await signIn(page, user);
@@ -149,8 +155,36 @@ test.describe('Accessibility', () => {
       .click();
 
     const dialog = page.getByRole('dialog');
+    await expect.poll(() => lowContrast(page)).toEqual([]);
     await expect(dialog.getByRole('button', { name: /^Start Date: .*\d{4}/ })).toBeVisible();
     await dialog.getByRole('button', { name: 'Clear' }).first().click();
     await expect(dialog.getByRole('button', { name: 'Start Date', exact: true })).toBeVisible();
   });
+
+  for (const websiteAppearance of ['light', 'dark'] as const) {
+    test(`a wrong field says so in readable red, and the focused one stands out (${websiteAppearance})`, async ({
+      page,
+      api,
+      user,
+      signIn,
+    }) => {
+      await prefer(api, user, { websiteAppearance });
+      await signIn(page, user);
+      await page.goto('/profile#security');
+      await page.getByLabel('Existing Password').fill('old-password-1234');
+      await page.getByLabel('New Password', { exact: false }).first().fill('new-password-1234');
+      await page.getByLabel('Confirm New Password').fill('something-else');
+      await page.getByRole('button', { name: 'Change Password' }).click();
+      await expect(page.getByText('Passwords do not match')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', websiteAppearance);
+      await expect.poll(() => lowContrast(page)).toEqual([]);
+
+      await page.goto('/profile');
+      const name = page.getByRole('textbox', { name: 'Name' });
+      const border = () => name.evaluate((field) => getComputedStyle(field).borderTopColor);
+      const atRest = await border();
+      await name.focus();
+      await expect.poll(border).not.toBe(atRest);
+    });
+  }
 });
