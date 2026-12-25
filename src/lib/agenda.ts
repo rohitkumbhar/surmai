@@ -61,6 +61,9 @@ const event = (
   };
 };
 
+/** Tells a trip from one place to another from a car that is rented or parked, often for days. */
+const isJourney = ({ type }: Transportation) => type !== 'parking' && type !== 'rental_car';
+
 /** Every departure, check-in, check-out and activity of the trips, in time order. */
 export const buildAgenda = (entries: TripEntries[]): AgendaEvent[] => {
   const events: (AgendaEvent | undefined)[] = [];
@@ -68,7 +71,7 @@ export const buildAgenda = (entries: TripEntries[]): AgendaEvent[] => {
   for (const { trip, transportations = [], lodgings = [], activities = [] } of entries) {
     for (const transportation of transportations) {
       // A parked car or a rental is not a departure to count down to
-      if (transportation.type === 'parking' || transportation.type === 'rental_car') continue;
+      if (!isJourney(transportation)) continue;
       events.push(
         event(
           transportation.type === 'flight' ? 'flight' : 'transportation',
@@ -163,7 +166,9 @@ export const tripTodos = (
     const travelling = (night: Dayjs) =>
       (transportations || []).some(
         (entry) =>
-          dayjs(entry.departureTime).isSame(night, 'day') && dayjs(entry.arrivalTime).isAfter(night.endOf('day'))
+          isJourney(entry) &&
+          dayjs(entry.departureTime).isSame(night, 'day') &&
+          dayjs(entry.arrivalTime).isAfter(night.endOf('day'))
       );
     for (const night of nights) {
       if (stayOnNight(lodgings, night) || travelling(night) || night.isBefore(now.startOf('day'))) {
