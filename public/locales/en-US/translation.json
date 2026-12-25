@@ -1169,6 +1169,8 @@
   "signin_and_email_section": "Sign-in & email",
   "signin_and_email_section_desc": "Sign-ups, verification, password and OAuth2, mail server",
   "signups_disabled": "Signups are disabled for this instance",
+  "signups_unverified_desc": "Whoever signs up with a traveler’s address before they do gets their trips, passports and files. Turn on Require Verified Email, which needs SMTP to be set up below, or turn signups off. If people sign in through OIDC instead, the provider has to verify email addresses, and password login has to be off.",
+  "signups_unverified_title": "Anyone can sign up with someone else’s email address",
   "singapore_krisflyer": "Singapore KrisFlyer",
   "single_key_shortcuts": "Single-key shortcuts",
   "single_key_shortcuts_desc": "Keys such as N for a new trip. Turn them off if you press them by accident. On this device only",
