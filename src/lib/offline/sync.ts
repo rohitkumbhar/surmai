@@ -2,7 +2,7 @@
 import dayjs from 'dayjs';
 
 import { fetchActivities } from '@src/lib/api/pocketbase/activities.ts';
-import { fetchTripAttachments } from '@src/lib/api/pocketbase/attachments.ts';
+import { fetchTripAttachments, withFileToken } from '@src/lib/api/pocketbase/attachments.ts';
 import { fetchExpenses, fetchTripExpenseSummary } from '@src/lib/api/pocketbase/expenses.ts';
 import { fetchListItems } from '@src/lib/api/pocketbase/list_items.ts';
 import { fetchLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
@@ -30,9 +30,10 @@ const storeFiles = async (urls: string[]) => {
   let missing = 0;
   for (const url of urls) {
     try {
-      // File names are unique per upload, so a stored file never goes stale
+      // File names are unique per upload, so a stored file never goes stale.
+      // It is stored without the token, which would be another one each time
       if (await cache.match(url, { ignoreVary: true })) continue;
-      const response = await fetch(url);
+      const response = await fetch(await withFileToken(url));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       await cache.put(url, response);
     } catch (error) {

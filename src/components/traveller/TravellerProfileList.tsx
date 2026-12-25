@@ -39,6 +39,7 @@ import {
   createTravellerProfile,
   deleteTravellerProfile,
   listTravellerProfiles,
+  removeTravellerManager,
   sharesInTheWay,
   updateTravellerProfile,
   uploadTravellerAttachments,
@@ -46,7 +47,13 @@ import {
 import { countryFlag, countryName } from '@src/lib/countries.ts';
 import { maskPassportNumber, passportStatus, travelPassport, travellerMatches } from '@src/lib/passports.ts';
 
-import type { NewTravellerProfile, TravellerPassport, TravellerProfile, TravellerShares } from '@src/types/trips.ts';
+import type {
+  NewTravellerProfile,
+  TravellerPassport,
+  TravellerProfile,
+  TravellerProfileManager,
+  TravellerShares,
+} from '@src/types/trips.ts';
 import type { TFunction } from 'i18next';
 
 /** A traveler's passport in a few characters, for the list: flag, number end, and when it runs out if soon. */
@@ -188,6 +195,20 @@ export const TravellerProfileList = () => {
         throw error;
       });
 
+  const removeManager = (profile: TravellerProfile, manager: TravellerProfileManager) =>
+    removeTravellerManager(profile.id, manager.id)
+      .then(refresh)
+      .then(() =>
+        notifications.show({
+          title: t('success', 'Success'),
+          message: t('manager_removed', '{{name}} no longer manages this profile', {
+            name: manager.name || manager.email,
+          }),
+          color: 'green',
+        })
+      )
+      .catch(failed);
+
   const confirmDelete = (profile: TravellerProfile) =>
     openConfirmModal({
       confirmProps: { color: 'red' },
@@ -309,6 +330,9 @@ export const TravellerProfileList = () => {
       onEdit={() => startEdit(selected)}
       onDelete={() => confirmDelete(selected)}
       onSavePassports={(passports) => savePassports(selected, passports)}
+      onRemoveManager={
+        selected.ownerId === currentUser?.id ? (manager) => removeManager(selected, manager) : undefined
+      }
     />
   );
 

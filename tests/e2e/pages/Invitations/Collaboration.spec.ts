@@ -54,6 +54,38 @@ test.describe('Trip collaboration', () => {
     await expect(page.getByText('Declined Trip')).toBeHidden();
   });
 
+  test('an invitation shows on the trip until it is cancelled', async ({
+    page,
+    user,
+    createUser,
+    createTrip,
+    signIn,
+    apiAs,
+  }) => {
+    const trip = await createTrip({ name: 'Second Thoughts' });
+    const invitee = await createUser('invitee');
+
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    const form = page.getByRole('dialog');
+    await form.getByLabel('Email Address').fill(invitee.email);
+    await form.getByLabel('Message').fill('Come along');
+    await form.getByRole('button', { name: 'Send Invitation' }).click();
+
+    // It shows without a reload
+    const info = page.getByRole('region', { name: /Basic Information/ });
+    await expect(info.getByText(invitee.email)).toBeVisible();
+    await expect(info.getByText(/Invited · expires/)).toBeVisible();
+    expect((await apiAs(invitee).listRecords('invitations')).totalItems).toBe(1);
+
+    await info.getByRole('button', { name: `Cancel invitation to ${invitee.email}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel invitation' }).click();
+    await expect(info.getByText(invitee.email)).toBeHidden();
+    await expect(info.getByText('No collaborators assigned to this trip.')).toBeVisible();
+    expect((await apiAs(invitee).listRecords('invitations')).totalItems).toBe(0);
+  });
+
   test('an unrelated user cannot open the trip', async ({ page, createUser, createTrip, signIn }) => {
     const trip = await createTrip({ name: 'Nobody Elses Trip' });
     const stranger = await createUser('stranger');

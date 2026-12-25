@@ -1,10 +1,12 @@
 import { Button, Container, Group, Loader, Space } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { ImageViewer } from '@src/components/trip/attachments/ImageViewer.tsx';
+import { openableFileUrl } from '@src/lib/api';
 
 import type { ContextModalProps } from '@mantine/modals';
+import type { MouseEvent } from 'react';
 
 // PDF.js and the HTML sanitiser are large, and only needed once a document is opened
 const PDFViewer = lazy(() =>
@@ -14,6 +16,17 @@ const HtmlViewer = lazy(() =>
   import('@src/components/trip/attachments/HtmlViewer.tsx').then((module) => ({ default: module.HtmlViewer }))
 );
 
+const downloadFile = async (url: string, fileName: string) => {
+  const address = new URL(await openableFileUrl(url));
+  address.searchParams.set('download', '1');
+  const link = document.createElement('a');
+  link.href = address.href;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+};
+
 export const AttachmentViewer = ({
   innerProps,
 }: ContextModalProps<{
@@ -21,6 +34,15 @@ export const AttachmentViewer = ({
   attachmentUrl: string;
 }>) => {
   const { fileName, attachmentUrl } = innerProps;
+  const [documentUrl, setDocumentUrl] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    openableFileUrl(attachmentUrl).then((url) => active && setDocumentUrl(url));
+    return () => {
+      active = false;
+    };
+  }, [attachmentUrl]);
 
   const extension = fileName.split('.').pop()?.toLowerCase();
   const isPdf = extension === 'pdf';
@@ -32,6 +54,11 @@ export const AttachmentViewer = ({
         <Button
           component={'a'}
           href={`${attachmentUrl}?download=1`}
+          onClick={(event: MouseEvent) => {
+            // By now the token the document was opened with may have run out
+            event.preventDefault();
+            downloadFile(attachmentUrl, fileName);
+          }}
           w={'auto'}
           download={fileName}
           rightSection={<IconDownload size={14} />}
@@ -42,9 +69,10 @@ export const AttachmentViewer = ({
       <Space h="md" />
       <Group>
         <Suspense fallback={<Loader type="dots" />}>
-          {isPdf && <PDFViewer documentUrl={attachmentUrl} />}
-          {isImage && <ImageViewer imageUrl={attachmentUrl} imageName={fileName} />}
-          {isHtml && <HtmlViewer url={attachmentUrl} />}
+          {!documentUrl && <Loader type="dots" />}
+          {documentUrl && isPdf && <PDFViewer documentUrl={documentUrl} />}
+          {documentUrl && isImage && <ImageViewer imageUrl={documentUrl} imageName={fileName} />}
+          {documentUrl && isHtml && <HtmlViewer url={documentUrl} />}
           {!(isPdf || isImage || isHtml) && <div> Unable to render this file</div>}
         </Suspense>
       </Group>

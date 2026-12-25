@@ -81,6 +81,13 @@ export const getSavedTripList = async () => (userId() ? storeGet<Trip[]>(listKey
 
 export const putSavedTripList = (trips: Trip[]) => storeSet(listKey(), trips);
 
+/** Whether the service worker can give the file at this address without the server. */
+export const isFileSaved = async (url: string) => {
+  if (!globalThis.caches || !globalThis.navigator?.serviceWorker?.controller) return false;
+  const cache = await caches.open(FILES_CACHE);
+  return Boolean(await cache.match(url, { ignoreVary: true }));
+};
+
 const deleteFiles = async (urls: string[]) => {
   if (urls.length === 0 || !globalThis.caches) return;
   const cache = await caches.open(FILES_CACHE);

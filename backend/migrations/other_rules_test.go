@@ -86,6 +86,16 @@ func TestOnlyProfileOwnerCanChangeManagers(t *testing.T) {
 
 	testScenario(t, request{name: "profile owner removes managers", method: http.MethodPatch, url: url, body: `{"managers":[]}`},
 		traveller, 200, []string{`"managers":[]`})
+	testScenario(t, request{
+		name: "profile owner replaces a manager in one save", method: http.MethodPatch, url: url,
+		body: `{"managers":[],"addManagerEmails":["collaborator@example.com"]}`,
+	}, traveller, 200, []string{`"managers":["` + collaboratorId + `"]`})
+
+	for _, modifier := range []string{"managers-", "managers+", "+managers"} {
+		body := fmt.Sprintf(`{%q:%q}`, modifier, ownerId)
+		testScenario(t, request{name: "manager changes managers with " + modifier, method: http.MethodPatch, url: url, body: body},
+			owner, 400, nil)
+	}
 }
 
 // The owner field says who controls a profile and the email says who may read
@@ -235,7 +245,8 @@ func TestAnnouncementRules(t *testing.T) {
 func TestInvitationAccessRules(t *testing.T) {
 	base := records("invitations")
 
-	// only the recipient sees an invitation, not the sender
+	// only the recipient sees an invitation here. Who may edit the trip sees
+	// the open ones through /api/surmai/trip/{tripId}/invitations
 	expectation{
 		allowed:       []actor{stranger, superuser},
 		allowedStatus: 200,

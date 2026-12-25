@@ -1,5 +1,6 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { readTripPart } from '@src/lib/offline/readWithFallback.ts';
+import { isFileSaved } from '@src/lib/offline/savedData.ts';
 
 import type { Attachment } from '@src/types/trips.ts';
 
@@ -53,6 +54,35 @@ export const renameAttachment = (attachmentId: string, name: string): Promise<At
 
 export const deleteAttachment = (attachmentId: string) => {
   return pb.collection('trip_attachments').delete(attachmentId);
+};
+
+// A token opens files for three minutes; one is used again for the first of them
+const TOKEN_REUSED_FOR = 60_000;
+let held: { token: string; user?: string; until: number } | undefined;
+
+const fileToken = async () => {
+  const user = pb.authStore.record?.id;
+  if (!held || held.user !== user || held.until < Date.now()) {
+    held = { token: await pb.files.getToken(), user, until: Date.now() + TOKEN_REUSED_FOR };
+  }
+  return held.token;
+};
+
+/** The address of a document with a token, without which the server does not give it out. */
+export const withFileToken = async (url: string) => {
+  const address = new URL(url);
+  address.searchParams.set('token', await fileToken());
+  return address.href;
+};
+
+/**
+ * The address to open a document with, right away: the token in it does not
+ * last. A document saved on this device opens from there, without one.
+ */
+export const openableFileUrl = async (url: string) => {
+  if (await isFileSaved(url)) return url;
+  // Without a server there is no token, and the viewer says it cannot open the file
+  return withFileToken(url).catch(() => url);
 };
 
 export const getHtmlFile = async (url: string) => {

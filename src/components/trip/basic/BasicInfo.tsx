@@ -8,12 +8,13 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import classes from '@src/components/trip/basic/BasicInfo.module.css';
 import { CollaboratorButton } from '@src/components/trip/basic/collaborators/CollaboratorCard.tsx';
+import { PendingInvitationChip } from '@src/components/trip/basic/collaborators/PendingInvitationChip.tsx';
 import { TravellerCard } from '@src/components/trip/basic/TravellerCard.tsx';
 import { openCollaborators, openEditTrip } from '@src/components/trip/basic/tripActions.ts';
 import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
 import { useTripExpenses } from '@src/components/trip/expenses/useTripExpenses.ts';
 import { SectionItem } from '@src/components/trip/Section.tsx';
-import { listCollaborators, listTravellerProfiles } from '@src/lib/api';
+import { listCollaborators, listTravellerProfiles, listTripInvitations } from '@src/lib/api';
 import { getMapsUrl } from '@src/lib/places.ts';
 import { calculateTimezoneDifference, getFormatTimeString } from '@src/lib/time.ts';
 
@@ -69,6 +70,14 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
     queryKey: ['listCollaborators', trip.id],
     queryFn: () => listCollaborators({ tripId: trip.id }),
   });
+
+  // Only who may edit the trip sees them, and they are not saved for offline use
+  const { data: invitations } = useQuery({
+    queryKey: ['listTripInvitations', trip.id],
+    queryFn: () => listTripInvitations(trip.id),
+    enabled: canEdit,
+  });
+  const pendingInvitations = (canEdit && invitations) || [];
 
   const { data: allTravellerProfiles } = useQuery({
     queryKey: ['traveller_profiles'],
@@ -218,10 +227,13 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
         </Cell>
 
         <Cell label={t('trip_collaborators', 'Collaborators')}>
-          {collaborators && collaborators.length > 0 ? (
+          {(collaborators && collaborators.length > 0) || pendingInvitations.length > 0 ? (
             <div className={classes.chips}>
-              {collaborators.map((person) => (
+              {(collaborators || []).map((person) => (
                 <CollaboratorButton key={person.id} user={person} trip={trip} onSave={() => refetch()} />
+              ))}
+              {pendingInvitations.map((invitation) => (
+                <PendingInvitationChip key={invitation.id} tripId={trip.id} invitation={invitation} />
               ))}
             </div>
           ) : (

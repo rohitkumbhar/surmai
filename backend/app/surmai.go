@@ -85,6 +85,8 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes := se.Router.Group("/api/surmai/trip/{tripId}")
 		tripRoutes.Bind(apis.RequireAuth(), middleware.RequireTripAccess())
 		tripRoutes.GET("/collaborators", R.GetTripCollaborators)
+		tripRoutes.GET("/invitations", R.ListTripInvitations)
+		tripRoutes.DELETE("/invitations/{invitationId}", R.CancelTripInvitation)
 		tripRoutes.GET("/expenses/summary", R.GetTripExpenseSummary)
 		tripRoutes.POST("/export", R.ExportTrip)
 		tripRoutes.POST("/calendar", R.GenerateIcsData)
@@ -189,6 +191,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 
 	app.OnRecordCreateRequest("invitations").BindFunc(hooks.CreateTripCollaborationInvitation)
 	app.OnRecordUpdateRequest("invitations").BindFunc(hooks.UpdateTripCollaborationInvitation)
+	app.OnRecordAfterDeleteSuccess("invitations").BindFunc(hooks.SettleDeletedInvitation)
 
 	app.OnRecordCreate("users").BindFunc(hooks.AssignTravellerProfileOnUserCreate)
 	app.OnRecordCreate("users").BindFunc(hooks.CreateNotificationsForNewUser)

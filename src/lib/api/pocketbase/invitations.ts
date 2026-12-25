@@ -1,7 +1,7 @@
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { withLocalDates } from '@src/lib/api/pocketbase/trips.ts';
 
-import type { Invitation } from '@src/types/invitations.ts';
+import type { Invitation, PendingInvitation } from '@src/types/invitations.ts';
 
 export const sendCollaborationInvitation = (email: string, message: string, tripId: string): Promise<Invitation> => {
   return pb.collection('invitations').create({
@@ -9,6 +9,15 @@ export const sendCollaborationInvitation = (email: string, message: string, trip
     message,
     trip: tripId,
   });
+};
+
+/** The invitations to a trip nobody has answered yet, for the people who plan it. */
+export const listTripInvitations = (tripId: string): Promise<PendingInvitation[]> => {
+  return pb.send(`/api/surmai/trip/${tripId}/invitations`, { method: 'GET' });
+};
+
+export const cancelTripInvitation = (tripId: string, invitationId: string): Promise<void> => {
+  return pb.send(`/api/surmai/trip/${tripId}/invitations/${invitationId}`, { method: 'DELETE' });
 };
 
 export const listInvitations = (): Promise<Invitation[]> => {

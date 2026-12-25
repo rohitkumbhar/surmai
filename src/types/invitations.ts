@@ -21,3 +21,11 @@ export type Invitation = Entity & {
   metadata: InvitationMetadata;
   trip: string;
 };
+
+/** An open invitation, as the people who plan the trip see it. */
+export type PendingInvitation = {
+  id: string;
+  recipientEmail: string;
+  senderName: string;
+  expiresOn: string;
+};

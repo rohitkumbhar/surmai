@@ -1,6 +1,6 @@
 import { ActionIcon, Anchor, Avatar, Badge, Button, Modal, Text, Tooltip } from '@mantine/core';
 import { openConfirmModal } from '@mantine/modals';
-import { IconFile, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,11 +11,12 @@ import { OtherIds } from '@src/components/traveller/OtherIds.tsx';
 import { PassportForm } from '@src/components/traveller/PassportForm.tsx';
 import { PassportLine } from '@src/components/traveller/PassportLine.tsx';
 import classes from '@src/components/traveller/Traveller.module.css';
-import { getAttachmentUrl, listAllTrips } from '@src/lib/api/index.ts';
+import { TravellerFiles } from '@src/components/traveller/TravellerFiles.tsx';
+import { listAllTrips } from '@src/lib/api/index.ts';
 import { useTripPhaseLabel } from '@src/lib/hooks/useTripPhaseLabel.ts';
 import { formatTripDates } from '@src/lib/tripPhase.ts';
 
-import type { TravellerPassport, TravellerProfile, Trip } from '@src/types/trips.ts';
+import type { TravellerPassport, TravellerProfile, TravellerProfileManager, Trip } from '@src/types/trips.ts';
 
 /** The trips a traveler is on, newest first, from the list the jump box also reads. */
 const TravellerTrips = ({ profile }: { profile: TravellerProfile }) => {
@@ -67,6 +68,7 @@ export const TravellerDetail = ({
   onEdit,
   onDelete,
   onSavePassports,
+  onRemoveManager,
 }: {
   profile: TravellerProfile;
   isYou?: boolean;
@@ -76,6 +78,8 @@ export const TravellerDetail = ({
   onDelete: () => void;
   /** Saves the profile's whole list of passports */
   onSavePassports: (passports: TravellerPassport[]) => Promise<unknown>;
+  /** Only for the profile's owner */
+  onRemoveManager?: (manager: TravellerProfileManager) => void;
 }) => {
   const { t } = useTranslation();
   const { isMobile, offline } = useSurmaiContext();
@@ -108,6 +112,23 @@ export const TravellerDetail = ({
       ),
       labels: { confirm: t('delete', 'Delete'), cancel: t('cancel', 'Cancel') },
       onConfirm: () => save(passports.filter((entry) => entry.id !== passport.id)),
+    });
+
+  const removeManager = (manager: TravellerProfileManager) =>
+    openConfirmModal({
+      title: t('remove_manager', 'Remove manager'),
+      confirmProps: { color: 'red' },
+      children: (
+        <Text size="sm">
+          {t(
+            'remove_manager_confirm',
+            '{{manager}} will no longer see or change {{name}}’s passports, IDs and files.',
+            { manager: manager.name || manager.email, name: profile.legalName }
+          )}
+        </Text>
+      ),
+      labels: { confirm: t('remove', 'Remove'), cancel: t('cancel', 'Cancel') },
+      onConfirm: () => onRemoveManager?.(manager),
     });
 
   return (
@@ -192,31 +213,37 @@ export const TravellerDetail = ({
       {(profile.attachments || []).length > 0 && (
         <section className={classes.section} aria-label={t('attachments', 'Attachments')}>
           <Text className={classes.label}>{t('attachments', 'Attachments')}</Text>
-          <div className={classes.files}>
-            {(profile.attachments || []).map((file) => (
-              <Anchor
-                key={file}
-                href={getAttachmentUrl(profile, file)}
-                target="_blank"
-                rel="noopener noreferrer"
-                size="sm"
-              >
-                <IconFile size={14} style={{ verticalAlign: '-2px', marginRight: 3 }} />
-                {file}
-              </Anchor>
-            ))}
-          </div>
+          <TravellerFiles profile={profile} />
         </section>
       )}
 
       {managers.length > 0 && (
         <section className={classes.section} aria-label={t('managers', 'Managers')}>
           <Text className={classes.label}>{t('managers', 'Managers')}</Text>
-          <Text size="sm">
-            {managers
-              .map((manager) => (manager.name ? `${manager.name} (${manager.email})` : manager.email))
-              .join(', ')}
-          </Text>
+          <ul className={classes.managers}>
+            {managers.map((manager) => (
+              <li key={manager.id}>
+                <Text size="sm" span>
+                  {manager.name ? `${manager.name} (${manager.email})` : manager.email}
+                </Text>
+                {onRemoveManager && !offline && (
+                  <Tooltip label={t('remove_manager', 'Remove manager')} openDelay={400}>
+                    <ActionIcon
+                      size="sm"
+                      variant="subtle"
+                      color="gray"
+                      aria-label={t('remove_manager_name', 'Remove {{name}} as a manager', {
+                        name: manager.name || manager.email,
+                      })}
+                      onClick={() => removeManager(manager)}
+                    >
+                      <IconX size={14} />
+                    </ActionIcon>
+                  </Tooltip>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

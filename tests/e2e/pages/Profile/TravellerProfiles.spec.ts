@@ -88,6 +88,73 @@ test.describe('Traveller profiles', () => {
     await expect(page.getByRole('heading', { name: `${legalName} renamed` })).toBeVisible();
   });
 
+  test('lets the owner take a manager off a profile, but not the manager', async ({
+    page,
+    user,
+    signIn,
+    api,
+    apiAs,
+  }) => {
+    const manager = await api.createUser(`${unique()}@example.com`);
+    const other = await api.createUser(`${unique()}@example.com`);
+    const legalName = `Shared ${unique()}`;
+    const profile = await api.createTravellerProfile(user, { legalName, managers: [manager.record.id, other.record.id] });
+    const managers = async () =>
+      (await apiAs(user).listRecords('traveller_profiles', { filter: `id="${profile.id}"` })).items[0].managers;
+
+    await signIn(page, manager);
+    await page.goto('/travellers');
+    const asManager = await openTraveller(page, legalName);
+    await expect(asManager.getByText(other.email)).toBeVisible();
+    await expect(asManager.getByRole('button', { name: /as a manager/ })).toHaveCount(0);
+
+    await signIn(page, user);
+    await page.goto('/travellers');
+    const row = await openTraveller(page, legalName);
+    await row.getByRole('button', { name: `Remove ${manager.email} as a manager` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(row.getByText(manager.email)).toHaveCount(0);
+    await expect(row.getByText(other.email)).toBeVisible();
+    expect(await managers()).toEqual([other.record.id]);
+  });
+
+  test('opens a file of a profile, from the profile and from a trip', async ({
+    page,
+    user,
+    signIn,
+    api,
+    createTrip,
+    request,
+  }) => {
+    const legalName = `Has a scan ${unique()}`;
+    const profile = await api.createTravellerProfile(user, { legalName });
+    const trip = await createTrip({ travellers: [profile.id as string] });
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4/v37fwAJ+wP9BUNFygAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    const uploaded = await request.patch(`/api/collections/traveller_profiles/records/${profile.id}`, {
+      headers: { Authorization: user.token },
+      multipart: { attachments: { name: 'passport.png', mimeType: 'image/png', buffer: png } },
+    });
+    expect(uploaded.ok()).toBe(true);
+    const picture = page.getByRole('dialog').getByRole('img', { name: /^passport/ });
+    const isLoaded = () => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+
+    await signIn(page, user);
+    await page.goto('/travellers');
+    await (await openTraveller(page, legalName)).getByRole('button', { name: /^passport.*png$/ }).click();
+    await expect.poll(isLoaded).toBe(true);
+
+    await page.goto(`/trips/${trip.id}`);
+    await page.getByRole('button', { name: new RegExp(legalName) }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^passport.*png$/ }).click();
+    await expect(picture).toBeVisible();
+    await expect.poll(isLoaded).toBe(true);
+    // On top of the profile it was opened from
+    await picture.click({ trial: true });
+  });
+
   test('deletes a profile once the deletion is confirmed', async ({ page, user, signIn, api, apiAs }) => {
     const legalName = `Doomed ${unique()}`;
     await api.createTravellerProfile(user, { legalName });
