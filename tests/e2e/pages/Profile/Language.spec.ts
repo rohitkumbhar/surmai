@@ -42,4 +42,29 @@ test.describe('Language', () => {
         .first()
     ).toBeVisible();
   });
+
+  test('choosing a language changes the calendars and shared labels without a reload', async ({
+    page,
+    user,
+    signIn,
+  }) => {
+    await signIn(page, user);
+    await page.goto('/profile#basic_info');
+    // On a first visit the app is drawn again once its offline copy is ready, which would hide a missing update
+    await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+    await page.reload();
+    await page.getByRole('combobox', { name: 'Preferred language' }).click();
+    await page.getByRole('option', { name: 'German (Germany)' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
+
+    await page.getByRole('link', { name: 'Sicherheit', exact: true }).click();
+    await expect(page.getByLabel('Passwort ein- oder ausblenden').first()).toBeVisible();
+
+    // The shortcut for a new trip, as opening its address would load the app again
+    await page.keyboard.press('n');
+    await expect(page).toHaveURL(/\/trips\/create$/);
+    await page.locator('button[data-dates-input]').first().click();
+    await expect(page.getByRole('columnheader', { name: 'Mo', exact: true }).first()).toBeVisible();
+  });
 });
