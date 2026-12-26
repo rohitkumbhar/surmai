@@ -23,7 +23,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
-    "sync-translations": "i18next-scanner --config i18next-scanner.config.json",
+    "sync-translations": "i18next-scanner --config i18next-scanner.config.cjs",
     "release": "release-it"
   },
   "dependencies": {
