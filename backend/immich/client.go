@@ -327,16 +327,6 @@ func (s Session) send(ctx context.Context, method, path string, body any) (*http
 		}
 		content = bytes.NewReader(encoded)
 	}
-	inAddress := s.Link.Kind == KindSlug && !ascii(s.Link.Secret)
-	if inAddress {
-		// Immich misreads other letters in a header. A name someone made up is
-		// in the address anyway whenever the link is opened in a browser.
-		separator := "?"
-		if strings.Contains(path, "?") {
-			separator = "&"
-		}
-		path += separator + "slug=" + url.QueryEscape(s.Link.Secret)
-	}
 	request, err := http.NewRequestWithContext(ctx, method, s.Server+path, content)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnreachable, plain(err))
@@ -347,8 +337,14 @@ func (s Session) send(ctx context.Context, method, path string, body any) (*http
 	switch {
 	case s.Link.Kind == KindKey:
 		request.Header.Set(keyHeader, s.Link.Secret)
-	case s.Link.Kind == KindSlug && !inAddress:
+	case s.Link.Kind == KindSlug && ascii(s.Link.Secret):
 		request.Header.Set(slugHeader, s.Link.Secret)
+	case s.Link.Kind == KindSlug:
+		// Immich misreads other letters in a header. A name someone made up is
+		// in the address anyway whenever the link is opened in a browser.
+		query := request.URL.Query()
+		query.Set("slug", s.Link.Secret)
+		request.URL.RawQuery = query.Encode()
 	}
 	useragent.Apply(request)
 
