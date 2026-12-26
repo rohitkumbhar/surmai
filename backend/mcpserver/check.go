@@ -24,6 +24,8 @@ const (
 	// Something that lasts a day or longer, such as a cruise or a city pass,
 	// is meant to have other things during it
 	longestSingleEvent = 24 * time.Hour
+	// people who set off later than this after midnight slept somewhere first
+	smallHours = 4 * time.Hour
 	// so that a trip with hundreds of bookings at one time, such as after a
 	// bad import, does not produce an enormous answer
 	maxOverlaps = 50
@@ -104,6 +106,26 @@ func isJourney(r *core.Record) bool {
 	return !slices.Contains([]string{"rental_car", "car_rental", "parking"}, r.GetString("type"))
 }
 
+// onBoard tells whether the night starting on a day is spent travelling, such
+// as on a red-eye, a sleeper train or a ferry, and needs no bed. The home page
+// has the same rule (nightOnBoard in src/lib/agenda.ts).
+func onBoard(r *core.Record, night time.Time) bool {
+	departs, arrives := r.GetDateTime("departureTime"), r.GetDateTime("arrivalTime")
+	if !isJourney(r) || departs.IsZero() || arrives.IsZero() {
+		return false
+	}
+	departure, arrival := localtime.Wall(departs.Time()), localtime.Wall(arrives.Time())
+	midnight := night.AddDate(0, 0, 1)
+	if departure.Before(midnight) {
+		// nobody sleeps in a car or on a bike for days: a longer drive has stops
+		firstNightOnly := slices.Contains([]string{"car", "bike"}, r.GetString("type"))
+		return !arrival.Before(midnight) && (!firstNightOnly || !departure.Before(night))
+	}
+	// leaving after midnight also takes up the night, unless it is only a short hop
+	smallHoursEnd := midnight.Add(smallHours)
+	return departure.Before(smallHoursEnd) && arrival.After(smallHoursEnd)
+}
+
 func (t *tripCheck) nights() []Finding {
 	if t.first.IsZero() || t.last.IsZero() {
 		return nil
@@ -115,12 +137,8 @@ func (t *tripCheck) nights() []Finding {
 				return true
 			}
 		}
-		// a night on a red-eye or a sleeper train needs no bed
-		for _, r := range t.contents.transportations {
-			departure, arrival := dayOf(r, "departureTime"), dayOf(r, "arrivalTime")
-			if isJourney(r) && !departure.IsZero() && !night.Before(departure) && night.Before(arrival) {
-				return true
-			}
+		if slices.ContainsFunc(t.contents.transportations, func(r *core.Record) bool { return onBoard(r, night) }) {
+			return true
 		}
 		return false
 	}

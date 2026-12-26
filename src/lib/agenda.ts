@@ -64,6 +64,29 @@ const event = (
 /** Tells a trip from one place to another from a car that is rented or parked, often for days. */
 const isJourney = ({ type }: Transportation) => type !== 'parking' && type !== 'rental_car';
 
+/** People who set off later than this in the morning slept somewhere first. */
+const SMALL_HOURS_END = 4;
+
+/**
+ * Whether the night starting on a day is spent travelling, such as on a
+ * red-eye, a sleeper train or a ferry, and needs no bed. The assistant's trip
+ * check has the same rule (onBoard in backend/mcpserver/check.go).
+ */
+const nightOnBoard = (entry: Transportation, night: Dayjs) => {
+  if (!isJourney(entry) || !entry.departureTime || !entry.arrivalTime) return false;
+  const departure = dayjs(entry.departureTime);
+  const arrival = dayjs(entry.arrivalTime);
+  const midnight = night.add(1, 'day').startOf('day');
+  if (departure.isBefore(midnight)) {
+    // Nobody sleeps in a car or on a bike for days: a longer drive has stops
+    const firstNightOnly = entry.type === 'car' || entry.type === 'bike';
+    return !arrival.isBefore(midnight) && (!firstNightOnly || departure.isSame(night, 'day'));
+  }
+  // Leaving after midnight also takes up the night, unless it is only a short hop
+  const smallHoursEnd = midnight.hour(SMALL_HOURS_END);
+  return departure.isBefore(smallHoursEnd) && arrival.isAfter(smallHoursEnd);
+};
+
 /** Every departure, check-in, check-out and activity of the trips, in time order. */
 export const buildAgenda = (entries: TripEntries[]): AgendaEvent[] => {
   const events: (AgendaEvent | undefined)[] = [];
@@ -162,14 +185,7 @@ export const tripTodos = (
       }
       gap = [];
     };
-    // A night spent travelling, on a red-eye or a sleeper train, needs no bed
-    const travelling = (night: Dayjs) =>
-      (transportations || []).some(
-        (entry) =>
-          isJourney(entry) &&
-          dayjs(entry.departureTime).isSame(night, 'day') &&
-          dayjs(entry.arrivalTime).isAfter(night.endOf('day'))
-      );
+    const travelling = (night: Dayjs) => (transportations || []).some((entry) => nightOnBoard(entry, night));
     for (const night of nights) {
       if (stayOnNight(lodgings, night) || travelling(night) || night.isBefore(now.startOf('day'))) {
         closeGap();
