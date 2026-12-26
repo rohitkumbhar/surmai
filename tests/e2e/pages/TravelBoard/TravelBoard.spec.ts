@@ -190,4 +190,32 @@ test.describe('Travel Board', () => {
     await expect(list.getByRole('listitem').last()).toBeInViewport();
     await expect(list.getByRole('heading', { name: 'Countries' })).toBeInViewport();
   });
+
+  test('scrolls the page with the mouse wheel over any panel', async ({ page, user, createTrip, signIn }) => {
+    await createTrip({
+      name: 'Spring break',
+      startDate: thisYearAt(3, 1, 0),
+      endDate: thisYearAt(3, 5, 0),
+      destinations: [{ id: 'pl-1', name: 'Paris', countryName: 'France', latitude: '48.8566', longitude: '2.3522' }],
+    });
+
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await signIn(page, user);
+    await page.goto(`/travel-board?year=${currentYear}`);
+    await expect(page.getByRole('list', { name: 'Countries' }).getByRole('listitem')).toHaveCount(1);
+
+    const scrolled = () => page.evaluate(() => window.scrollY);
+    for (const name of ['Where you went', 'Countries', 'Days away each month', `Trips in ${currentYear}`]) {
+      const panel = page.getByRole('region', { name, exact: true }).first();
+      await panel.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const before = await scrolled();
+      const box = (await panel.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      // away from the end of the page the panel is nearer to
+      const up = before > 0;
+      await page.mouse.wheel(0, up ? -100 : 100);
+      const moved = expect.poll(scrolled, { message: `the wheel over "${name}"`, timeout: 3_000 });
+      await (up ? moved.toBeLessThan(before) : moved.toBeGreaterThan(before));
+    }
+  });
 });
