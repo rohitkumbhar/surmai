@@ -74,7 +74,6 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
   border-radius: 0 0 var(--mantine-radius-lg) var(--mantine-radius-lg);
 
   &:focus-visible {
