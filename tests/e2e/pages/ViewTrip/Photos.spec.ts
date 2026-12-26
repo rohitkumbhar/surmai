@@ -298,6 +298,32 @@ test.describe('Trip photos', () => {
     expect(wide).toBeLessThanOrEqual(0);
   });
 
+  // Everything on the page grows with it, the photos as well
+  for (const size of ['standard', 'large', 'larger']) {
+    test(`says how many photos do not fit, with ${size} text`, async ({ page, user, createTrip, signIn }) => {
+      const trip = await createTrip({ startDate: isoDay(1), endDate: isoDay(2) });
+      const album = await immichAlbum(page, 'Many', photosOf(1, 40));
+      await signIn(page, user);
+      await page.addInitScript((value) => localStorage.setItem('surmai-text-size', value), size);
+      await page.goto(`/trips/${trip.id}#itinerary`);
+      await addAlbum(page, album.link);
+      await page.keyboard.press('Escape');
+
+      const day = page.getByRole('group', { name: /^Photos of/ });
+      for (const width of [1920, 1280, 1100, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        const more = day.getByRole('button', { name: /more photos$/ });
+        // All of it, which the edge of the row would cut off
+        await expect(more).toBeInViewport({ ratio: 0.99 });
+        await expect
+          .poll(
+            async () => (await day.getByRole('button', { name: /^Photo,/ }).count()) + Number(await more.innerText())
+          )
+          .toBe(40);
+      }
+    });
+  }
+
   test('nothing about photos shows while they are off', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip({ startDate: isoDay(-10), endDate: isoDay(-3) });
     // For this page only: other tests need them on
