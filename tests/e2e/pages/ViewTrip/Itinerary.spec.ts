@@ -85,9 +85,7 @@ test.describe('Trip itinerary', () => {
     for (const day of [1, 2, 6, 8]) {
       await expect(page.getByRole('heading', { name: heading(day) })).toBeAttached();
     }
-    await expect(
-      page.getByRole('region', { name: heading(2) }).getByText('Nothing planned')
-    ).toBeVisible();
+    await expect(page.getByRole('region', { name: heading(2) }).getByText('Nothing planned')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show Next Day' })).toHaveCount(0);
   });
 
@@ -112,6 +110,29 @@ test.describe('Trip itinerary', () => {
     await expect(page.getByRole('heading', { name: heading(18) })).toBeInViewport();
     await expect(page.getByRole('heading', { name: heading(18) })).toBeFocused();
     await expect(page.getByText('Far day activity')).toBeInViewport();
+  });
+
+  test('a day in the middle of a journey says so', async ({ page, user, createTrip, signIn, api }) => {
+    const trip = await createTrip({ startDate: isoDay(1), endDate: isoDay(3) });
+    await api.createRecord('transportations', {
+      trip: trip.id,
+      type: 'train',
+      origin: 'Seattle',
+      destination: 'Chicago',
+      // The time on the clock there, as Surmai keeps it
+      departureTime: `${isoDay(1).slice(0, 10)} 16:00:00.000Z`,
+      arrivalTime: `${isoDay(3).slice(0, 10)} 08:00:00.000Z`,
+      metadata: { provider: 'Amtrak' },
+    });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await new ViewTripPage(page).switchToTab('Itinerary');
+
+    const days = page.locator('section').filter({ has: page.getByText(/^Day \d$/) });
+    await expect(days).toHaveCount(3);
+    for (const [index, time] of ['4:00 PM', 'All day', '8:00 AM'].entries()) {
+      await expect(days.nth(index)).toContainText(new RegExp(`${time}\\s*Seattle to Chicago`));
+    }
   });
 
   test('shows a stay on both the day it starts and the day it ends', async ({

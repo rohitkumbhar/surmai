@@ -689,6 +689,7 @@
   "invited": "Invited",
   "invited_until": "Invited · expires {{date}}",
   "itinerary": "Itinerary",
+  "itinerary_all_day": "All day",
   "itinerary_arrives": "arrives {{time}}",
   "itinerary_daily": "Daily Itinerary",
   "itinerary_days": "Days",

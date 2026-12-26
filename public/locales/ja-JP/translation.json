@@ -667,6 +667,7 @@
     "invited": "招待済み",
     "invited_until": "招待済み · {{date}}まで有効",
     "itinerary": "旅程",
+    "itinerary_all_day": "終日",
     "itinerary_arrives": "{{time}}到着",
     "itinerary_daily": "日々の旅程",
     "itinerary_days": "日程",

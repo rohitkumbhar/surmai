@@ -690,6 +690,7 @@
     "invited": "Eingeladen",
     "invited_until": "Eingeladen · läuft am {{date}} ab",
     "itinerary": "Reiseplan",
+    "itinerary_all_day": "Ganztägig",
     "itinerary_arrives": "Ankunft {{time}}",
     "itinerary_daily": "Tagesprogramm",
     "itinerary_days": "Tage",

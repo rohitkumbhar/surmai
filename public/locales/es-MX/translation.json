@@ -720,6 +720,7 @@
     "invited": "Invitación enviada",
     "invited_until": "Invitación enviada · vence el {{date}}",
     "itinerary": "Itinerario",
+    "itinerary_all_day": "Todo el día",
     "itinerary_arrives": "llega a las {{time}}",
     "itinerary_daily": "Itinerario Diario",
     "itinerary_days": "Días",

@@ -743,6 +743,7 @@
     "invited": "Pozván(a)",
     "invited_until": "Pozvánka odeslána · platí do {{date}}",
     "itinerary": "Itinerář",
+    "itinerary_all_day": "Celý den",
     "itinerary_arrives": "příjezd {{time}}",
     "itinerary_daily": "Denní itinerář",
     "itinerary_days": "Dny",
