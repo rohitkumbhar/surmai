@@ -8,6 +8,7 @@ import (
 	"backend/middleware"
 	"backend/notices"
 	"backend/passports"
+	"backend/photos"
 	R "backend/routes"
 	"backend/timezones"
 	"backend/travellers"
@@ -56,6 +57,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		adminRoutes.POST("/travellers/merge", R.MergeTravellers)
 		adminRoutes.GET("/travellers/{id}/deletion", R.PreviewTravellerDeletion)
 		adminRoutes.DELETE("/travellers/{id}", R.DeleteTraveller)
+		adminRoutes.POST("/immich/check", R.CheckImmichServer)
 
 		assistantRoutes := se.Router.Group("/api/surmai/assistant")
 		assistantRoutes.Bind(apis.RequireSuperuserAuth())
@@ -100,6 +102,11 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/sync", R.SyncTrip).
 			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 		tripRoutes.POST("/explore-places", R.ExplorePlaces)
+		// Albums are listed and removed through their collection
+		tripRoutes.POST("/albums/check", R.CheckTripAlbum)
+		tripRoutes.POST("/albums", R.AddTripAlbum)
+		tripRoutes.GET("/photos", R.ListTripPhotos)
+		tripRoutes.GET("/albums/{albumId}/photos/{photoId}/{size}", R.GetTripPhoto)
 
 		// MCP server, for connecting an AI assistant to the user's trips. It
 		// authenticates with personal access tokens rather than sessions, and
@@ -209,6 +216,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordUpdateRequest("traveller_profiles").BindFunc(hooks.RestrictManagersUpdate)
 	app.OnRecordEnrich("traveller_profiles").BindFunc(hooks.EnrichTravellerProfileManagers)
 	passports.BindHooks(app)
+	photos.BindHooks(app)
 	travellers.BindHooks(app)
 }
 
