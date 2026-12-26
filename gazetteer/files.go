@@ -39,7 +39,8 @@ func files(folder string) http.Handler {
 			return
 		}
 
-		file, err := os.Open(filepath.Join(folder, filepath.FromSlash(asked)))
+		// Refuses whatever is not in the folder, also through a link
+		file, err := os.OpenInRoot(folder, filepath.FromSlash(strings.TrimPrefix(asked, "/")))
 		if err != nil {
 			w.Header().Del("Cache-Control")
 			http.NotFound(w, r)

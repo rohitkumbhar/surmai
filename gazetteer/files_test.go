@@ -56,3 +56,26 @@ func TestFiles(t *testing.T) {
 		t.Errorf("asking again = %d, want 304", got.Code)
 	}
 }
+
+// The names that can be asked for are checked first. This is the lock behind
+// that: a file with a proper name still has to be in the folder.
+func TestFilesDoesNotLeaveTheFolder(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(outside, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	folder := t.TempDir()
+	const square = "v1/squares/48.5_2.0.28b11d987c6c.json.gz"
+	if err := os.MkdirAll(filepath.Join(folder, "v1", "squares"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(folder, square)); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+
+	recorder := httptest.NewRecorder()
+	files(folder).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/"+square, nil))
+	if recorder.Code != http.StatusNotFound {
+		t.Errorf("a link to a file elsewhere = %d %q, want 404", recorder.Code, recorder.Body.String())
+	}
+}
