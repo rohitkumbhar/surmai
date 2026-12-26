@@ -32,8 +32,10 @@ type Builder struct {
 
 	// RetryWait is how long to wait before going on with a download.
 	RetryWait time.Duration
-	// Now is the time, and Features gives the features of an area. Tests set them.
+	// Now is the time, Dated is how recent the data of an area is, and Features
+	// gives its features. Tests set them.
 	Now      func() time.Time
+	Dated    func(ctx context.Context, area string) (time.Time, error)
 	Features func(ctx context.Context, area string, wanted osm.Set, use func(io.Reader) error) error
 }
 
@@ -55,11 +57,15 @@ func (b *Builder) work() string {
 // state is what a run leaves for the next one.
 type state struct {
 	Finished time.Time `json:"finished"`
+	// Data is how recent the OpenStreetMap data was. It is zero when that is not
+	// known, as Bytes is in what older versions left.
+	Data time.Time `json:"data"`
 	// Made says what the files were made of: with other areas or tags they are
 	// due at once, and may differ as much as they like.
 	Made    string `json:"made"`
 	Squares int    `json:"squares"`
 	Pois    int    `json:"pois"`
+	Bytes   int64  `json:"bytes"`
 	// Retired are the files that were replaced, and when.
 	Retired map[string]time.Time `json:"retired"`
 }
@@ -126,7 +132,7 @@ func (b *Builder) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := b.publish(pieces, wanted, covered, partial)
+	result, err := b.publish(pieces, wanted, covered, partial, b.dataFrom(ctx))
 	if err != nil {
 		return err
 	}

@@ -43,7 +43,8 @@ volumes:
   gazetteer_data:
 ```
 
-It makes the files when it starts and then on schedule, and serves them on port 8080 the whole time.
+It makes the files when it starts and then on schedule, and serves them on port 8080 the whole time. The page at `/` says
+how recent the map data is, when the files were made, and how many there are.
 [Development](#development) says how to start one from this repository.
 
 | Variable               | Default       |                                                                                                                       |

@@ -81,6 +81,9 @@ func run(ctx context.Context, command string, log *slog.Logger) error {
 		if err := build.CheckAreas(builder.Areas); err != nil {
 			return fmt.Errorf("GAZETTEER_AREAS: %w", err)
 		}
+		if err := builder.WritePage(); err != nil {
+			log.Warn("could not write the page", "error", err)
+		}
 		go keepUp(ctx, builder, every, log)
 		return serve(ctx, listen, builder.Public(), log)
 	default:

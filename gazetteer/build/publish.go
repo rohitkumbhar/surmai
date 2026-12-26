@@ -25,7 +25,7 @@ type published struct {
 // publish writes the files of the squares that changed, then the index, and
 // last deletes what was replaced long ago. In that order an index never names a
 // file that is not there.
-func (b *Builder) publish(pieces *splitter, wanted osm.Set, covered, partial map[squares.Square]bool) (published, error) {
+func (b *Builder) publish(pieces *splitter, wanted osm.Set, covered, partial map[squares.Square]bool, data time.Time) (published, error) {
 	var result published
 	now := b.Now().UTC()
 	last := b.readState()
@@ -81,21 +81,23 @@ func (b *Builder) publish(pieces *splitter, wanted osm.Set, covered, partial map
 	if err := writeFile(filepath.Join(b.Public(), squares.IndexPath), content); err != nil {
 		return result, err
 	}
-	if err := writeFile(filepath.Join(b.Public(), "index.html"), []byte(credit)); err != nil {
-		return result, err
-	}
 
 	result.deleted, err = b.clean(folder, index, last.Retired, now)
 	if err != nil {
 		return result, err
 	}
-	next, err := json.MarshalIndent(state{
-		Finished: now, Made: b.made(), Squares: result.squares, Pois: result.pois, Retired: last.Retired,
-	}, "", "  ")
+	next := state{
+		Finished: now, Data: data, Made: b.made(),
+		Squares: result.squares, Pois: result.pois, Bytes: result.bytes, Retired: last.Retired,
+	}
+	if err := b.writePage(next); err != nil {
+		return result, err
+	}
+	content, err = json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return result, err
 	}
-	return result, writeFile(b.statePath(), next)
+	return result, writeFile(b.statePath(), content)
 }
 
 // clean notes the files the index no longer names, and deletes those that were
@@ -153,17 +155,3 @@ func writeFile(path string, content []byte) error {
 	}
 	return os.Rename(temporary, path)
 }
-
-const credit = `<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Gazetteer</title>
-<body style="font-family: sans-serif; max-width: 40em; margin: 3em auto; padding: 0 1em; line-height: 1.6">
-<h1>Gazetteer</h1>
-<p>Points of interest for the destination explorer of
-<a href="https://github.com/rohitkumbhar/surmai">Surmai</a>, one file for each square of the map.
-To use it, enter this address in Surmai under Site Settings → Destination explorer.</p>
-<p>The data is © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, available under the
-<a href="https://opendatacommons.org/licenses/odbl/">Open Database License</a>.</p>
-`

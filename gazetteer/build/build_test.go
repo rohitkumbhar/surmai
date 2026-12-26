@@ -115,6 +115,62 @@ func TestRun(t *testing.T) {
 	}
 }
 
+func TestThePageSaysWhatIsPublished(t *testing.T) {
+	w := newWorld(t, louvre, cafe, duomo)
+	w.Areas = []string{"europe/france", "europe/italy"}
+	w.Dated = func(_ context.Context, area string) (time.Time, error) {
+		if area == "europe/italy" {
+			return time.Date(2026, 11, 28, 20, 21, 0, 0, time.UTC), nil
+		}
+		return time.Date(2026, 11, 30, 20, 21, 0, 0, time.UTC), nil
+	}
+	page := func() string {
+		content, err := os.ReadFile(filepath.Join(w.Public(), "index.html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(content)
+	}
+	if err := w.WritePage(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(w.Public(), "index.html")); err == nil {
+		t.Error("there is a page before anything is published")
+	}
+
+	outlines := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(poly))
+	}))
+	defer outlines.Close()
+	w.ExtractsURL = outlines.URL
+	w.run(t)
+	for _, want := range []string{
+		"28 November 2026, 20:21 UTC", "1 December 2026, 00:00 UTC", "<dd>3</dd>", "<dd>2, 0.1 MB</dd>",
+		"europe/france, europe/italy", `href="v1/index.json.gz"`, "OpenStreetMap contributors",
+	} {
+		if !strings.Contains(page(), want) {
+			t.Errorf("the page does not say %q:\n%s", want, page())
+		}
+	}
+
+	// What an older version left has neither the size nor the date of the data
+	old := `{"finished":"2026-12-24T10:00:00Z","made":"planet amenity=bar,amenity=cafe","squares":53012,"pois":6400123}`
+	if err := os.WriteFile(w.statePath(), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.WritePage(); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"24 December 2026, 10:00 UTC", "<dd>6,400,123</dd>", "<dd>53,012</dd>", "<dd>planet</dd>"} {
+		if !strings.Contains(page(), want) {
+			t.Errorf("the page does not say %q:\n%s", want, page())
+		}
+	}
+	if strings.Contains(page(), "Map data from") {
+		t.Error("the page has a date for the data that nobody knows")
+	}
+}
+
 func TestReplacedFilesStayForAMonth(t *testing.T) {
 	w := newWorld(t, louvre, cafe, duomo)
 	first := w.run(t)
