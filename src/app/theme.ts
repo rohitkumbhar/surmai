@@ -229,6 +229,13 @@ export const buildTheme = (requestedColor: string = 'blueGray') => {
       Input: Input.extend({ classNames: { wrapper: classes.inputWrapper, input: classes.input } }),
       Checkbox: Checkbox.extend({ classNames: { input: classes.check } }),
       Radio: Radio.extend({ classNames: { radio: classes.check } }),
+      PasswordInput: {
+        defaultProps: {
+          visibilityToggleButtonProps: {
+            'aria-label': i18n.t('toggle_password_visibility', 'Toggle password visibility'),
+          },
+        },
+      },
       InputClearButton: { defaultProps: { 'aria-label': i18n.t('clear', 'Clear') } },
       InputWrapper: InputWrapper.extend({
         classNames: { label: classes.inputLabel, description: classes.inputDescription },

@@ -227,7 +227,7 @@ export const FlightForm = ({
               {...form.getInputProps('departureTime')}
               data-testid={'departure-time'}
               submitButtonProps={{
-                'aria-label': 'Submit Date',
+                'aria-label': t('submit_date', 'Submit Date'),
               }}
               timePickerProps={{
                 format: getTimePickerFormat(user)
@@ -259,7 +259,7 @@ export const FlightForm = ({
               {...form.getInputProps('arrivalTime')}
               data-testid={'arrival-time'}
               submitButtonProps={{
-                'aria-label': 'Submit Date',
+                'aria-label': t('submit_date', 'Submit Date'),
               }}
               timePickerProps={{
                 format: getTimePickerFormat(user)

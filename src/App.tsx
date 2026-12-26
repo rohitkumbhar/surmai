@@ -149,8 +149,10 @@ function App() {
             {demoMode && (
               <Alert variant="light" title={t('demo_instance', 'Demo Instance')} icon={<IconInfoCircle />} mb="sm">
                 <Text>
-                  This is a demo instance which gets resets every hour. If you end up creating a trip that you would
-                  want to keep, please export it for your record.
+                  {t(
+                    'demo_instance_info',
+                    'This is a demo instance which gets reset every hour. If you end up creating a trip that you would want to keep, please export it for your record.'
+                  )}
                 </Text>
               </Alert>
             )}

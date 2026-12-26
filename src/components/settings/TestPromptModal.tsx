@@ -40,7 +40,7 @@ export const TestPromptModal = () => {
           }}
           mt="md"
         >
-          Submit
+          {t('submit', 'Submit')}
         </Button>
       </Group>
     </Stack>

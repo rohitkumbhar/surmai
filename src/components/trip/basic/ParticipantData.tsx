@@ -9,6 +9,7 @@ import { updateTrip } from '@src/lib/api';
 import type { Participant, Trip } from '@src/types/trips.ts';
 
 const ParticipantButton = forwardRef<HTMLDivElement, { name: string; email?: string }>((props, ref) => {
+  const { t } = useTranslation();
   const { name, email } = props;
   return (
     <div ref={ref}>
@@ -20,7 +21,7 @@ const ParticipantButton = forwardRef<HTMLDivElement, { name: string; email?: str
               {name}
             </Text>
             <Text fz="xs" c="dimmed">
-              {email || 'No e-mail'}
+              {email || t('no_email', 'No e-mail')}
             </Text>
           </div>
           <IconChevronDown stroke={1} />

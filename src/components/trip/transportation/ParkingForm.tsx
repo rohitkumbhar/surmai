@@ -182,7 +182,7 @@ export const ParkingForm = ({
             maxDate={dayjs(trip.endDate).endOf('day').toDate()}
             data-testid={'parking-start-date'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)
@@ -205,7 +205,7 @@ export const ParkingForm = ({
             maxDate={dayjs(trip.endDate).endOf('day').toDate()}
             data-testid={'parking-end-date'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)

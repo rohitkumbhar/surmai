@@ -130,7 +130,7 @@ export const AirlineSelect = ({
       </Combobox.Target>
       <Combobox.Dropdown>
         <Combobox.Options>
-          {loading && <Combobox.Empty>Loading....</Combobox.Empty>}
+          {loading && <Combobox.Empty>{t('loading', 'Loading')}…</Combobox.Empty>}
           {!loading && options.length > 0 && options}
           {!loading && options.length === 0 && search != '' && (
             <Combobox.Option value={'create_new'} key={'create_new'}>
@@ -138,7 +138,9 @@ export const AirlineSelect = ({
                 <Text size={'md'} fw={400}>
                   {search}
                 </Text>
-                <Text size={'xs'} c={'dimmed'}>{`Create New Entry`}</Text>
+                <Text size={'xs'} c={'dimmed'}>
+                  {t('create_new_entry', 'Create New Entry')}
+                </Text>
               </Group>
             </Combobox.Option>
           )}

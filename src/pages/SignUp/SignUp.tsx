@@ -90,7 +90,7 @@ export const SignUp = () => {
         {apiError && (
           <Alert
             withCloseButton
-            closeButtonLabel={'Dismiss'}
+            closeButtonLabel={t('dismiss', 'Dismiss')}
             title={t('account_creation_failed', 'Unable to create an account')}
             onClose={() => setApiError(undefined)}
           >

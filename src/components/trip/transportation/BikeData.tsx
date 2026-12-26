@@ -143,7 +143,7 @@ export const BikeData = ({
         opened={opened}
         size={'xl'}
         fullScreen={isMobile}
-        title={t('transportation_edit_' + transportation.type, 'Edit Transportation')}
+        title={t('transportation_edit_' + transportation.type, t('edit_transportation', 'Edit Transportation'))}
         onClose={close}
       >
         <BikeForm

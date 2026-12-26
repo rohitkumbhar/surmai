@@ -121,7 +121,7 @@ export function PlaceMultiSelect({ propName, form }: { propName: string; form: U
         </Combobox.Target>
         <Combobox.Dropdown ref={dropdownRef}>
           <Combobox.Options mah={300} style={{ overflowY: 'auto' }}>
-            {loading && <Combobox.Empty>Loading....</Combobox.Empty>}
+            {loading && <Combobox.Empty>{t('loading', 'Loading')}…</Combobox.Empty>}
             {!loading && (
               <Combobox.Option value={'create_new'} key={'create_new'}>
                 <Group gap={'xs'}>

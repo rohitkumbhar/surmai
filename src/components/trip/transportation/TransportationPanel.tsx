@@ -110,7 +110,9 @@ export const TransportationPanel = ({
         opened={formOpened}
         fullScreen={isMobile}
         size="xl"
-        title={`${t('transportation_add_new', 'Add new')} ${t(newTransportationType, '{{ type }}', { type: newTransportationType })}`}
+        title={t('transportation_add_type', 'Add new {{type}}', {
+          type: t(`transportation_${newTransportationType}`, newTransportationType),
+        })}
         onClose={() => {
           closeForm();
         }}

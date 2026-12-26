@@ -252,8 +252,10 @@ export const SignIn = () => {
               {demoMode && (
                 <Stack mt={'md'} gap={0}>
                   <Alert>
-                    <Text size={'sm'}>Demo User: demo@surmai.app</Text>
-                    <Text size={'sm'}>Demo Password: vi#c8Euuf16idhbG</Text>
+                    <Text size={'sm'}>{t('demo_user', 'Demo User: {{email}}', { email: 'demo@surmai.app' })}</Text>
+                    <Text size={'sm'}>
+                      {t('demo_password', 'Demo Password: {{password}}', { password: 'vi#c8Euuf16idhbG' })}
+                    </Text>
                   </Alert>
                 </Stack>
               )}

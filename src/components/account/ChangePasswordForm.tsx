@@ -29,7 +29,7 @@ export const ChangePasswordForm = () => {
     },
     validate: {
       newPasswordConfirm: (value, values) => {
-        return values.newPassword !== value ? 'Passwords do not match' : null;
+        return values.newPassword !== value ? t('password_dont_match', 'Passwords do not match') : null;
       },
     },
   });

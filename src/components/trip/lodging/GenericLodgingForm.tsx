@@ -163,7 +163,7 @@ export const GenericLodgingForm = ({
             {...form.getInputProps('startDate')}
             data-testid={'lodging-start-date'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)
@@ -186,7 +186,7 @@ export const GenericLodgingForm = ({
             {...form.getInputProps('endDate')}
             data-testid={'lodging-end-date'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)

@@ -236,7 +236,7 @@ export const ExpenseFormModal = ({
               currencyCodeKey={form.key('currency')}
               currencyCodeProps={form.getInputProps('currency')}
               label={t('amount', 'Amount')}
-              description="Value"
+              description={t('expense_amount_desc', 'Value')}
             />
           </Grid.Col>
           <Grid.Col span={12}>

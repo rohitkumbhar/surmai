@@ -21,7 +21,7 @@ export const Datasets = () => {
 
   const cityLoadConfirmationModal = () =>
     modals.openConfirmModal({
-      title: 'Loading Places Dataset',
+      title: t('load_places_title', 'Loading Places Dataset'),
       children: (
         <Text size="sm">
           {t(
@@ -30,7 +30,7 @@ export const Datasets = () => {
           )}
         </Text>
       ),
-      labels: { confirm: 'Confirm', cancel: 'Cancel' },
+      labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
       onCancel: () => {},
       onConfirm: () => {
         const notificationId = showLoadingNotification({
@@ -49,7 +49,7 @@ export const Datasets = () => {
 
   const airportsLoadConfirmationModal = () =>
     modals.openConfirmModal({
-      title: 'Loading Airports Dataset',
+      title: t('load_airports_title', 'Loading Airports Dataset'),
       children: (
         <Text size="sm">
           {t(
@@ -58,7 +58,7 @@ export const Datasets = () => {
           )}
         </Text>
       ),
-      labels: { confirm: 'Confirm', cancel: 'Cancel' },
+      labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
       onCancel: () => {},
       onConfirm: () => {
         const notificationId = showLoadingNotification({
@@ -78,7 +78,7 @@ export const Datasets = () => {
 
   const airlinesLoadConfirmationModal = () =>
     modals.openConfirmModal({
-      title: 'Loading Airlines Dataset',
+      title: t('load_airlines_title', 'Loading Airlines Dataset'),
       children: (
         <Text size="sm">
           {t(
@@ -87,7 +87,7 @@ export const Datasets = () => {
           )}
         </Text>
       ),
-      labels: { confirm: 'Confirm', cancel: 'Cancel' },
+      labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
       onCancel: () => {},
       onConfirm: () => {
         const notificationId = showLoadingNotification({
