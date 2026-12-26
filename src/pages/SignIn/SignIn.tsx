@@ -173,7 +173,7 @@ export const SignIn = () => {
       </Modal>
       <AuthCard title={t('welcome_to_surmai', 'Welcome to Surmai')}>
         {apiError && (
-          <Notification withBorder color="red" title="Unable to sign in" onClose={() => setApiError(undefined)}>
+          <Notification withBorder color="red" title={t('unable_to_sign_in', 'Unable to sign in')} onClose={() => setApiError(undefined)}>
             {apiError}
           </Notification>
         )}

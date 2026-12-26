@@ -110,7 +110,7 @@ export const AirportSelect = ({
                     inputRef.current.value = '';
                   }
                 }}
-                aria-label="Clear value"
+                aria-label={t('clear_value', 'Clear value')}
               />
             ) : propName === 'destination' ? (
               <IconPlaneArrival size={15} />

@@ -149,7 +149,7 @@ export const UserList = () => {
             });
           }}
         >
-          Invite User
+          {t('invite_user', 'Invite User')}
         </Button>
       </Group>
 

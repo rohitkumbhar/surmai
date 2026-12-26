@@ -132,7 +132,7 @@ const NotesEditor = ({ notes, onSave }: { notes: string; onSave: (content: strin
           </RichTextEditor.ControlsGroup>
         </RichTextEditor.Toolbar>
 
-        <RichTextEditor.Content className={styles.tiptap} aria-label="Notes" />
+        <RichTextEditor.Content className={styles.tiptap} aria-label={t('trip_notes', 'Notes')} />
       </RichTextEditor>
       <Group justify={'flex-end'}>
         <Button

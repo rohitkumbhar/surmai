@@ -107,7 +107,7 @@ export const AirlineSelect = ({
                     inputRef.current.value = '';
                   }
                 }}
-                aria-label="Clear value"
+                aria-label={t('clear_value', 'Clear value')}
               />
             ) : (
               <IconPlane size={15} />

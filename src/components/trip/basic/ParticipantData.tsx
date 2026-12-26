@@ -2,6 +2,7 @@ import { Avatar, Box, Group, Paper, Popover, Text, TextInput } from '@mantine/co
 import { useForm } from '@mantine/form';
 import { IconChevronDown } from '@tabler/icons-react';
 import { forwardRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { updateTrip } from '@src/lib/api';
 
@@ -40,6 +41,7 @@ export const ParticipantData = ({
   index: number;
   refetch: () => void;
 }) => {
+  const { t } = useTranslation();
   const { name, email } = participant;
   const [participantEmail, setParticipantEmail] = useState<string | undefined>(participant.email);
 
@@ -86,7 +88,7 @@ export const ParticipantData = ({
         <form onSubmit={form.onSubmit(handleSubmit)}>
           <TextInput
             type={'email'}
-            label="Email"
+            label={t('email', 'Email')}
             size="sm"
             mt="xs"
             key={form.key('email')}
