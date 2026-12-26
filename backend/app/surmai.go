@@ -8,6 +8,7 @@ import (
 	"backend/middleware"
 	"backend/notices"
 	"backend/passports"
+	"backend/pois"
 	R "backend/routes"
 	"backend/timezones"
 	"backend/travellers"
@@ -51,6 +52,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		adminRoutes.POST("/datasets", func(e *core.RequestEvent) error {
 			return R.LoadDataset(e, surmai.TimezoneFinder)
 		})
+		adminRoutes.GET("/places-explorer", R.PlacesExplorerStatus)
 		adminRoutes.GET("/travellers", R.ListTravellers)
 		adminRoutes.POST("/travellers/merge/preview", R.PreviewTravellerMerge)
 		adminRoutes.POST("/travellers/merge", R.MergeTravellers)
@@ -210,6 +212,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordEnrich("traveller_profiles").BindFunc(hooks.EnrichTravellerProfileManagers)
 	passports.BindHooks(app)
 	travellers.BindHooks(app)
+	pois.BindHooks(app)
 }
 
 func (surmai *SurmaiApp) StartJobs() {
@@ -219,6 +222,18 @@ func (surmai *SurmaiApp) StartJobs() {
 	surmai.startEmailSyncJob()
 	surmai.startCleanupExpiredContentJob()
 	surmai.startFollowFlightsJob()
+	surmai.startPlacesExplorerJob()
+}
+
+// startPlacesExplorerJob keeps the places around the destinations of trips
+// there and up to date, while the destination explorer is on.
+func (surmai *SurmaiApp) startPlacesExplorerJob() {
+	surmai.Pb.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		if err := pois.Start(se.App); err != nil {
+			se.App.Logger().Error("Could not prepare the places of the explorer", "error", err)
+		}
+		return se.Next()
+	})
 }
 
 // startFollowFlightsJob tells people about changes to their flights, once an

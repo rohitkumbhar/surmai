@@ -1,38 +1,21 @@
 package routes
 
 import (
-	"backend/cache"
 	"backend/explore"
+	"backend/pois"
 	"backend/settings"
 	bt "backend/types"
-	"backend/useragent"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
-	"net/url"
-	"strconv"
-	"strings"
+	"slices"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-const (
-	exploreCacheDuration = 30 * time.Minute
-	maxExploreRequest    = 4 << 10
-	maxOverpassResponse  = 16 << 20
-
-	// ExploreSearchesPerMinute is how many searches one user can have sent to
-	// the Overpass server in a minute. Public servers block a sender that asks
-	// too much, and to them every search comes from this one server. Searches
-	// answered from the cache do not count. The explorer sends one for each
-	// category, so this is about fifteen full searches.
-	ExploreSearchesPerMinute = 60
-)
-
-// Public Overpass servers queue queries when busy, so allow for the wait as
-// well as the query's own time limit.
-var overpassClient = &http.Client{Timeout: (explore.QueryTimeoutSeconds + 35) * time.Second}
+const maxExploreRequest = 4 << 10
 
 type explorePlacesRequest struct {
 	// DestinationId names one of the trip's destinations to search around.
@@ -42,12 +25,14 @@ type explorePlacesRequest struct {
 	Longitude     *float64 `json:"longitude"`
 	Radius        int      `json:"radius"`
 	Categories    []string `json:"categories"`
-	Name          string   `json:"name"`
+	// Kinds narrows the categories, such as to museums.
+	Kinds []string `json:"kinds"`
+	Name  string   `json:"name"`
 }
 
-// ExplorePlaces finds things to do around a trip destination or a point, using
-// the Overpass endpoint the administrator configured. The query is built here
-// from a fixed set of categories, never taken from the request.
+// ExplorePlaces finds things to do around a trip destination or a point, among
+// the places this server keeps. What is not there yet is fetched meanwhile, and
+// the answer says so.
 func ExplorePlaces(e *core.RequestEvent) error {
 	config := settings.FetchPlacesExplorer(e.App)
 	if !config.Enabled {
@@ -59,7 +44,7 @@ func ExplorePlaces(e *core.RequestEvent) error {
 		return e.BadRequestError("invalid request body", nil)
 	}
 
-	search := explore.Search{Radius: payload.Radius, Categories: payload.Categories, Name: payload.Name}
+	search := explore.Search{Radius: payload.Radius, Categories: payload.Categories, Kinds: payload.Kinds, Name: payload.Name}
 	switch {
 	case payload.DestinationId != "":
 		trip, _ := e.Get("trip").(*core.Record)
@@ -78,64 +63,32 @@ func ExplorePlaces(e *core.RequestEvent) error {
 	if err != nil {
 		return e.BadRequestError(err.Error(), nil)
 	}
+	search.Categories = slices.DeleteFunc(search.Categories, func(category string) bool {
+		return slices.Contains(config.HiddenCategories, category)
+	})
 
-	cacheKey := search.CacheKey(config.OverpassUrl)
-	if cached, found := cache.Get(cacheKey); found {
-		if places, ok := cached.([]explore.Place); ok {
-			return e.JSON(http.StatusOK, map[string]any{"places": places})
-		}
+	userId := ""
+	if e.Auth != nil {
+		userId = e.Auth.Id
 	}
-
-	if e.Auth != nil && cache.Count("explore-searches-"+e.Auth.Id, time.Minute) > ExploreSearchesPerMinute {
-		return e.TooManyRequestsError("Too many searches. Try again in a minute.", nil)
+	result, err := pois.Search(e.App, userId, search, time.Now())
+	if errors.Is(err, pois.ErrTooMany) {
+		return e.TooManyRequestsError("Too many new areas. Try again in an hour.", nil)
 	}
-
-	places, err := queryOverpass(e.Request, config.OverpassUrl, search)
 	if err != nil {
-		e.App.Logger().Error("Overpass query failed", "endpoint", config.OverpassUrl, "error", err)
-		return e.JSON(http.StatusBadGateway, map[string]string{"error": "the places service could not be reached"})
+		e.App.Logger().Error("Could not search the places of the explorer", "error", err)
+		return e.InternalServerError("the places could not be searched", nil)
 	}
-
-	cache.Set(cacheKey, places, exploreCacheDuration)
-	return e.JSON(http.StatusOK, map[string]any{"places": places})
+	return e.JSON(http.StatusOK, result)
 }
 
-type overpassError struct {
-	status int
-	body   string
-}
-
-func (err overpassError) Error() string {
-	return "overpass returned " + strconv.Itoa(err.status) + ": " + err.body
-}
-
-func queryOverpass(incoming *http.Request, endpoint string, search explore.Search) ([]explore.Place, error) {
-	form := url.Values{"data": {explore.BuildQuery(search)}}
-	request, err := http.NewRequestWithContext(incoming.Context(), http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+// PlacesExplorerStatus tells administrators how far the places are.
+func PlacesExplorerStatus(e *core.RequestEvent) error {
+	status, err := pois.GetStatus(e.App)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	useragent.Apply(request)
-
-	response, err := overpassClient.Do(request)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxOverpassResponse))
-	if err != nil {
-		return nil, err
-	}
-	if response.StatusCode != http.StatusOK {
-		snippet := string(body)
-		if len(snippet) > 300 {
-			snippet = snippet[:300]
-		}
-		return nil, overpassError{status: response.StatusCode, body: snippet}
-	}
-	return explore.ParseResponse(body, search)
+	return e.JSON(http.StatusOK, status)
 }
 
 func destinationCoordinates(trip *core.Record, destinationId string) (float64, float64, bool) {
@@ -147,12 +100,9 @@ func destinationCoordinates(trip *core.Record, destinationId string) (float64, f
 		return 0, 0, false
 	}
 	for _, destination := range destinations {
-		if destination.Id != destinationId {
-			continue
+		if destination.Id == destinationId {
+			return pois.Coordinates(destination)
 		}
-		lat, latErr := strconv.ParseFloat(strings.TrimSpace(destination.Latitude), 64)
-		lon, lonErr := strconv.ParseFloat(strings.TrimSpace(destination.Longitude), 64)
-		return lat, lon, latErr == nil && lonErr == nil
 	}
 	return 0, 0, false
 }

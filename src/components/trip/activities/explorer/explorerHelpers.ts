@@ -1,3 +1,5 @@
+import { toStoredDay } from '@src/lib/localTime.ts';
+
 import type { ExplorePlace, ExplorePoint } from '@src/lib/api';
 import type { Place, Trip } from '@src/types/trips.ts';
 
@@ -7,9 +9,9 @@ export type CategoryKey = (typeof CATEGORY_KEYS)[number];
 
 /** The server refuses circles outside these, in meters. */
 export const MIN_RADIUS = 100;
-export const MAX_RADIUS = 10000;
-/** Around a destination: a city center, walkable, and quick for Overpass to answer */
-export const DEFAULT_RADIUS = 1500;
+export const MAX_RADIUS = 50000;
+/** Around a destination: most of what a large city is known for */
+export const DEFAULT_RADIUS = 5000;
 
 const EARTH_RADIUS = 6371008.8;
 
@@ -32,7 +34,7 @@ export const areaForView = (center: [number, number], corner: [number, number]):
   const radius = Math.round(distanceInMeters(center, corner) / 100) * 100;
   return {
     latitude: Math.round(center[0] * 1e4) / 1e4,
-    longitude: Math.round(((((center[1] + 180) % 360) + 360) % 360 - 180) * 1e4) / 1e4,
+    longitude: Math.round((((((center[1] + 180) % 360) + 360) % 360) - 180) * 1e4) / 1e4,
     radius: Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, radius)),
   };
 };
@@ -60,15 +62,15 @@ export const humanizeKind = (kind: string): string => {
 };
 
 /**
- * The activity saved for a place: a draft on the trip's first day, with the
+ * The activity saved for a place: a draft on a day of the trip, with the
  * place's position so it shows on the trip map, to be filled in later.
  */
-export const activityFromPlace = (place: ExplorePlace, trip: Trip, fallbackAddress: string) => ({
+export const activityFromPlace = (place: ExplorePlace, day: string, fallbackAddress: string) => ({
   name: place.name,
   description: humanizeKind(place.kind),
   address: place.address || fallbackAddress,
-  startDate: trip.startDate,
-  endDate: trip.startDate,
+  startDate: toStoredDay(day)!,
+  endDate: toStoredDay(day)!,
   link: place.website || '',
   metadata: {
     isDraft: true,

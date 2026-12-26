@@ -25,7 +25,7 @@ built around three goals:
 
 ## Features
 
-- **Trip planning:** transportation, lodging and activities, with a day-by-day itinerary, to-do and packing lists, and notes
+- **Trip planning:** transportation, lodging and activities, with a day-by-day itinerary, a map, to-do and packing lists, and notes
 - **Collaboration:** plan a trip with other people, and keep a profile for each traveler
 - **Offline access:** trips are saved on your device. Changes you make without a connection sync when you are back online
 - **Documents:** keep tickets and confirmations with the trip they belong to
@@ -34,8 +34,10 @@ built around three goals:
 - **Travel Board:** look back at where you have been
 - **Languages:** use Surmai in several languages, translated by the community
 
-Three more features are optional, and off until an administrator sets them up:
+Four more features are optional, and off until an administrator sets them up:
 
+- **[Destination explorer](docs/explorer.md):** find sights, parks and restaurants around a destination on a map, and add
+  them to the trip
 - **[Booking import](https://surmai.app/documentation/configuration/importing-booking-from-email):** forward a
   confirmation email, and an AI model picked by the administrator turns it into a booking
 - **[Notifications](docs/notifications.md) on phones and computers:** hear about gate changes and delays,

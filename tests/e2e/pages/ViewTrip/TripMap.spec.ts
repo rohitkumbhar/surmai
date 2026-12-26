@@ -57,28 +57,87 @@ test.describe('Trip map', () => {
     await new ViewTripPage(page).switchToTab('Map');
 
     const map = page.getByTestId('trip-map');
-    // both ends of the flight, joined by a line, and the hotel
-    await expect(map.locator('.surmai-map-marker-transportation')).toHaveCount(2);
-    await expect(map.locator('.surmai-map-marker-lodging')).toHaveCount(1);
+    // The whole trip: the way there, and one pin for all there is in Paris
     await expect(map.locator('path.surmai-map-route')).toHaveCount(1);
+    await expect(map.locator('.surmai-map-marker-transportation')).toHaveCount(1);
+    await expect(map.locator('.surmai-map-stop')).toHaveText(['1Paris']);
+    await expect(map.locator('.surmai-map-marker-lodging')).toHaveCount(0);
     await expect(map.locator('.leaflet-control-attribution')).toContainText('Test tiles');
+    const route = page.getByTestId('trip-map-route').getByRole('listitem');
+    await expect(route).toHaveCount(2);
+    await expect(route.nth(0)).toContainText('John F Kennedy International → Charles de Gaulle');
+    await expect(route.nth(1)).toContainText('Hotel Lutetia');
 
     // the activity has no place, so it is listed rather than dropped
     const unplaced = page.getByTestId('trip-map-unplaced');
     await expect(unplaced).toContainText('Not on the map');
     await expect(unplaced).toContainText('Picnic somewhere nice');
-    await expect(map.locator('.surmai-map-marker-activity')).toHaveCount(0);
 
-    // a pin's popup names the entry and links to it
-    await map.locator('.surmai-map-marker-lodging').click();
+    // Its pin opens a destination, and what is planned there has pins of its own
+    await map.locator('.surmai-map-stop').click();
+    await expect(page.getByRole('button', { name: 'Paris', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(map.locator('.surmai-map-marker-lodging')).toHaveCount(1);
+    await expect(map.locator('.surmai-map-stop')).toHaveCount(0);
+
+    // Picked in the list, the pin's popup names the entry and links to it
+    await page.getByTestId('trip-map-planned').getByText('Hotel Lutetia').click();
     const popup = map.locator('.leaflet-popup');
     await expect(popup).toContainText('Hotel Lutetia');
-    await expect(popup).toContainText('Hotel');
+
+    // and the way back to the whole trip
+    await page.getByRole('button', { name: 'Whole trip' }).click();
+    await expect(route).toHaveCount(2);
+    await page.reload();
+    await expect(route).toHaveCount(2);
+    await route.nth(1).getByRole('button').click();
+    await page.getByTestId('trip-map-planned').getByText('Hotel Lutetia').click();
     await popup.getByRole('link', { name: 'Open in trip' }).click();
 
     await expect(page).toHaveURL(/section=lodging/);
     await expect(page.getByRole('tab', { name: 'Organization' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Hotel Lutetia').first()).toBeVisible();
+  });
+
+  test('fills the screen, and shows more of the map without the list', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({
+      name: 'Paris large',
+      startDate: isoDay(1),
+      endDate: isoDay(2),
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await signIn(page, user);
+    // A trip to one place opens there
+    await page.goto(`/trips/${trip.id}#map`);
+    await expect(page.getByRole('button', { name: 'Paris', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    const map = page.getByTestId('trip-map');
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    const size = page.viewportSize()!;
+    await expect.poll(async () => (await map.boundingBox())!.width).toBe(size.width);
+    await expect.poll(async () => (await map.boundingBox())!.height).toBe(size.height);
+    await page.getByRole('button', { name: 'Hide the list' }).click();
+    await expect(page.getByRole('button', { name: 'Paris', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show the list' }).click();
+    await expect(page.getByRole('button', { name: 'Paris', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await map.boundingBox())!.width).toBeLessThan(size.width);
+  });
+
+  test('is there without the explorer, only with nothing to add', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({
+      name: 'Paris without exploring',
+      startDate: isoDay(1),
+      endDate: isoDay(2),
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await page.route('**/site-settings.json', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), placesExplorerEnabled: false } });
+    });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+    await expect(page.getByText('In your plan')).toBeVisible();
+    await expect(page.getByText('Things to do')).toHaveCount(0);
   });
 
   test('says what to add when the trip has no entries', async ({ page, user, createTrip, signIn }) => {
@@ -89,23 +148,5 @@ test.describe('Trip map', () => {
 
     await expect(page.getByTestId('trip-map').locator('.leaflet-container')).toBeVisible();
     await expect(page.getByText('Add transportation, lodging or activities to see them on the map.')).toBeVisible();
-  });
-
-  // Until the map and the explorer are one, only servers that already have the explorer show them
-  test('is not there while the explorer is off', async ({ page, user, createTrip, signIn }) => {
-    await page.route('**/site-settings.json', async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { ...(await response.json()), placesExplorerEnabled: false } });
-    });
-    const trip = await createTrip({ name: 'No map yet', startDate: isoDay(1), endDate: isoDay(2) });
-
-    await signIn(page, user);
-    await page.goto(`/trips/${trip.id}#map`);
-
-    // An old link to it opens the first tab
-    await expect(page.getByRole('tab', { name: 'Organization' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tab', { name: 'Notes' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Map' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Explore things to do' })).toHaveCount(0);
   });
 });

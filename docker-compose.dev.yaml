@@ -1,5 +1,6 @@
 volumes:
   surmai_dev_data:
+  # gazetteer_data:
 
 services:
   surmai_dev_server:
@@ -16,3 +17,22 @@ services:
       SURMAI_ADMIN_EMAIL: admin@surmai.net
       SURMAI_ADMIN_PASSWORD: ChangeMe123#@!
       PB_DATA_DIRECTORY: /pb_data
+
+  # Gazetteer makes and serves the places of the destination explorer. You only
+  # need it to work on that. What it is for, how to set it up here, and what it
+  # downloads and stores is in gazetteer/README.md. To start it, uncomment this
+  # and its volume above.
+  # gazetteer:
+  #   container_name: surmai_gazetteer
+  #   image: surmai-gazetteer:dev
+  #   build:
+  #     context: ./gazetteer
+  #   volumes:
+  #     - gazetteer_data:/data
+  #   ports:
+  #     - "9091:8080"
+  #   restart: always
+  #   environment:
+  #     # A small country, ready in a minute. "planet", the whole world, starts
+  #     # with a download of 96 GB.
+  #     GAZETTEER_AREAS: europe/iceland

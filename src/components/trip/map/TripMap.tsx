@@ -1,127 +1,185 @@
-import { Anchor, Box, Button, Card, Group, LoadingOverlay, Stack, Text, Title } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
-import { IconMap2, IconMapPinOff } from '@tabler/icons-react';
-import { useMemo } from 'react';
+import { ActionIcon, Button, LoadingOverlay, Tooltip } from '@mantine/core';
+import { IconMaximize, IconMinimize, IconSearch } from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MapContainer } from 'react-leaflet';
-import { Link } from 'react-router-dom';
+import { MapContainer, ZoomControl } from 'react-leaflet';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import 'leaflet/dist/leaflet.css';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { SurmaiTileLayer } from '@src/components/maps/SurmaiTileLayer.tsx';
-import { ActivityExplorerModal } from '@src/components/trip/activities/ActivityExplorerModal.tsx';
-import { FitToPoints, TripEntryLayers } from '@src/components/trip/map/TripEntryLayers.tsx';
+import { POIMarkers } from '@src/components/trip/activities/explorer/POIMarkers.tsx';
+import { useExplorerState } from '@src/components/trip/activities/explorer/useExplorerState.ts';
+import { StopMarkers, TripEntryLayers } from '@src/components/trip/map/TripEntryLayers.tsx';
 import classes from '@src/components/trip/map/TripMap.module.css';
-import { boundsOf, destinationPositions, entryLink } from '@src/components/trip/map/tripMapData.ts';
-import { kindLabel, missingLabel } from '@src/components/trip/map/tripMapLabels.ts';
-import { ENTRY_COLORS, iconForEntry } from '@src/components/trip/map/tripMarkerIcons.ts';
+import { TripMapCamera } from '@src/components/trip/map/TripMapCamera.tsx';
+import { TripMapPanel } from '@src/components/trip/map/TripMapPanel.tsx';
+import { buildRoute, buildTripStops } from '@src/components/trip/map/tripStops.ts';
 import { useTripMapData } from '@src/components/trip/map/useTripMapData.ts';
 
+import type { LatLng } from '@src/components/trip/map/tripMapData.ts';
+import type { TripStop } from '@src/components/trip/map/tripStops.ts';
 import type { Trip } from '@src/types/trips.ts';
 
+const WHOLE_TRIP = 'all';
+
+/**
+ * The trip on a map. As a whole it shows the route and the destinations. One
+ * destination shows what is planned there and, where the explorer is on, things
+ * to do around it that can be added to the trip.
+ */
 export const TripMap = ({ trip }: { trip: Trip }) => {
   const { t } = useTranslation();
-  const tripId = trip.id;
+  const { mapData, loading } = useTripMapData(trip.id);
+  const { placesExplorerEnabled, offline, isMobile } = useSurmaiContext();
+  const canExplore = !!placesExplorerEnabled && !!trip.canUpdate && !offline;
 
-  const { mapData, loading } = useTripMapData(tripId);
-  const { placesExplorerEnabled, offline } = useSurmaiContext();
-  const canExplore = placesExplorerEnabled && trip.canUpdate && !offline;
-  const [explorerOpened, { open: openExplorer, close: closeExplorer }] = useDisclosure(false);
+  const stops = useMemo(() => buildTripStops(trip.destinations, mapData.markers), [trip.destinations, mapData]);
+  const route = useMemo(() => buildRoute(stops, mapData.markers), [stops, mapData]);
 
-  const points = useMemo(() => {
-    const entryPoints = mapData.markers.map((marker) => marker.position);
-    return entryPoints.length > 0 ? entryPoints : destinationPositions(trip.destinations);
-  }, [mapData, trip.destinations]);
+  // What is open is part of the address, so that links lead to it and it survives a reload
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const wanted = params.get('stop');
+  const placed = stops.filter((stop) => stop.position);
+  // A trip to one place without a way there is all in that place
+  const only = !wanted && !loading && placed.length === 1 && mapData.routes.length === 0 ? placed[0] : undefined;
+  const open = placed.find((stop) => String(stop.number) === wanted) || only;
 
-  const initialBounds = boundsOf(points);
+  const explorer = useExplorerState(trip, (canExplore && open?.destination) || null, open?.stay?.from);
 
-  const legend = (['transportation', 'lodging', 'activity'] as const).map((type) => (
-    <span key={type} className={classes.chip}>
-      <span className={classes.dot} style={{ background: ENTRY_COLORS[type] }} />
-      {type === 'transportation'
-        ? t('transportation_section_name', 'Transportation')
-        : type === 'lodging'
-          ? t('lodging_section_name', 'Lodging')
-          : t('activities', 'Activities')}
-    </span>
-  ));
+  // Picked in the list, which the map then goes to
+  const [pickedEntry, setPickedEntry] = useState<{ key: string; position: LatLng } | null>(null);
+  const { selection } = explorer;
+  const pickedPlace = useMemo(
+    () =>
+      selection?.from === 'list' ? { position: [selection.place.latitude, selection.place.longitude] as LatLng } : null,
+    [selection]
+  );
+
+  const openStop = (stop?: TripStop) => {
+    setPickedEntry(null);
+    navigate({ search: `?stop=${stop ? stop.number : WHOLE_TRIP}`, hash: 'map' }, { replace: true });
+  };
+
+  const points = useMemo(
+    () => [
+      ...mapData.markers.map((marker) => marker.position),
+      ...stops.flatMap((stop) => (stop.position ? [stop.position] : [])),
+    ],
+    [mapData, stops]
+  );
+
+  const [fullScreen, setFullScreen] = useState(false);
+  useEffect(() => {
+    if (!fullScreen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        setFullScreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullScreen]);
+
+  // On a phone the map takes up the screen below the tabs
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isMobile) {
+      frame.current?.scrollIntoView({ block: 'end' });
+    }
+  }, [isMobile]);
+
+  const fullScreenLabel = fullScreen
+    ? t('trip_map_leave_full_screen', 'Leave full screen')
+    : t('trip_map_full_screen', 'Full screen');
 
   return (
-    <Stack mt="sm" gap="sm">
-      {canExplore && (
-        <ActivityExplorerModal trip={trip} opened={explorerOpened} onClose={closeExplorer} onSuccess={() => {}} />
-      )}
-      <div className={classes.bar}>
-        <div className={classes.legend}>{legend}</div>
-        {canExplore && (
-          <Button variant="light" leftSection={<IconMap2 size={16} />} onClick={openExplorer}>
-            {t('activity_explore', 'Explore things to do')}
+    <div
+      ref={frame}
+      className={classes.frame}
+      data-testid="trip-map"
+      data-explorer
+      data-full-screen={fullScreen || undefined}
+      data-selected={selection ? true : undefined}
+    >
+      <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ blur: 2 }} />
+
+      {canExplore && open && explorer.viewMoved && (
+        <div className={classes.searchHere}>
+          <Button leftSection={<IconSearch size={16} />} onClick={explorer.searchThisArea} radius="xl" size="sm">
+            {t('explorer_search_this_area', 'Search this area')}
           </Button>
-        )}
-      </div>
-      <Card withBorder p={0} className={classes.frame}>
-        <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ blur: 2 }} />
-        <Box className={classes.map} data-testid="trip-map">
-          <MapContainer
-            center={initialBounds ? initialBounds[0] : [20, 0]}
-            zoom={initialBounds ? 10 : 2}
-            scrollWheelZoom={true}
-            style={{ height: '100%', width: '100%' }}
+        </div>
+      )}
+
+      <MapContainer
+        center={points[0] || [20, 0]}
+        zoom={points.length > 0 ? 10 : 2}
+        scrollWheelZoom={true}
+        zoomControl={false}
+        style={{ height: '100%', width: '100%' }}
+      >
+        <SurmaiTileLayer />
+        <ZoomControl position="bottomright" />
+        <TripMapCamera
+          center={open?.position}
+          points={points}
+          target={pickedPlace || pickedEntry}
+          onMoved={explorer.onViewMoved}
+        />
+        <TripEntryLayers tripId={trip.id} data={mapData} stops={stops} picked={pickedEntry} />
+        <StopMarkers stops={stops} open={open} onOpen={openStop} />
+        <POIMarkers
+          // What is in the trip has its own pin there
+          places={explorer.places.filter((place) => !explorer.plannedAs.has(place.id))}
+          addedIds={explorer.addedIds}
+          savingId={explorer.savingId}
+          selection={selection}
+          onAdd={explorer.addPlace}
+          onSelect={(place, from) => {
+            setPickedEntry(null);
+            explorer.select(place, from);
+          }}
+          onDeselect={explorer.deselect}
+        />
+      </MapContainer>
+
+      <TripMapPanel
+        tripId={trip.id}
+        stops={stops}
+        route={route}
+        unplaced={mapData.unplaced}
+        empty={!loading && mapData.markers.length === 0 && mapData.unplaced.length === 0}
+        open={open}
+        explorer={canExplore ? explorer : undefined}
+        pickedEntry={pickedEntry?.key}
+        onOpen={openStop}
+        onPickEntry={({ key }) => {
+          const marker = mapData.markers.find((m) => m.key === key);
+          if (marker) {
+            explorer.unselect();
+            setPickedEntry({ key, position: marker.position });
+          }
+        }}
+      />
+
+      {!isMobile && (
+        <Tooltip label={fullScreenLabel} position="left">
+          <ActionIcon
+            className={classes.fullScreen}
+            size={34}
+            variant="default"
+            aria-label={fullScreenLabel}
+            aria-pressed={fullScreen}
+            onClick={() => setFullScreen(!fullScreen)}
           >
-            <SurmaiTileLayer />
-            <FitToPoints points={points} />
-
-            <TripEntryLayers tripId={tripId} data={mapData} showLinks />
-          </MapContainer>
-        </Box>
-      </Card>
-
-      {!loading && mapData.unplaced.length > 0 && (
-        <Card withBorder data-testid="trip-map-unplaced">
-          <Group gap={6} mb={2}>
-            <IconMapPinOff size={14} color="var(--mantine-color-dimmed)" />
-            <Title order={3} className={classes.cardTitle}>
-              {t('trip_map_not_on_map', 'Not on the map')}
-            </Title>
-          </Group>
-          <Text size="xs" c="dimmed" mb="xs">
-            {t(
-              'trip_map_not_on_map_desc',
-              'These entries have no place with coordinates. Pick a place, airport or destination when editing them to show them here.'
-            )}
-          </Text>
-          <div role="list">
-            {mapData.unplaced.map((entry) => {
-              const EntryIcon = iconForEntry(entry);
-              const color = ENTRY_COLORS[entry.entryType];
-              return (
-                <div role="listitem" key={`${entry.id}-${entry.missing}`} className={classes.row}>
-                  <div
-                    className={classes.icon}
-                    style={{ color, background: `color-mix(in srgb, ${color} 13%, transparent)` }}
-                  >
-                    <EntryIcon size={17} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <Anchor component={Link} to={entryLink(tripId, entry)} size="sm" fw={600} c="var(--mantine-color-text)">
-                      {entry.name}
-                    </Anchor>
-                    <Text size="xs" c="dimmed">
-                      {kindLabel(t, entry)} · {missingLabel(t, entry)}
-                    </Text>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+            {fullScreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}
+          </ActionIcon>
+        </Tooltip>
       )}
-
-      {!loading && mapData.markers.length === 0 && mapData.unplaced.length === 0 && (
-        <Text size="sm" c="dimmed">
-          {t('trip_map_empty', 'Add transportation, lodging or activities to see them on the map.')}
-        </Text>
-      )}
-    </Stack>
+    </div>
   );
 };

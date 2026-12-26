@@ -13,6 +13,7 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 	if riErr != nil {
 		return riErr
 	}
+	explorer := settings.FetchPlacesExplorer(e.App)
 	data := map[string]any{
 		"emailEnabled":              e.App.Settings().SMTP.Enabled,
 		"demoMode":                  demoMode,
@@ -20,7 +21,8 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 		"emailVerificationRequired": emailVerificationRequired(e),
 		"version":                   version,
 		"mapTiles":                  settings.FetchMapTiles(e.App),
-		"placesExplorerEnabled":     settings.FetchPlacesExplorer(e.App).Enabled,
+		"placesExplorerEnabled":     explorer.Enabled,
+		"placesExplorerHidden":      explorer.HiddenCategories,
 		"pushNotificationsEnabled":  settings.FetchPushSettings(e.App).Enabled,
 	}
 	return e.JSON(http.StatusOK, data)
