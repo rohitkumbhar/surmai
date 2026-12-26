@@ -101,14 +101,16 @@ func List(ctx context.Context, app core.App, records []*core.Record) []Album {
 // link that ended, or was given a password, closes the pictures as well.
 func Picture(ctx context.Context, app core.App, record *core.Record, photoId, size string) (*immich.Picture, error) {
 	config := settings.FetchImmich(app)
-	if !listing(ctx, app, config, record).ids[photoId] {
+	// The id that goes to Immich is the one from the list, not from the request
+	listedId, found := listing(ctx, app, config, record).ids[photoId]
+	if !found {
 		return nil, immich.ErrNoPicture
 	}
 	session, allowed := sessionFor(config, record)
 	if !allowed {
 		return nil, immich.ErrNoPicture
 	}
-	return session.Picture(ctx, photoId, size)
+	return session.Picture(ctx, listedId, size)
 }
 
 func sessionFor(config settings.Immich, record *core.Record) (immich.Session, bool) {
@@ -124,7 +126,7 @@ type listed struct {
 	// album is the id of the album the link opened
 	album  string
 	photos []immich.Photo
-	ids    map[string]bool
+	ids    map[string]string
 	more   bool
 }
 
@@ -140,9 +142,9 @@ func listing(ctx context.Context, app core.App, config settings.Immich, record *
 			var photos []immich.Photo
 			var more bool
 			if photos, more, err = session.Photos(ctx, album.Id); err == nil {
-				ids := make(map[string]bool, len(photos))
+				ids := make(map[string]string, len(photos))
 				for _, photo := range photos {
-					ids[photo.Id] = true
+					ids[photo.Id] = photo.Id
 				}
 				return listed{state: StateOk, album: album.Id, photos: photos, ids: ids, more: more}, keepListed
 			}

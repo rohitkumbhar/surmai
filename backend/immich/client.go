@@ -180,8 +180,9 @@ func (s Session) Photos(ctx context.Context, albumId string) (photos []Photo, mo
 }
 
 // The sizes of a picture: small ones for a row, larger ones to fill a screen.
-// Never the original, which holds everything the camera wrote into it.
-var Sizes = map[string]bool{"thumbnail": true, "preview": true}
+// Never the original, which holds everything the camera wrote into it. Each one
+// has the text that asks Immich for it, so that nothing else can be asked.
+var sizes = map[string]string{"thumbnail": "/thumbnail?size=thumbnail", "preview": "/thumbnail?size=preview"}
 
 // Picture is an open picture. The caller closes it.
 type Picture struct {
@@ -193,12 +194,13 @@ type Picture struct {
 	io.Closer
 }
 
-// Picture opens a photo of the album in one of the Sizes.
+// Picture opens a photo of the album as a "thumbnail" or a "preview".
 func (s Session) Picture(ctx context.Context, photoId, size string) (*Picture, error) {
-	if !ValidId(photoId) || !Sizes[size] {
+	inSize, known := sizes[size]
+	if !ValidId(photoId) || !known {
 		return nil, ErrNoPicture
 	}
-	response, err := s.send(ctx, http.MethodGet, "/api/assets/"+photoId+"/thumbnail?size="+size, nil)
+	response, err := s.send(ctx, http.MethodGet, "/api/assets/"+photoId+inSize, nil)
 	if err != nil {
 		return nil, err
 	}
