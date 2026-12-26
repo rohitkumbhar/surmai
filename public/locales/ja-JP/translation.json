@@ -600,6 +600,7 @@
     "imap_username": "ユーザー名",
     "import_failed": "インポートに失敗しました",
     "import_failed_details": "{{name}}をインポートできません",
+    "import_too_large": "{{name}}は大きすぎてインポートできません",
     "import_trip": "旅行をインポート",
     "insert_table": "テーブルを挿入",
     "integrations_section": "統合",

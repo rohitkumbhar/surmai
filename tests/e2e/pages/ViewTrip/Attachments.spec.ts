@@ -63,8 +63,10 @@ test.describe('Attachments', () => {
     expect((await download).suggestedFilename()).toMatch(/^ticket.*\.png$/);
     await page.keyboard.press('Escape');
 
-    // The service worker has the page under its control after a reload
+    // The service worker, once it is installed, has the page under its control
+    // after a reload
     await expect(page.getByText(/Available offline/)).toBeVisible();
+    await page.evaluate(async () => void (await navigator.serviceWorker.ready));
     await page.reload();
     await expect(ticket).toBeVisible();
     await context.setOffline(true);

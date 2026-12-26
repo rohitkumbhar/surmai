@@ -673,6 +673,7 @@
     "imap_username": "Uživatelské jméno",
     "import_failed": "Import se nezdařil",
     "import_failed_details": "Nelze importovat {{name}}",
+    "import_too_large": "{{name}} je příliš velký soubor pro import",
     "import_trip": "Importovat výlet",
     "insert_table": "Vložit tabulku",
     "integrations_section": "Integrace",
