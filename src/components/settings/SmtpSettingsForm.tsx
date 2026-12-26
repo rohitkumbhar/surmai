@@ -231,8 +231,8 @@ export const SmtpSettingsForm = () => {
               key={form.key('tlsValue')}
               {...form.getInputProps('tlsValue')}
               data={[
-                { value: 'false', label: '(Auto) StartTLS' },
-                { value: 'true', label: 'Always' },
+                { value: 'false', label: t('smtp_tls_auto', '(Auto) StartTLS') },
+                { value: 'true', label: t('smtp_tls_always', 'Always') },
               ]}
               onChange={(_value) => form.setFieldValue('tls', _value === 'true')}
             />

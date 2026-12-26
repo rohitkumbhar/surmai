@@ -1,5 +1,6 @@
 import { Card, Collapse, Group, Switch, Text } from '@mantine/core';
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import classes from '@src/components/settings/SettingCard.module.css';
 
@@ -36,6 +37,7 @@ export const SettingCard = ({
   expanded?: boolean;
   children?: ReactNode;
 }) => {
+  const { t } = useTranslation();
   const titleId = useId();
   return (
     <Card withBorder padding="md" radius="md" className={classes.card}>
@@ -55,8 +57,8 @@ export const SettingCard = ({
           <Switch
             key={toggleKey}
             aria-labelledby={toggle['aria-label'] ? undefined : titleId}
-            onLabel="ON"
-            offLabel="OFF"
+            onLabel={t('switch_on', 'ON')}
+            offLabel={t('switch_off', 'OFF')}
             size="md"
             className={classes.switch}
             {...toggle}

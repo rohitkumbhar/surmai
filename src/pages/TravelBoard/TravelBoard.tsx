@@ -12,6 +12,7 @@ import { typeIcons as lodgingIcons } from '@src/components/trip/lodging/typeIcon
 import { typeIcons as transportationIcons } from '@src/components/trip/transportation/typeIcons.ts';
 import { listAllTrips } from '@src/lib/api';
 import { countryFlag, countryName } from '@src/lib/countries.ts';
+import { monthDayFormat, monthYearFormat } from '@src/lib/dateLanguage.ts';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { ALL_YEARS } from '@src/lib/time.ts';
 import { tripSwatch } from '@src/lib/tripCover.ts';
@@ -176,13 +177,13 @@ const TravelBoard = () => {
       ? undefined
       : all
         ? t('board_all_sub', 'Since {{date}} · {{count}} trips', {
-            date: firstStart?.format('MMM YYYY'),
+            date: firstStart?.format(monthYearFormat()),
             count: trips.length,
           })
         : t('board_year_sub', '{{count}} trips between {{from}} and {{to}}', {
             count: trips.length,
-            from: firstStart?.format('MMM D'),
-            to: lastEnd?.format('MMM D'),
+            from: firstStart?.format(monthDayFormat()),
+            to: lastEnd?.format(monthDayFormat()),
           });
   const delta =
     board.previousYearTrips === undefined
@@ -370,9 +371,11 @@ const TravelBoard = () => {
                     label={t('board_days_each_month', 'Days away each month')}
                     columns={(board.months || []).map((value, index) => {
                       const month = dayjs(`${selected}-01-01`).month(index);
+                      const name = month.format('MMM');
                       return {
                         key: String(index),
-                        axis: month.format('MMM').slice(0, 3),
+                        // Three letters is what fits on a phone, but juin and juil. need four
+                        axis: name.slice(0, name.startsWith('jui') ? 4 : 3),
                         value,
                         label: t('board_month_column', '{{month}}: {{count}} days away', {
                           month: month.format('MMMM'),

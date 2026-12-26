@@ -32,7 +32,7 @@ export const EditTripBasicForm = ({ form }: EditTripBasicFormProps) => {
       <TextInput
         name={'tripName'}
         label={t('trip_name', 'Name')}
-        placeholder="Name"
+        placeholder={t('trip_name', 'Name')}
         mt={'md'}
         required
         description={t('trip_name_description', 'A short name for your trip e.g. Summer 2025 in Costa Rica')}

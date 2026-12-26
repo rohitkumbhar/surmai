@@ -156,7 +156,7 @@ export const TravellerProfileForm = ({
         <SimpleGrid cols={{ base: 1, sm: hideEmail ? 1 : 2 }} spacing="sm" verticalSpacing="xs">
           <TextInput
             label={t('traveller_name', 'Official Name')}
-            placeholder="John Doe"
+            placeholder={t('traveller_name_placeholder', 'John Doe')}
             description={t('traveller_name_desc', 'Name of travel documents e.g. on the passport')}
             required
             {...form.getInputProps('legalName')}

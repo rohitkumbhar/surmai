@@ -17,7 +17,7 @@ import { DateTimePicker } from '@src/components/util/DateFields.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
 import { getFlightRoute, saveTransportation } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
-import { fakeAsUtcString, getFormatTimeString, getTimePickerFormat } from '@src/lib/time.ts';
+import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
 import type { SaveEntityPayload } from '@src/lib/api';
@@ -215,7 +215,7 @@ export const FlightForm = ({
           <Grid.Col span={{ base: 12, md: 6 }}>
             <DateTimePicker
               dropdownType="modal"
-              valueFormat={"MMM D, YYYY " + getFormatTimeString(user)}
+              valueFormat={getFormatDateTimeString(user)}
               name={'departureTime'}
               description={t('departure_time_desc', 'Departure date and time')}
               label={t('transportation_departure_time', 'Departure')}
@@ -227,7 +227,7 @@ export const FlightForm = ({
               {...form.getInputProps('departureTime')}
               data-testid={'departure-time'}
               submitButtonProps={{
-                'aria-label': 'Submit Date',
+                'aria-label': t('submit_date', 'Submit Date'),
               }}
               timePickerProps={{
                 format: getTimePickerFormat(user)
@@ -247,7 +247,7 @@ export const FlightForm = ({
           <Grid.Col span={{ base: 12, md: 6 }}>
             <DateTimePicker
               dropdownType="modal"
-              valueFormat={"MMM D, YYYY " + getFormatTimeString(user)}
+              valueFormat={getFormatDateTimeString(user)}
               name={'arrivalTime'}
               label={t('transportation_arrival_time', 'Arrival')}
               description={t('arrival_time_desc', 'Arrival date and time')}
@@ -259,7 +259,7 @@ export const FlightForm = ({
               {...form.getInputProps('arrivalTime')}
               data-testid={'arrival-time'}
               submitButtonProps={{
-                'aria-label': 'Submit Date',
+                'aria-label': t('submit_date', 'Submit Date'),
               }}
               timePickerProps={{
                 format: getTimePickerFormat(user)

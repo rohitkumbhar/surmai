@@ -19,6 +19,7 @@ import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useTranslation } from 'react-i18next';
 
+import { editorLabels } from '@src/components/trip/notes/editorLabels.ts';
 import { InsertTableControl } from '@src/components/trip/notes/InsertTableControl.tsx';
 import styles from '@src/components/trip/notes/TripNotes.module.css';
 
@@ -60,7 +61,7 @@ const NotesEditor = ({ notes, onSave }: { notes: string; onSave: (content: strin
 
   return (
     <Stack>
-      <RichTextEditor editor={editor} mih={200}>
+      <RichTextEditor editor={editor} mih={200} labels={editorLabels(t)}>
         <RichTextEditor.Toolbar sticky stickyOffset={60}>
           <RichTextEditor.ColorPicker
             colors={[
@@ -132,7 +133,7 @@ const NotesEditor = ({ notes, onSave }: { notes: string; onSave: (content: strin
           </RichTextEditor.ControlsGroup>
         </RichTextEditor.Toolbar>
 
-        <RichTextEditor.Content className={styles.tiptap} aria-label="Notes" />
+        <RichTextEditor.Content className={styles.tiptap} aria-label={t('trip_notes', 'Notes')} />
       </RichTextEditor>
       <Group justify={'flex-end'}>
         <Button

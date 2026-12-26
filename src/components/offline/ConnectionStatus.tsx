@@ -79,7 +79,7 @@ export const ConnectionStatus = () => {
         <Chip tone="strong" label={text} icon={<IconCloudUpload size={14} />}>
           {isMobile ? (
             <>
-              {t('sign_in', 'Sign in')}
+              {t('sign_in', 'Sign In')}
               {counter}
             </>
           ) : (

@@ -165,7 +165,7 @@ export const GenericActivityForm = ({
             {...form.getInputProps('startDate')}
             data-testid={'activity-start-date'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)
@@ -187,7 +187,7 @@ export const GenericActivityForm = ({
             {...form.getInputProps('endDate')}
             data-testid={'activity-end-date'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)

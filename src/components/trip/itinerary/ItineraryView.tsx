@@ -15,6 +15,7 @@ import classes from '@src/components/trip/itinerary/Itinerary.module.css';
 import { LodgingLine } from '@src/components/trip/itinerary/LodgingLine.tsx';
 import { TransportationLine } from '@src/components/trip/itinerary/TransportationLine.tsx';
 import { listActivities, listLodgings, listTransportations } from '@src/lib/api';
+import { monthDayFormat } from '@src/lib/dateLanguage.ts';
 import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
 import { scrollBehavior } from '@src/lib/motion.ts';
 import { singleKeyShortcutsOn } from '@src/lib/singleKeyShortcuts.ts';
@@ -111,7 +112,7 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
               onClick={() => goTo(index)}
             >
               <span>
-                <b>{day.format('ddd')}</b> {day.format('MMM D')}
+                <b>{day.format('ddd')}</b> {day.format(monthDayFormat())}
               </span>
               <span className={classes.dayCount}>{lines.length || ''}</span>
             </UnstyledButton>

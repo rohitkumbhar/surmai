@@ -110,7 +110,7 @@ export const AirportSelect = ({
                     inputRef.current.value = '';
                   }
                 }}
-                aria-label="Clear value"
+                aria-label={t('clear_value', 'Clear value')}
               />
             ) : propName === 'destination' ? (
               <IconPlaneArrival size={15} />
@@ -137,7 +137,7 @@ export const AirportSelect = ({
       <Combobox.Dropdown>
         <Combobox.Options>
           <ScrollArea.Autosize type="scroll">
-            {loading && <Combobox.Empty>Loading....</Combobox.Empty>}
+            {loading && <Combobox.Empty>{t('loading', 'Loading')}…</Combobox.Empty>}
             {!loading && options.length > 0 && options}
             {!loading && options.length === 0 && search != '' && (
               <Combobox.Option value={'create_new'} key={'create_new'}>
@@ -145,7 +145,9 @@ export const AirportSelect = ({
                   <Text size={'md'} fw={400}>
                     {search}
                   </Text>
-                  <Text size={'xs'} c={'dimmed'}>{`Create New Entry`}</Text>
+                  <Text size={'xs'} c={'dimmed'}>
+                    {t('create_new_entry', 'Create New Entry')}
+                  </Text>
                 </Group>
               </Combobox.Option>
             )}

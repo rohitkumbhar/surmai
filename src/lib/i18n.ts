@@ -1,8 +1,9 @@
-import dayjs from 'dayjs';
 import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import Backend from 'i18next-http-backend';
 import { initReactI18next } from 'react-i18next';
+
+import { setDateLanguage } from '@src/lib/dateLanguage.ts';
 
 export const supportedLanguages = [
   { label: 'Spanish (Mexico)', value: 'es-MX' },
@@ -14,9 +15,12 @@ export const supportedLanguages = [
 ];
 
 export const configureI18next = async () => {
-  // So a screen reader speaks the page in its own language
+  // Also called for the language the app starts in. Listening before React does,
+  // so whatever is drawn again for the new language has its dates in it.
   i18n.on('languageChanged', (language) => {
+    // So a screen reader speaks the page in its own language
     document.documentElement.lang = language;
+    setDateLanguage(language);
   });
 
   await i18n
@@ -37,62 +41,6 @@ export const configureI18next = async () => {
     });
 
   return i18n;
-};
-
-export const updateDayJsLanguage = (language: string) => {
-  if (language !== 'en-US') {
-    switch (language) {
-      case 'es-MX':
-        import('dayjs/locale/es-mx')
-          .then(() => {
-            dayjs.locale('es-mx');
-          })
-          .catch((err) => {
-            console.log('could not load locale', err);
-          });
-        break;
-      case 'fr':
-      case 'fr-FR':
-        import('dayjs/locale/fr')
-          .then(() => {
-            dayjs.locale('fr');
-          })
-          .catch((err) => {
-            console.log('could not load locale', err);
-          });
-        break;
-      case 'ja':
-      case 'ja-JP':
-        import('dayjs/locale/ja')
-          .then(() => {
-            dayjs.locale('ja');
-          })
-          .catch((err) => {
-            console.log('could not load locale', err);
-          });
-        break;
-      case 'de':
-      case 'de-DE':
-        import('dayjs/locale/de')
-          .then(() => {
-            dayjs.locale('de');
-          })
-          .catch((err) => {
-            console.log('could not load locale', err);
-          });
-        break;
-      case 'cs':
-      case 'cs-CZ':
-        import('dayjs/locale/cs')
-          .then(() => {
-            dayjs.locale('cs');
-          })
-          .catch((err) => {
-            console.log('could not load locale', err);
-          });
-        break;
-    }
-  }
 };
 
 export default i18n;
