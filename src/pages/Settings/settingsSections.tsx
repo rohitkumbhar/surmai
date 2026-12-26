@@ -6,6 +6,7 @@ import {
   IconKey,
   IconMailDown,
   IconMap,
+  IconPhoto,
   IconPlane,
   IconRobot,
   IconSparkles,
@@ -17,6 +18,7 @@ import { Announcements } from '@src/components/settings/Announcements.tsx';
 import { AiProviderSection, EmailImportSection } from '@src/components/settings/AssistantConfiguration.tsx';
 import { Configuration } from '@src/components/settings/Configuration.tsx';
 import { Datasets } from '@src/components/settings/Datasets.tsx';
+import { ImmichSettingsCard } from '@src/components/settings/ImmichSettings.tsx';
 import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { PushNotificationSettings } from '@src/components/settings/PushNotificationSettings.tsx';
 import {
@@ -117,6 +119,14 @@ export const settingsSections: SettingsSection[] = [
     label: (t) => t('places_explorer', 'Destination explorer'),
     description: (t) => t('places_explorer_section_desc', 'Things to do around a destination'),
     component: ExplorerIntegration,
+  },
+  {
+    id: 'photos',
+    group: 'integrations',
+    icon: IconPhoto,
+    label: (t) => t('photos_section', 'Photos'),
+    description: (t) => t('photos_section_desc', 'Albums on an Immich server, shown on trips'),
+    component: ImmichSettingsCard,
   },
   {
     // The id it had when this and the email import were one section
