@@ -34,7 +34,6 @@ import { useOfflineSync } from '@src/components/offline/useOfflineSync.ts';
 import { UserInfo } from '@src/components/user/UserInfo.tsx';
 import { useDeviceNotifications } from '@src/lib/hooks/useDeviceNotifications.ts';
 import { useDefaultPageTitle } from '@src/lib/hooks/usePageTitle.ts';
-import { updateDayJsLanguage } from '@src/lib/i18n.ts';
 
 import type { MantineColorScheme } from '@mantine/core';
 
@@ -59,9 +58,7 @@ function App() {
   useEffect(() => {
     let renderRequired = false;
     if (user?.preferredLanguage !== i18n.language && i18n.changeLanguage) {
-      i18n.changeLanguage(user?.preferredLanguage).then(() => {
-        updateDayJsLanguage(user?.preferredLanguage as string);
-      });
+      i18n.changeLanguage(user?.preferredLanguage);
 
       renderRequired = true;
     }

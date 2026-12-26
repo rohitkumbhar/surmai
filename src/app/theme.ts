@@ -22,6 +22,7 @@ import {
 
 import classes from '@src/app/theme.module.css';
 import { contrast, darken, readableShade } from '@src/lib/contrast.ts';
+import { parseTypedDate } from '@src/lib/dateLanguage.ts';
 import i18n from '@src/lib/i18n.ts';
 
 import type { CSSVariablesResolver } from '@mantine/core';
@@ -221,6 +222,7 @@ export const buildTheme = (requestedColor: string = 'blueGray') => {
         defaultProps: { radius: 'md' },
         classNames: { root: classes.alert, title: classes.alertTitle },
       }),
+      DateInput: { defaultProps: { dateParser: parseTypedDate } },
       Menu: Menu.extend({ defaultProps: { radius: 'md', shadow: 'md' } }),
       Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm' } }),
       Table: Table.extend({ classNames: { th: classes.th } }),

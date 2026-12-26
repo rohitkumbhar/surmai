@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 
+import { monthDayFormat } from '@src/lib/dateLanguage.ts';
 import { fromStored, minutesBetween, toStored } from '@src/lib/localTime.ts';
 
 import type { User } from '@src/types/auth.ts';
@@ -151,7 +152,7 @@ export const formatSpan = (start?: string, end?: string, user?: User) => {
   }
   const sameYear = from.isSame(to, 'year');
   return {
-    when: `${from.format(sameYear ? 'ddd, MMM D' : 'ddd, ll')} → ${to.format('ddd, ll')}`,
+    when: `${from.format(sameYear ? `ddd, ${monthDayFormat()}` : 'ddd, ll')} → ${to.format('ddd, ll')}`,
     whenMeta: `${from.format(time)} → ${to.format(time)}`,
   };
 };
