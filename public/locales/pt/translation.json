@@ -646,6 +646,7 @@
     "imap_username": "Nome de utilizador",
     "import_failed": "A importação falhou",
     "import_failed_details": "Não foi possível importar {{name}}",
+    "import_too_large": "{{name}} é demasiado grande para importar",
     "import_trip": "Importar viagem",
     "insert_table": "Inserir tabela",
     "integrations_section": "Integrações",

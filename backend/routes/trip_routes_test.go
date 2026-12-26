@@ -1,8 +1,12 @@
 package routes_test
 
 import (
+	"archive/zip"
 	"backend/testutil"
+	tripzip "backend/trips/import/zip"
+	"bytes"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -94,6 +98,8 @@ func TestExportTripReturnsAnArchive(t *testing.T) {
 	owner := testutil.CreateUser(t, app, "owner@example.com")
 	trip := testutil.CreateTrip(t, app, owner, map[string]any{"name": "Exported"})
 
+	temp := t.TempDir()
+	t.Setenv("TMPDIR", temp)
 	client := testutil.NewClient(t, app)
 	recorder := client.Request(http.MethodPost, "/api/surmai/trip/"+trip.Id+"/export", "", owner)
 
@@ -103,6 +109,30 @@ func TestExportTripReturnsAnArchive(t *testing.T) {
 	// the archive comes back base64 encoded in a data field
 	if !strings.Contains(testutil.Body(t, recorder), `"data":"`) {
 		t.Errorf("response does not carry the archive: %s", testutil.Body(t, recorder))
+	}
+	// it can hold passports, so no copy may stay on the server
+	if left, _ := filepath.Glob(filepath.Join(temp, "*")); len(left) != 0 {
+		t.Errorf("the export left %v behind", left)
+	}
+}
+
+func TestImportTripThatUnpacksTooLarge(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "user@example.com")
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	if _, err := writer.CreateRaw(&zip.FileHeader{Name: "trip.json", UncompressedSize64: tripzip.MaxUnpackedSize + 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	recorder := testutil.NewClient(t, app).RequestMultipart(http.MethodPost, "/api/surmai/trip/import", testutil.Multipart{
+		Files: map[string]testutil.MultipartFile{"tripData": {Name: "trip.zip", Content: archive.Bytes()}},
+	}, user)
+	if recorder.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("status = %d, want 413", recorder.Code)
 	}
 }
 

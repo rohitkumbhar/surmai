@@ -6,14 +6,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"os"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-func ExportTripArchive(app core.App, trip *core.Record, tripExport *os.File, currentUser *core.RequestInfo) error {
+func ExportTripArchive(app core.App, trip *core.Record, tripExport io.Writer, currentUser *core.RequestInfo) error {
 
 	zipWriter := zip.NewWriter(tripExport)
 

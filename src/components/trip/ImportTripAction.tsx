@@ -24,7 +24,10 @@ export const ImportTripAction = () => {
           showErrorNotification({
             error: err,
             title: t('import_failed', 'Import failed'),
-            message: t('import_failed_details', 'Unable to import {{name}}', { name: tripDataFile.name }),
+            message:
+              err?.status === 413
+                ? t('import_too_large', '{{name}} is too large to import', { name: tripDataFile.name })
+                : t('import_failed_details', 'Unable to import {{name}}', { name: tripDataFile.name }),
           });
         })
         .finally(() => {

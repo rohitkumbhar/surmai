@@ -621,6 +621,7 @@
   "imap_username": "Username",
   "import_failed": "Import failed",
   "import_failed_details": "Unable to import {{name}}",
+  "import_too_large": "{{name}} is too large to import",
   "import_trip": "Import Trip",
   "insert_table": "Insert Table",
   "integrations_section": "Integrations",
