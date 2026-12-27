@@ -66,13 +66,7 @@ test.describe('My Trips', () => {
     expect(gapAtEnd).toBeLessThan(40);
   });
 
-  test('does not list a trip belonging to somebody else', async ({
-    page,
-    user,
-    createUser,
-    createTrip,
-    signIn,
-  }) => {
+  test('does not list a trip belonging to somebody else', async ({ page, user, createUser, createTrip, signIn }) => {
     const stranger = await createUser('stranger');
     const theirs = await createTrip({ name: `Private ${unique()}` }, stranger);
     const mine = await createTrip({ name: `Mine ${unique()}` });
@@ -82,6 +76,27 @@ test.describe('My Trips', () => {
 
     await expect(page.getByRole('link', { name: mine.name, exact: true })).toBeVisible();
     await expect(page.getByText(theirs.name)).toBeHidden();
+  });
+
+  test('keeps the buttons where they are while the side column loads', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({ name: `Still ${unique()}`, startDate: isoDay(30), endDate: isoDay(34) });
+    await signIn(page, user);
+    // The last thing the side column waits for
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/collections/traveller_profiles/records*', async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await page.goto('/');
+    const hotel = page.getByRole('region', { name: trip.name }).getByRole('link', { name: 'Hotel', exact: true });
+    await expect(page.getByText('0 of 6 ready')).toBeVisible();
+    const before = await hotel.boundingBox();
+
+    answer();
+    await expect(page.getByRole('region', { name: 'Get set up' })).toBeVisible();
+    expect((await hotel.boundingBox())!.x).toBe(before!.x);
   });
 
   test('opens a filled-in form from each button on the next trip', async ({ page, user, createTrip, signIn }) => {
