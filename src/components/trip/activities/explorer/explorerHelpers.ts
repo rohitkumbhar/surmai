@@ -72,8 +72,22 @@ export const otherName = (place: ExplorePlace, language: string): string | undef
   return name === place.name ? undefined : name;
 };
 
-/** What there is to eat, such as "Italian, Pizza" */
-export const cuisines = (place: ExplorePlace): string => (place.cuisine || []).map(humanizeKind).join(', ');
+/** Cuisines that say no more than the kind of place does */
+const SAME_AS_KIND: Record<string, string[]> = {
+  cafe: ['coffee', 'coffee_shop'],
+  restaurant: ['food'],
+  bar: ['drinks'],
+  pub: ['drinks', 'bar'],
+};
+
+/** What there is to eat, such as "Italian, Pizza", without what the kind or the diet says already */
+export const cuisines = ({ kind, cuisine = [], vegetarian, vegan }: ExplorePlace): string => {
+  const said = [kind, ...(SAME_AS_KIND[kind] || []), vegetarian && 'vegetarian', vegan && 'vegan'];
+  return cuisine
+    .filter((each) => !said.includes(each))
+    .map(humanizeKind)
+    .join(', ');
+};
 
 /**
  * The activity saved for a place: a draft on a day of the trip, with the

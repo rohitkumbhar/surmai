@@ -27,7 +27,9 @@ test.describe('Destination explorer', () => {
     const results = page.getByTestId('explorer-result');
     await expect(results.filter({ hasText: 'Louvre Museum' })).toBeVisible();
     await expect(results.filter({ hasText: 'Jardin du Luxembourg' })).toBeVisible();
-    await expect(results.filter({ hasText: 'Café de Flore' })).toContainText('French, Coffee shop');
+    await results.filter({ hasText: 'Café de Flore' }).getByRole('button', { name: 'Café de Flore' }).first().click();
+    // Its coffee is not mentioned twice
+    await expect(page.getByText('Cafe (French) · Vegetarian options')).toBeVisible();
     await results.filter({ hasText: 'Eiffel Tower' }).getByRole('button', { name: 'Tour Eiffel' }).first().click();
     await expect(page.getByText('Entry fee: 36 EUR · Partly wheelchair accessible')).toBeVisible();
     await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-place-result')).toHaveCount(4);

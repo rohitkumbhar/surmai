@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Marker, useMap } from 'react-leaflet';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { categoryInfo, placeMarkerIcon } from '@src/components/trip/activities/explorer/categories.ts';
-import { humanizeKind, otherName } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
+import { placeMarkerIcon } from '@src/components/trip/activities/explorer/categories.ts';
+import { otherName } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
 import { crowdedOut } from '@src/components/trip/activities/explorer/mapView.ts';
-import { PlaceDetails } from '@src/components/trip/activities/explorer/PlaceDetails.tsx';
+import { PlaceDetails, PlaceKind } from '@src/components/trip/activities/explorer/PlaceDetails.tsx';
 import { MapPopup } from '@src/components/trip/map/MapPopup.tsx';
 import { useOpenPopup } from '@src/components/trip/map/useOpenPopup.ts';
 import { useZoom } from '@src/components/trip/map/useZoom.ts';
@@ -57,7 +57,6 @@ export const POIMarkers = ({
       {places.map((place) => {
         const isAdded = addedIds.has(place.id);
         const isSelected = selection?.place.id === place.id;
-        const info = categoryInfo(place.category);
         const also = otherName(place, i18n.language);
         return (
           <Marker
@@ -91,7 +90,7 @@ export const POIMarkers = ({
                     </Text>
                   )}
                   <Text size="xs" c="dimmed" component="div">
-                    {humanizeKind(place.kind) || t(info.labelKey, info.label)}
+                    <PlaceKind place={place} />
                   </Text>
                 </div>
                 {place.address && (
