@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Progress, Text, Tooltip } from '@mantine/core';
-import { IconInfoSquare, IconMapPin, IconPlus } from '@tabler/icons-react';
+import { IconInfoSquare, IconMapPin, IconPhoto, IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +10,10 @@ import classes from '@src/components/trip/basic/BasicInfo.module.css';
 import { CollaboratorButton } from '@src/components/trip/basic/collaborators/CollaboratorCard.tsx';
 import { PendingInvitationChip } from '@src/components/trip/basic/collaborators/PendingInvitationChip.tsx';
 import { TravellerCard } from '@src/components/trip/basic/TravellerCard.tsx';
-import { openCollaborators, openEditTrip } from '@src/components/trip/basic/tripActions.ts';
+import { openCollaborators, openEditTrip, openPhotoAlbums } from '@src/components/trip/basic/tripActions.ts';
 import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
 import { useTripExpenses } from '@src/components/trip/expenses/useTripExpenses.ts';
+import { useSavedAlbums, useTripAlbums } from '@src/components/trip/photos/useTripPhotos.ts';
 import { SectionItem } from '@src/components/trip/Section.tsx';
 import { listCollaborators, listTravellerProfiles, listTripInvitations } from '@src/lib/api';
 import { getMapsUrl } from '@src/lib/places.ts';
@@ -62,7 +63,7 @@ const LocalTime = ({ destination }: { destination: Place }) => {
 export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }) => {
   const { t } = useTranslation();
   const { user } = useCurrentUser();
-  const { isMobile, offline } = useSurmaiContext();
+  const { isMobile, offline, photosEnabled } = useSurmaiContext();
   const canEdit = !!trip.canUpdate && !offline;
   const context = { trip, t, isMobile, refetch };
 
@@ -78,6 +79,11 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
     enabled: canEdit,
   });
   const pendingInvitations = (canEdit && invitations) || [];
+
+  // Their names only: whether the photos can be had is for the itinerary to say
+  const { data: tripAlbums, isError: albumsFailed } = useTripAlbums(trip.id);
+  const { data: savedAlbums } = useSavedAlbums(trip.id);
+  const albumNames = offline ? savedAlbums : tripAlbums?.map((album) => album.name);
 
   const { data: allTravellerProfiles } = useQuery({
     queryKey: ['traveller_profiles'],
@@ -98,7 +104,14 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
 
   const addLink = (label: string, onClick: () => void) =>
     canEdit && (
-      <Button variant="subtle" size="compact-sm" leftSection={<IconPlus size={14} />} onClick={onClick} ml={-8}>
+      <Button
+        variant="subtle"
+        size="compact-sm"
+        leftSection={<IconPlus size={14} />}
+        onClick={onClick}
+        ml={-8}
+        classNames={{ root: classes.link, label: classes.linkLabel }}
+      >
         {label}
       </Button>
     );
@@ -110,7 +123,7 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
       title={t('trip_basic_information', 'Basic Information')}
     >
       {trip.description && <Text className={classes.description}>{trip.description}</Text>}
-      <div className={classes.strip}>
+      <div className={classes.strip} data-photos={photosEnabled || undefined}>
         <Cell label={t('trip_destinations', 'Destinations')}>
           <div className={classes.list}>
             {(trip.destinations || []).map((destination) => (
@@ -243,6 +256,38 @@ export const BasicInfo = ({ trip, refetch }: { trip: Trip; refetch: () => void }
           )}
           {addLink(t('collaborators_invite', 'Invite'), () => openCollaborators(context))}
         </Cell>
+
+        {photosEnabled && (
+          <Cell label={t('photo_album', 'Photo album')}>
+            {albumNames && albumNames.length > 0 ? (
+              <ul className={classes.albums} aria-label={t('albums_on_trip', 'Albums on this trip')}>
+                {albumNames.map((name, index) => (
+                  <li key={`${index}-${name}`}>
+                    <IconPhoto size={16} stroke={1.6} aria-hidden />
+                    <Text span size="sm" fw={600}>
+                      {name}
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Text size="sm" c="dimmed">
+                {albumsFailed
+                  ? t('albums_failed', 'The albums of this trip could not be loaded.')
+                  : albumNames
+                    ? t('no_album', 'No Immich album yet')
+                    : '\u00a0'}
+              </Text>
+            )}
+            {/* Holds its place until it is known which of the two it says */}
+            <div style={{ visibility: albumNames || albumsFailed ? undefined : 'hidden' }}>
+              {addLink(
+                albumNames?.length ? t('album_change', 'Add or remove') : t('album_add_first', 'Add an album'),
+                () => openPhotoAlbums(context)
+              )}
+            </div>
+          </Cell>
+        )}
       </div>
     </SectionItem>
   );

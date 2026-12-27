@@ -24,10 +24,12 @@ Anyone who can edit a trip can add up to 10 albums to it.
 
 1. In Immich, open the album, choose **Share**, and create a link **without a password**. If the link gets an end date, the
    photos leave the trip on that day.
-2. In Surmai, open the trip and choose **Photo album** in the menu with the three dots.
+2. In Surmai, open the trip and choose **Add an album** under **Basic Information**, or **Photo album** in the menu with
+   the three dots.
 3. Paste the link, check that it is the right album, and add it.
 
-For two weeks after a trip, the home page also offers to add its photos.
+The names of the albums a trip has show under **Basic Information**. For two weeks after a trip, the home page also offers
+to add its photos.
 
 Photos show on the **Itinerary**. The ones from days it does not show are at its end, under **Other photos**. Videos show
 as a picture, and play in Immich only. Up to 5,000 photos of an album are shown. Photos added to the album later appear

@@ -4,7 +4,8 @@
   white-space: pre-wrap;
 }
 
-/* Destinations, budget, travelers, collaborators side by side */
+/* Destinations, budget, travelers, collaborators, and photo albums where the
+   server has them, side by side */
 .strip {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -15,6 +16,23 @@
 
   @media (max-width: $mantine-breakpoint-xs) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  &[data-photos] {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+
+    @media (max-width: $mantine-breakpoint-md) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+      /* The fifth has the last row to itself */
+      & > :last-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: $mantine-breakpoint-xs) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 
@@ -64,4 +82,39 @@
     min-width: 0;
     max-width: 100%;
   }
+}
+
+.albums {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  & svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+/* On two lines where the cell is narrower than the text */
+.link {
+  height: auto;
+  min-height: var(--button-height);
+  max-width: calc(100% + 8px);
+}
+
+.linkLabel {
+  height: auto;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
 }

@@ -127,6 +127,57 @@ test.describe('Trip photos', () => {
     await expect(page.getByText('Nothing planned')).toHaveCount(3);
   });
 
+  test('the first page of a trip says which album it has, or that it can have one', async ({
+    page,
+    user,
+    createUser,
+    createTrip,
+    signIn,
+    api,
+    browser,
+  }) => {
+    const ben = await createUser('Ben');
+    const trip = await createTrip();
+    const album = await immichAlbum(page, 'Lisbon in spring', photosOf(1, 2));
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+
+    const info = page.getByRole('region', { name: /Basic Information/ });
+    const albums = info.getByRole('list', { name: 'Albums on this trip' });
+    await expect(info.getByText('No Immich album yet')).toBeVisible();
+    await info.getByRole('button', { name: 'Add an album' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Photo album' });
+    await dialog.getByLabel('Shared link of an Immich album').fill(album.link);
+    await dialog.getByRole('button', { name: 'Look up album' }).click();
+    await dialog.getByRole('button', { name: 'Add to trip' }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(albums).toHaveText('Lisbon in spring');
+    await expect(info.getByText('No Immich album yet')).toHaveCount(0);
+
+    // Who only travels along sees the album, and cannot change it
+    const { id: profile } = await api.createRecord('traveller_profiles', {
+      legalName: 'Ben',
+      email: ben.email,
+      ownerId: user.id,
+    });
+    await api.updateRecord('trips', trip.id, { travellers: [profile] });
+    const bensPage = await (await browser.newContext()).newPage();
+    await signIn(bensPage, ben);
+    await bensPage.goto(`/trips/${trip.id}`);
+    const bensInfo = bensPage.getByRole('region', { name: /Basic Information/ });
+    await expect(bensInfo.getByRole('list', { name: 'Albums on this trip' })).toHaveText('Lisbon in spring');
+    await expect(bensInfo.getByRole('button', { name: 'Add or remove' })).toHaveCount(0);
+    await bensPage.context().close();
+
+    await info.getByRole('button', { name: 'Add or remove' }).click();
+    await dialog.getByRole('button', { name: 'Remove Lisbon in spring' }).click();
+    await dialog.getByRole('button', { name: 'Remove album' }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(info.getByText('No Immich album yet')).toBeVisible();
+  });
+
   test('opens a photo on the whole screen and goes through them with the keyboard', async ({
     page,
     user,
@@ -275,6 +326,12 @@ test.describe('Trip photos', () => {
     await context.setOffline(true);
     await expect(page.getByRole('banner').getByText('Offline')).toBeVisible();
     await expect(page.getByText('The photos of this trip need a connection to your server.')).toBeVisible();
+
+    // The first page still says which album it is, without offering to change it
+    await page.getByRole('tab', { name: /Organization/ }).click();
+    const info = page.getByRole('region', { name: /Basic Information/ });
+    await expect(info.getByRole('list', { name: 'Albums on this trip' })).toHaveText('Faro');
+    await expect(info.getByRole('button', { name: 'Add or remove' })).toHaveCount(0);
   });
 
   test('a trip under way still opens at today', async ({ page, user, createTrip, signIn }) => {
@@ -403,6 +460,11 @@ test.describe('Trip photos', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Past Trips' })).toBeVisible();
     await expect(page.getByText(/^Back from/)).toHaveCount(0);
+
+    await page.goto(`/trips/${trip.id}`);
+    const info = page.getByRole('region', { name: /Basic Information/ });
+    await expect(info.getByText('Collaborators', { exact: true })).toBeVisible();
+    await expect(info.getByText('Photo album')).toHaveCount(0);
 
     await page.goto(`/trips/${trip.id}#itinerary`);
     await expect(page.getByText('Nothing planned').first()).toBeVisible();
