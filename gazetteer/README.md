@@ -19,7 +19,7 @@ searches its own copy. So exploring is quick, and goes on working while Gazettee
 
 ```
 OpenStreetMap  ── once, then weekly changes ──▶  Gazetteer  ── a few squares per trip ──▶  Surmai  ──▶  explorer
-   96 GB                                          217 MB                                   data.db
+   96 GB                                          217 MB                                 explorer.db
 ```
 
 **You may not need one.** The explorer is off by default, and there is a public Gazetteer of the whole world at

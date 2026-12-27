@@ -2,19 +2,16 @@
 // for the destination explorer to search.
 //
 // They come from a Gazetteer, or from an Overpass server, one square of the map
-// at a time, and are kept in tables of their own in data.db: see the migration
-// that creates explorer_pois.
+// at a time, and are kept in a database of their own: see file.go.
 package pois
 
 import (
 	"backend/explore"
 	"backend/textmatch"
 	"database/sql"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"gazetteer/squares"
-	"hash/fnv"
 	"maps"
 	"math"
 	"slices"
@@ -28,11 +25,17 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-const storeKey = "surmai-pois"
+const (
+	storeKey = "surmai-pois"
+	// startedKey is there once runs start by themselves
+	startedKey = "surmai-pois-started"
+)
 
 // Store is what is going on with the places of an app.
 type Store struct {
 	app core.App
+	// The places. Everything else is in the database of the app.
+	db *dbx.DB
 
 	// One run at a time, and whether something came up since it began
 	running sync.Mutex
@@ -59,6 +62,7 @@ func BindHooks(app core.App) {
 	app.OnRecordAfterCreateSuccess("trips").BindFunc(tripChanged)
 	app.OnRecordAfterUpdateSuccess("trips").BindFunc(tripChanged)
 	app.OnRecordAfterUpdateSuccess("surmai_settings").BindFunc(settingChanged)
+	bindFile(app)
 }
 
 var opening sync.Mutex
@@ -71,63 +75,16 @@ func For(app core.App) (*Store, error) {
 		return store, nil
 	}
 
-	// The categories, or how names are compared, changed with an update of
-	// Surmai: sort what is there again
-	if stored, err := getMeta(app.DB(), "kinds"); err != nil {
+	db, err := open(app.DataDir())
+	if err != nil {
 		return nil, err
-	} else if string(stored) != string(kindsVersion()) {
-		if err := sortAgain(app); err != nil {
-			return nil, err
-		}
 	}
-	store := &Store{app: app}
+	store := &Store{app: app, db: db}
 	store.replan.Store(true)
 	store.recheck.Store(true)
+	store.started.Store(app.Store().Has(startedKey))
 	app.Store().Set(storeKey, store)
 	return store, nil
-}
-
-func kindsVersion() []byte {
-	hash := fnv.New64a()
-	_, _ = hash.Write([]byte("names without accents, in all languages; " + strings.Join(explore.Tags(), " ")))
-	return binary.BigEndian.AppendUint64(nil, hash.Sum64())
-}
-
-func sortAgain(app core.App) error {
-	return app.RunInTransaction(func(txApp core.App) error {
-		tx := txApp.DB()
-		var all []string
-		if err := tx.NewQuery("SELECT DISTINCT tags FROM explorer_pois").Column(&all); err != nil {
-			return err
-		}
-		for _, tags := range all {
-			_, err := tx.NewQuery("UPDATE explorer_pois SET kinds = {:kinds} WHERE tags = {:tags}").
-				Bind(dbx.Params{"kinds": bitsOf(strings.Fields(tags)), "tags": tags}).Execute()
-			if err != nil {
-				return err
-			}
-		}
-
-		var named []struct {
-			Id                 int64
-			Name, NameEn, Fold string
-			Details            string
-		}
-		err := tx.NewQuery("SELECT id, name, nameEn, fold, details FROM explorer_pois").All(&named)
-		if err != nil {
-			return err
-		}
-		for _, poi := range named {
-			if folded := foldNames(poi.Name, poi.NameEn, detailsOf(poi.Details).Names); folded != poi.Fold {
-				_, err := tx.NewQuery("UPDATE explorer_pois SET fold = {:fold} WHERE id = {:id}").
-					Bind(dbx.Params{"fold": folded, "id": poi.Id}).Execute()
-				if err != nil {
-					return err
-				}
-			}
-		}
-		return setMeta(tx, "kinds", kindsVersion())
-	})
 }
 
 // bitsOf gives a bit to each tag the explorer knows.
@@ -145,7 +102,7 @@ func bitsOf(tags []string) int64 {
 
 func getMeta(db dbx.Builder, key string) ([]byte, error) {
 	var value []byte
-	err := db.NewQuery("SELECT value FROM explorer_meta WHERE key = {:key}").Bind(dbx.Params{"key": key}).Row(&value)
+	err := db.NewQuery("SELECT value FROM meta WHERE key = {:key}").Bind(dbx.Params{"key": key}).Row(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -153,30 +110,29 @@ func getMeta(db dbx.Builder, key string) ([]byte, error) {
 }
 
 func setMeta(db dbx.Builder, key string, value []byte) error {
-	_, err := db.NewQuery("INSERT INTO explorer_meta (key, value) VALUES ({:key}, {:value}) ON CONFLICT (key) DO UPDATE SET value = excluded.value").
+	_, err := db.NewQuery("INSERT INTO meta (key, value) VALUES ({:key}, {:value}) ON CONFLICT (key) DO UPDATE SET value = excluded.value").
 		Bind(dbx.Params{"key": key, "value": value}).Execute()
 	return err
 }
 
 // replace stores the content of a square in place of what it had.
 func (s *Store) replace(square squares.Square, state, version string, pois []squares.Poi, due, now time.Time) error {
-	return s.app.RunInTransaction(func(txApp core.App) error {
-		tx := txApp.DB()
+	return s.db.Transactional(func(tx *dbx.Tx) error {
 		name := square.Name()
 		for _, statement := range []string{
-			"DELETE FROM explorer_pois_area WHERE id IN (SELECT id FROM explorer_pois WHERE square = {:square})",
-			"DELETE FROM explorer_pois WHERE square = {:square}",
+			"DELETE FROM pois_area WHERE id IN (SELECT id FROM pois WHERE square = {:square})",
+			"DELETE FROM pois WHERE square = {:square}",
 		} {
 			if _, err := tx.NewQuery(statement).Bind(dbx.Params{"square": name}).Execute(); err != nil {
 				return err
 			}
 		}
 
-		insert := tx.NewQuery(`INSERT INTO explorer_pois
+		insert := tx.NewQuery(`INSERT INTO pois
 			(square, osm, name, nameEn, fold, lat, lon, tags, kinds, fame, address, website, phone, hours, details) VALUES
 			({:square}, {:osm}, {:name}, {:nameEn}, {:fold}, {:lat}, {:lon}, {:tags}, {:kinds}, {:fame}, {:address}, {:website}, {:phone}, {:hours}, {:details})`).Prepare()
 		defer insert.Close()
-		place := tx.NewQuery("INSERT INTO explorer_pois_area (id, south, north, west, east) VALUES ({:id}, {:lat}, {:lat}, {:lon}, {:lon})").Prepare()
+		place := tx.NewQuery("INSERT INTO pois_area (id, south, north, west, east) VALUES ({:id}, {:lat}, {:lat}, {:lon}, {:lon})").Prepare()
 		defer place.Close()
 		for _, poi := range pois {
 			bits := bitsOf(poi.Tags)
@@ -207,7 +163,7 @@ func (s *Store) replace(square squares.Square, state, version string, pois []squ
 			}
 		}
 
-		_, err := tx.NewQuery(`UPDATE explorer_squares SET state = {:state}, version = {:version}, due = {:due},
+		_, err := tx.NewQuery(`UPDATE squares SET state = {:state}, version = {:version}, due = {:due},
 			attempts = 0, fetched = {:now} WHERE name = {:name}`).
 			Bind(dbx.Params{"state": state, "version": version, "due": unix(due), "now": now.Unix(), "name": name}).Execute()
 		return err
@@ -330,8 +286,8 @@ func (s *Store) find(search explore.Search) ([]explore.Place, error) {
 		var rows []row
 		for _, side := range around.sides() {
 			var found []row
-			err := s.app.DB().NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.website, p.phone, p.hours, p.details, p.lat, p.lon, p.kinds, p.fame
-				FROM explorer_pois_area a JOIN explorer_pois p ON p.id = a.id
+			err := s.db.NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.website, p.phone, p.hours, p.details, p.lat, p.lon, p.kinds, p.fame
+				FROM pois_area a JOIN pois p ON p.id = a.id
 				WHERE ` + inCircle + ` AND p.kinds & {:kinds} != 0 ` + named + `
 				ORDER BY p.fame DESC, ` + distance + `
 				LIMIT {:limit}`).Bind(params).Bind(side).All(&found)

@@ -224,19 +224,6 @@ func TestDetailsAndOtherNames(t *testing.T) {
 			t.Errorf("%s = %q", name, got)
 		}
 	}
-
-	// An update of Surmai compares names in another way, and forgets none
-	for _, statement := range []string{"UPDATE explorer_pois SET fold = name", "UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'"} {
-		if _, err := f.app.DB().NewQuery(statement).Execute(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f.app.Store().Remove(pois.StoreKey)
-	named := paris("attractions")
-	named.Name = "eiffelturm"
-	if got := ids(f.search(t, now, named)); got != "way/5" {
-		t.Errorf("after an update = %q", got)
-	}
 }
 
 func TestSearchCanBeNarrowed(t *testing.T) {
@@ -289,43 +276,6 @@ func TestLibrariesAreFoundWhenAskedFor(t *testing.T) {
 	named.Name = "biblio"
 	if got := ids(f.search(t, now, named)); got != "way/21" {
 		t.Errorf("found %q by name", got)
-	}
-}
-
-// An update of Surmai can change the categories, and with them the bits.
-func TestPlacesAreSortedAgainAfterAnUpdate(t *testing.T) {
-	g := newGazetteer(t)
-	g.publish(t, "one", louvre, cafe)
-	f := withGazetteer(t, g)
-	f.trip(t, now, "48.8566", "2.3522")
-	f.run(t, now)
-	g.takeAsked()
-
-	for _, statement := range []string{
-		"UPDATE explorer_pois SET kinds = 0, fold = 'before'",
-		"UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'",
-	} {
-		result, err := f.app.DB().NewQuery(statement).Execute()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if changed, _ := result.RowsAffected(); changed == 0 {
-			t.Fatalf("%s changed nothing", statement)
-		}
-	}
-	// As when it starts
-	f.app.Store().Remove("surmai-pois")
-
-	if got := ids(f.search(t, now, paris("attractions", "food_drink"))); got != "relation/1 node/3" {
-		t.Errorf("found %q", got)
-	}
-	named := paris("food_drink")
-	named.Name = "cafe de"
-	if got := ids(f.search(t, now, named)); got != "node/3" {
-		t.Errorf("found %q by name", got)
-	}
-	if asked := g.takeAsked(); len(asked) != 0 {
-		t.Errorf("asked for %v, want nothing fetched again", asked)
 	}
 }
 
@@ -446,10 +396,10 @@ func TestRefresh(t *testing.T) {
 
 	// As when a Surmai that knew no hotels had fetched the same files
 	for _, statement := range []string{
-		"DELETE FROM explorer_pois_area WHERE id IN (SELECT id FROM explorer_pois WHERE osm = 'way/9')",
-		"DELETE FROM explorer_pois WHERE osm = 'way/9'",
+		"DELETE FROM pois_area WHERE id IN (SELECT id FROM pois WHERE osm = 'way/9')",
+		"DELETE FROM pois WHERE osm = 'way/9'",
 	} {
-		if _, err := f.app.DB().NewQuery(statement).Execute(); err != nil {
+		if _, err := pois.DB(f.app).NewQuery(statement).Execute(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -714,7 +664,7 @@ func TestOverpassStillWorks(t *testing.T) {
 	}
 
 	// Unless an update of Surmai asks for something else
-	if _, err := f.app.DB().NewQuery("UPDATE explorer_squares SET version = 'overpass-before'").Execute(); err != nil {
+	if _, err := pois.DB(f.app).NewQuery("UPDATE squares SET version = 'overpass-before'").Execute(); err != nil {
 		t.Fatal(err)
 	}
 	queries = nil

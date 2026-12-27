@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
-	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Larger than any real file. The address can be anyone's server.
@@ -113,7 +112,7 @@ type indexNote struct {
 
 func (s *Store) indexNote() indexNote {
 	var note indexNote
-	if stored, err := getMeta(s.app.DB(), "index_note"); err == nil && stored != nil {
+	if stored, err := getMeta(s.db, "index_note"); err == nil && stored != nil {
 		_ = json.Unmarshal(stored, &note)
 	}
 	return note
@@ -140,7 +139,7 @@ func (g *gazetteer) prepare(ctx context.Context, now time.Time) (bool, error) {
 		// The one there is still good enough to go on with. Look again in an hour.
 		g.store.app.Logger().Warn("Could not read the index of the Gazetteer", "address", g.address, "error", err)
 		note.Checked = now.Add(time.Hour - checkEvery)
-		return false, g.store.saveIndexNote(g.store.app.DB(), note)
+		return false, g.store.saveIndexNote(g.store.db, note)
 	}
 	return changed, err
 }
@@ -160,7 +159,7 @@ func (g *gazetteer) refresh(ctx context.Context, note indexNote, now time.Time) 
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusNotModified && g.index != nil {
 		note.Checked, note.Answered = now, now
-		return false, g.store.saveIndexNote(g.store.app.DB(), note)
+		return false, g.store.saveIndexNote(g.store.db, note)
 	}
 
 	content, err := io.ReadAll(io.LimitReader(response.Body, maxIndex))
@@ -171,8 +170,7 @@ func (g *gazetteer) refresh(ctx context.Context, note indexNote, now time.Time) 
 	if err != nil {
 		return false, fmt.Errorf("the index: %w", err)
 	}
-	err = g.store.app.RunInTransaction(func(txApp core.App) error {
-		tx := txApp.DB()
+	err = g.store.db.Transactional(func(tx *dbx.Tx) error {
 		if err := setMeta(tx, "index", content); err != nil {
 			return err
 		}
@@ -194,7 +192,7 @@ func (s *Store) storedIndex(note indexNote, address string) *squares.Index {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if s.index == nil {
-		content, err := getMeta(s.app.DB(), "index")
+		content, err := getMeta(s.db, "index")
 		if err != nil || content == nil {
 			return nil
 		}
