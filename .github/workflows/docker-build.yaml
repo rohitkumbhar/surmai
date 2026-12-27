@@ -70,6 +70,13 @@ jobs:
       uses: docker/metadata-action@v5
       with:
         images: ghcr.io/rohitkumbhar/surmai-gazetteer
+        # The usual ones, and latest for main too: Gazetteer does not wait for a
+        # release of Surmai
+        tags: |
+          type=ref,event=branch
+          type=ref,event=tag
+          type=ref,event=pr
+          type=raw,value=latest,enable={{is_default_branch}}
         # The rest is taken from the repository, whose title and description are
         # those of Surmai
         labels: |
