@@ -9,9 +9,12 @@ import (
 // explorer. They are plain tables and not collections: there can be hundreds of
 // thousands, written a square of the map at a time, and they are searched by
 // position with an R-tree, which collections do not have. See backend/pois.
+//
+// Tables that exist are left as they are: this migration had another number
+// before it was released, so a test database may have run it already.
 func init() {
 	statements := []string{
-		`CREATE TABLE explorer_squares (
+		`CREATE TABLE IF NOT EXISTS explorer_squares (
 			name     TEXT PRIMARY KEY,
 			-- what the source called this content, and '' until there is any
 			version  TEXT NOT NULL DEFAULT '',
@@ -25,8 +28,8 @@ func init() {
 			fetched  INTEGER NOT NULL DEFAULT 0,
 			used     INTEGER NOT NULL DEFAULT 0
 		) WITHOUT ROWID`,
-		`CREATE INDEX explorer_squares_due ON explorer_squares (due, rank) WHERE due > 0`,
-		`CREATE TABLE explorer_pois (
+		`CREATE INDEX IF NOT EXISTS explorer_squares_due ON explorer_squares (due, rank) WHERE due > 0`,
+		`CREATE TABLE IF NOT EXISTS explorer_pois (
 			id      INTEGER PRIMARY KEY,
 			square  TEXT NOT NULL,
 			osm     TEXT NOT NULL,
@@ -46,9 +49,9 @@ func init() {
 			phone   TEXT NOT NULL,
 			hours   TEXT NOT NULL
 		)`,
-		`CREATE INDEX explorer_pois_square ON explorer_pois (square)`,
-		`CREATE VIRTUAL TABLE explorer_pois_area USING rtree(id, south, north, west, east)`,
-		`CREATE TABLE explorer_meta (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`,
+		`CREATE INDEX IF NOT EXISTS explorer_pois_square ON explorer_pois (square)`,
+		`CREATE VIRTUAL TABLE IF NOT EXISTS explorer_pois_area USING rtree(id, south, north, west, east)`,
+		`CREATE TABLE IF NOT EXISTS explorer_meta (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`,
 	}
 	m.Register(func(app core.App) error {
 		for _, statement := range statements {
