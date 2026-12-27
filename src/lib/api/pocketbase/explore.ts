@@ -18,6 +18,17 @@ export type ExplorePlace = {
   openingHours?: string;
   /** Grows with how well-known it is */
   fame?: number;
+  /** In other languages, by their two letters, where nameEn or name is not what it is called there */
+  names?: Record<string, string>;
+  /** The rest is there where somebody noted it on OpenStreetMap */
+  cuisine?: string[];
+  /** Some of the food, or all of it */
+  vegetarian?: 'yes' | 'only';
+  vegan?: 'yes' | 'only';
+  wheelchair?: 'yes' | 'limited' | 'no';
+  /** Whether it costs something to get in, and how much */
+  fee?: 'yes' | 'no' | 'donation';
+  charge?: string;
 };
 
 /** Around one of the trip's destinations, or around a point */

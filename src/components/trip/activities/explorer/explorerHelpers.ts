@@ -66,6 +66,15 @@ export const humanizeKind = (kind: string): string => {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
 };
 
+/** What a place is called in the language of the app, unless that is the name it has there. */
+export const otherName = (place: ExplorePlace, language: string): string | undefined => {
+  const name = place.names?.[language.split('-')[0]] || place.nameEn;
+  return name === place.name ? undefined : name;
+};
+
+/** What there is to eat, such as "Italian, Pizza" */
+export const cuisines = (place: ExplorePlace): string => (place.cuisine || []).map(humanizeKind).join(', ');
+
 /**
  * The activity saved for a place: a draft on a day of the trip, with the
  * place's position so it shows on the trip map, to be filled in later.

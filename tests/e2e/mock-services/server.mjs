@@ -87,9 +87,9 @@ const responsesReply = (text) => ({
 // are in alphabetical order, as Gazetteer writes them. See gazetteer/squares.
 const pois = [
   { address: 'Rue de Rivoli, Paris', fame: 7, id: 'relation/1001', lat: 48.8606, lon: 2.3376, name: 'Louvre Museum', tags: ['tourism=attraction', 'tourism=museum'] },
-  { fame: 8, id: 'way/1002', lat: 48.8584, lon: 2.2945, name: 'Tour Eiffel', nameEn: 'Eiffel Tower', tags: ['tourism=attraction'] },
+  { charge: '36 EUR', fame: 8, fee: 'yes', id: 'way/1002', lat: 48.8584, lon: 2.2945, name: 'Tour Eiffel', nameEn: 'Eiffel Tower', names: { de: 'Eiffelturm' }, tags: ['tourism=attraction'], wheelchair: 'limited' },
   { id: 'way/1003', lat: 48.8462, lon: 2.3372, name: 'Jardin du Luxembourg', tags: ['leisure=garden'] },
-  { id: 'node/1004', lat: 48.854, lon: 2.3325, name: 'Café de Flore', tags: ['amenity=cafe'] },
+  { cuisine: ['french', 'coffee_shop'], id: 'node/1004', lat: 48.854, lon: 2.3325, name: 'Café de Flore', tags: ['amenity=cafe'], vegetarian: 'yes' },
   // Not in the explorer, only where an address is typed
   { address: '2 Place des Pyramides, Paris', id: 'way/1005', lat: 48.864, lon: 2.3323, name: 'Hôtel Regina Louvre', tags: ['tourism=hotel'] },
 ];

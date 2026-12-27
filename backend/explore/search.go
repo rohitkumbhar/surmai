@@ -255,4 +255,18 @@ type Place struct {
 	OpeningHours string  `json:"openingHours,omitempty"`
 	// Fame grows with how well-known it is.
 	Fame int `json:"fame,omitempty"`
+	Details
+}
+
+// Details are what somebody noted about a place, if anybody did. See squares.Poi
+// for what the values mean.
+type Details struct {
+	// Names are the ones in other languages, by their two letters.
+	Names      map[string]string `json:"names,omitempty"`
+	Cuisine    []string          `json:"cuisine,omitempty"`
+	Vegetarian string            `json:"vegetarian,omitempty"`
+	Vegan      string            `json:"vegan,omitempty"`
+	Wheelchair string            `json:"wheelchair,omitempty"`
+	Fee        string            `json:"fee,omitempty"`
+	Charge     string            `json:"charge,omitempty"`
 }

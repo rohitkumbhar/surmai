@@ -2,6 +2,9 @@ package pois
 
 import "time"
 
+// StoreKey is where the store of an app is, to have it opened again.
+const StoreKey = storeKey
+
 // NoGap leaves out the pause between questions to an Overpass server.
 func NoGap() func() {
 	before := overpassGap

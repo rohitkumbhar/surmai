@@ -11,10 +11,13 @@ import (
 	"backend/textmatch"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"gazetteer/squares"
 	"hash/fnv"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -86,7 +89,7 @@ func For(app core.App) (*Store, error) {
 
 func kindsVersion() []byte {
 	hash := fnv.New64a()
-	_, _ = hash.Write([]byte("names without accents; " + strings.Join(explore.Tags(), " ")))
+	_, _ = hash.Write([]byte("names without accents, in all languages; " + strings.Join(explore.Tags(), " ")))
 	return binary.BigEndian.AppendUint64(nil, hash.Sum64())
 }
 
@@ -108,13 +111,14 @@ func sortAgain(app core.App) error {
 		var named []struct {
 			Id                 int64
 			Name, NameEn, Fold string
+			Details            string
 		}
-		err := tx.NewQuery("SELECT id, name, nameEn, fold FROM explorer_pois").All(&named)
+		err := tx.NewQuery("SELECT id, name, nameEn, fold, details FROM explorer_pois").All(&named)
 		if err != nil {
 			return err
 		}
 		for _, poi := range named {
-			if folded := foldNames(poi.Name, poi.NameEn); folded != poi.Fold {
+			if folded := foldNames(poi.Name, poi.NameEn, detailsOf(poi.Details).Names); folded != poi.Fold {
 				_, err := tx.NewQuery("UPDATE explorer_pois SET fold = {:fold} WHERE id = {:id}").
 					Bind(dbx.Params{"fold": folded, "id": poi.Id}).Execute()
 				if err != nil {
@@ -169,8 +173,8 @@ func (s *Store) replace(square squares.Square, state, version string, pois []squ
 		}
 
 		insert := tx.NewQuery(`INSERT INTO explorer_pois
-			(square, osm, name, nameEn, fold, lat, lon, tags, kinds, fame, address, website, phone, hours) VALUES
-			({:square}, {:osm}, {:name}, {:nameEn}, {:fold}, {:lat}, {:lon}, {:tags}, {:kinds}, {:fame}, {:address}, {:website}, {:phone}, {:hours})`).Prepare()
+			(square, osm, name, nameEn, fold, lat, lon, tags, kinds, fame, address, website, phone, hours, details) VALUES
+			({:square}, {:osm}, {:name}, {:nameEn}, {:fold}, {:lat}, {:lon}, {:tags}, {:kinds}, {:fame}, {:address}, {:website}, {:phone}, {:hours}, {:details})`).Prepare()
 		defer insert.Close()
 		place := tx.NewQuery("INSERT INTO explorer_pois_area (id, south, north, west, east) VALUES ({:id}, {:lat}, {:lat}, {:lon}, {:lon})").Prepare()
 		defer place.Close()
@@ -180,11 +184,16 @@ func (s *Store) replace(square squares.Square, state, version string, pois []squ
 			if bits == 0 || poi.Name == "" || !square.Contains(poi.Lat, poi.Lon) {
 				continue
 			}
+			details, err := detailsText(poi)
+			if err != nil {
+				return err
+			}
 			result, err := insert.Bind(dbx.Params{
 				"square": name, "osm": poi.Id, "name": poi.Name, "nameEn": poi.NameEn,
-				"fold": foldNames(poi.Name, poi.NameEn), "lat": poi.Lat, "lon": poi.Lon,
+				"fold": foldNames(poi.Name, poi.NameEn, poi.Names), "lat": poi.Lat, "lon": poi.Lon,
 				"tags": strings.Join(poi.Tags, " "), "kinds": bits, "fame": poi.Fame,
 				"address": poi.Address, "website": safeWebsite(poi.Website), "phone": poi.Phone, "hours": poi.Hours,
+				"details": details,
 			}).Execute()
 			if err != nil {
 				return err
@@ -213,8 +222,34 @@ func unix(t time.Time) int64 {
 }
 
 // foldNames gives the names in the form they are searched in.
-func foldNames(name, nameEn string) string {
-	return textmatch.Fold(name + " " + nameEn)
+func foldNames(name, nameEn string, others map[string]string) string {
+	names := []string{name, nameEn}
+	for _, language := range slices.Sorted(maps.Keys(others)) {
+		if !slices.Contains(names, others[language]) {
+			names = append(names, others[language])
+		}
+	}
+	return textmatch.Fold(strings.Join(names, " "))
+}
+
+// detailsText is how the details are kept: as JSON, and nothing if there are none.
+func detailsText(poi squares.Poi) (string, error) {
+	text, err := json.Marshal(explore.Details{
+		Names: poi.Names, Cuisine: poi.Cuisine, Vegetarian: poi.Vegetarian, Vegan: poi.Vegan,
+		Wheelchair: poi.Wheelchair, Fee: poi.Fee, Charge: poi.Charge,
+	})
+	if err != nil || string(text) == "{}" {
+		return "", err
+	}
+	return string(text), nil
+}
+
+func detailsOf(text string) explore.Details {
+	var details explore.Details
+	if text != "" {
+		_ = json.Unmarshal([]byte(text), &details)
+	}
+	return details
 }
 
 // Only web links: the tags are written by anyone, and the link is shown to users.
@@ -268,6 +303,7 @@ func (c circle) sides() []dbx.Params {
 
 type row struct {
 	Osm, Name, Address, Website, Phone, Hours string
+	Details                                   string
 	NameEn                                    string `db:"nameEn"`
 	Lat, Lon                                  float64
 	Kinds                                     int64
@@ -294,7 +330,7 @@ func (s *Store) find(search explore.Search) ([]explore.Place, error) {
 		var rows []row
 		for _, side := range around.sides() {
 			var found []row
-			err := s.app.DB().NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.website, p.phone, p.hours, p.lat, p.lon, p.kinds, p.fame
+			err := s.app.DB().NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.website, p.phone, p.hours, p.details, p.lat, p.lon, p.kinds, p.fame
 				FROM explorer_pois_area a JOIN explorer_pois p ON p.id = a.id
 				WHERE ` + inCircle + ` AND p.kinds & {:kinds} != 0 ` + named + `
 				ORDER BY p.fame DESC, ` + distance + `
@@ -323,7 +359,7 @@ func (s *Store) find(search explore.Search) ([]explore.Place, error) {
 			places = append(places, explore.Place{
 				Id: r.Osm, Name: r.Name, NameEn: r.NameEn, Category: category.Key, Kind: kind,
 				Latitude: r.Lat, Longitude: r.Lon, Address: r.Address, Website: r.Website, Phone: r.Phone,
-				OpeningHours: r.Hours, Fame: r.Fame,
+				OpeningHours: r.Hours, Fame: r.Fame, Details: detailsOf(r.Details),
 			})
 			if found++; found == explore.PerCategoryLimit {
 				break

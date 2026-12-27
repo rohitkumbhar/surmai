@@ -25,6 +25,14 @@ it. The rest of the map is there with or without the explorer.
 | Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                       |
 | What people can look for | all       | Sights and culture, parks and nature, food and drink, places to stay. Libraries and cinemas only show when chosen or searched by name |
 
+### What it says about a place
+
+Besides the name, address, opening hours and website, a place can have its cuisine, vegetarian and vegan food, what it costs
+to get in, and whether people in a wheelchair can. OpenStreetMap has these where somebody noted them, so often they are
+missing. Names are shown in the language of the app as well, and found by it: `Eiffelturm` finds the Tour Eiffel.
+
+There are no reviews, photos or prices of meals. That is what maps apps are for.
+
 ### Places to stay
 
 **Places to stay** is off on the map until somebody turns it on. Adding one opens the form for a lodging with its name,

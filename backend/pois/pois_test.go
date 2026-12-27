@@ -8,6 +8,7 @@ import (
 	"gazetteer/squares"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -190,6 +191,51 @@ func TestPlacesAreThereBeforeAnyoneExplores(t *testing.T) {
 	wide.Radius = 40000
 	if got := ids(f.search(t, now, wide)); !strings.Contains(got, "way/4") {
 		t.Errorf("a wide search found %s, want the neighbouring square too", got)
+	}
+}
+
+func TestDetailsAndOtherNames(t *testing.T) {
+	g := newGazetteer(t)
+	flore := cafe
+	flore.Cuisine, flore.Vegetarian, flore.Wheelchair = []string{"french", "coffee_shop"}, "yes", "limited"
+	tower := squares.Poi{Id: "way/5", Name: "Tour Eiffel", NameEn: "Eiffel Tower", Lat: 48.8584, Lon: 2.2945, Fee: "yes", Charge: "36 EUR",
+		Tags: []string{"tourism=attraction"}, Names: map[string]string{"de": "Eiffelturm", "ja": "エッフェル塔"}}
+	g.publish(t, "one", flore, tower, smallMuseum)
+	f := withGazetteer(t, g)
+	f.trip(t, now, "48.8566", "2.3522")
+	f.run(t, now)
+
+	found := map[string]explore.Details{}
+	for _, place := range f.search(t, now, paris("attractions", "food_drink")).Places {
+		found[place.Id] = place.Details
+	}
+	want := map[string]explore.Details{
+		"node/3": {Cuisine: []string{"french", "coffee_shop"}, Vegetarian: "yes", Wheelchair: "limited"},
+		"way/5":  {Fee: "yes", Charge: "36 EUR", Names: tower.Names},
+		"node/2": {},
+	}
+	if !reflect.DeepEqual(found, want) {
+		t.Errorf("details = %+v, want %+v", found, want)
+	}
+	for _, name := range []string{"eiffelturm", "エッフェル塔", "eiffel tower", "tour eiffel"} {
+		named := paris("attractions")
+		named.Name = name
+		if got := ids(f.search(t, now, named)); got != "way/5" {
+			t.Errorf("%s = %q", name, got)
+		}
+	}
+
+	// An update of Surmai compares names in another way, and forgets none
+	for _, statement := range []string{"UPDATE explorer_pois SET fold = name", "UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'"} {
+		if _, err := f.app.DB().NewQuery(statement).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.app.Store().Remove(pois.StoreKey)
+	named := paris("attractions")
+	named.Name = "eiffelturm"
+	if got := ids(f.search(t, now, named)); got != "way/5" {
+		t.Errorf("after an update = %q", got)
 	}
 }
 

@@ -27,8 +27,14 @@ const (
 // are written, because the same content always has to give the same text.
 type Poi struct {
 	Address string `json:"address,omitempty"`
+	// Charge is what it costs to get in, as somebody wrote it, such as 12 EUR.
+	Charge string `json:"charge,omitempty"`
+	// Cuisine are the kinds of food, such as italian.
+	Cuisine []string `json:"cuisine,omitempty"`
 	// Fame grows with how well-known it is, from 0 to about 8.
-	Fame  int    `json:"fame,omitempty"`
+	Fame int `json:"fame,omitempty"`
+	// Fee is whether it costs something to get in: yes, no or donation.
+	Fee   string `json:"fee,omitempty"`
 	Hours string `json:"hours,omitempty"`
 	// Id is the OpenStreetMap element, such as way/5013364.
 	Id   string  `json:"id"`
@@ -37,10 +43,18 @@ type Poi struct {
 	Name string  `json:"name"`
 	// NameEn is the English name, when there is one and it is not the same.
 	NameEn string `json:"nameEn,omitempty"`
-	Phone  string `json:"phone,omitempty"`
+	// Names has the names in other languages, by their two letters. One that is
+	// left out is the same as NameEn, or as Name without that.
+	Names map[string]string `json:"names,omitempty"`
+	Phone string            `json:"phone,omitempty"`
 	// Tags are the OpenStreetMap tags that say what it is, such as tourism=museum.
-	Tags    []string `json:"tags"`
-	Website string   `json:"website,omitempty"`
+	Tags []string `json:"tags"`
+	// Vegan and Vegetarian are yes for some of the food, and only for all of it.
+	Vegan      string `json:"vegan,omitempty"`
+	Vegetarian string `json:"vegetarian,omitempty"`
+	Website    string `json:"website,omitempty"`
+	// Wheelchair is whether people in one can get in: yes, limited or no.
+	Wheelchair string `json:"wheelchair,omitempty"`
 }
 
 type file struct {

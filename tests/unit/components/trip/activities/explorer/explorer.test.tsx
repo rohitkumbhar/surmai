@@ -31,6 +31,7 @@ const {
   explorableDestinations,
   humanizeKind,
   lodgingFromPlace,
+  otherName,
   MAX_RADIUS,
   MIN_RADIUS,
 } = await import('@src/components/trip/activities/explorer/explorerHelpers');
@@ -117,6 +118,15 @@ describe('explorer helpers', () => {
   it('names kinds', () => {
     expect(humanizeKind('theme_park')).toBe('Theme park');
     expect(humanizeKind('')).toBe('');
+  });
+
+  it('gives the name in the language of the app, unless it is the local one', () => {
+    const place = { ...colosseum, name: 'Colosseo', nameEn: 'Colosseum', names: { de: 'Kolosseum' } };
+    expect(otherName(place, 'de-DE')).toBe('Kolosseum');
+    expect(otherName(place, 'fr-FR')).toBe('Colosseum');
+    expect(otherName(trattoria, 'de-DE')).toBeUndefined();
+    const gate = { ...place, name: 'Brandenburger Tor', nameEn: 'Brandenburg Gate' };
+    expect(otherName({ ...gate, names: { de: gate.name } }, 'de-DE')).toBeUndefined();
   });
 
   it('saves a place as a draft activity that shows on the trip map', () => {
