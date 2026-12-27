@@ -32,7 +32,11 @@ var syncedCollections = map[string]bool{
 	"lodgings":        true,
 	"activities":      true,
 	"trip_list_items": true,
+	journalCollection: true,
 }
+
+// The notes people write about the days of a trip. Each is its author's.
+const journalCollection = "trip_journal"
 
 // Of the trip itself only the notes can be edited offline.
 var syncedTripFields = map[string]bool{"notes": true}
@@ -115,8 +119,8 @@ func reject(format string, args ...any) error {
 // twice, a field that already has the new value is left alone and a record
 // that is already gone counts as deleted.
 //
-// Someone who may only read the trip can tick their own list entries. Their
-// other changes are refused.
+// Someone who may only read the trip can tick their own list entries and write
+// their own journal notes. Their other changes are refused.
 func SyncTrip(e *core.RequestEvent) error {
 	trip := e.Get("trip").(*core.Record)
 
@@ -134,7 +138,9 @@ func SyncTrip(e *core.RequestEvent) error {
 	}
 	// Without any change they could make, they may not use this at all: the
 	// device then says that the trip can no longer be edited
-	if !canEdit && !slices.ContainsFunc(req.Changes, isTick) {
+	if !canEdit && !slices.ContainsFunc(req.Changes, func(change syncChange) bool {
+		return isTick(change) || change.Collection == journalCollection
+	}) {
 		return e.ForbiddenError("Cannot access this trip", nil)
 	}
 
@@ -142,7 +148,11 @@ func SyncTrip(e *core.RequestEvent) error {
 	err = e.App.RunInTransaction(func(txApp core.App) error {
 		for _, change := range req.Changes {
 			apply := applySyncChange
-			if !canEdit {
+			if change.Collection == journalCollection {
+				apply = func(txApp core.App, tripId string, change syncChange) (syncResult, error) {
+					return applyJournalChange(txApp, tripId, change, e.Auth)
+				}
+			} else if !canEdit {
 				apply = func(txApp core.App, tripId string, change syncChange) (syncResult, error) {
 					return applyTick(txApp, tripId, change, e.Auth)
 				}
@@ -196,6 +206,48 @@ func applyTick(txApp core.App, tripId string, change syncChange, user *core.Reco
 	}
 	if !allowed {
 		return syncResult{}, reject("you can only tick what is yours to do or to pack")
+	}
+	return applySyncChange(txApp, tripId, change)
+}
+
+// applyJournalChange applies a change to the journal as the collection's rules
+// would: a new note is by whoever sends it, and an existing one is changed or
+// deleted only by those the rules let.
+func applyJournalChange(txApp core.App, tripId string, change syncChange, user *core.Record) (syncResult, error) {
+	collection, err := txApp.FindCollectionByNameOrId(journalCollection)
+	if err != nil {
+		return syncResult{}, err
+	}
+
+	if change.Action == "create" {
+		if change.Data == nil {
+			change.Data = map[string]any{}
+		}
+		change.Data["author"] = user.Id
+		return applySyncChange(txApp, tripId, change)
+	}
+
+	for _, name := range []string{"author", "authorName"} {
+		if _, ok := change.Fields[name]; ok {
+			return syncResult{}, reject("field %q cannot be changed", name)
+		}
+	}
+	record, err := findInTrip(txApp, collection, tripId, change.RecordId)
+	if err != nil {
+		return syncResult{}, err
+	}
+	if record != nil {
+		rule := collection.UpdateRule
+		if change.Action == "delete" {
+			rule = collection.DeleteRule
+		}
+		allowed, err := txApp.CanAccessRecord(record, access.RequestInfo(user), rule)
+		if err != nil {
+			return syncResult{}, err
+		}
+		if !allowed {
+			return syncResult{}, reject("only the person who wrote this note can change it")
+		}
 	}
 	return applySyncChange(txApp, tripId, change)
 }

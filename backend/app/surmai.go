@@ -99,8 +99,8 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/save-transportation", R.SaveTransportation)
 		tripRoutes.POST("/save-lodging", R.SaveLodging)
 		tripRoutes.POST("/save-activity", R.SaveActivity)
-		// Someone who may only read the trip can tick their own list entries,
-		// so SyncTrip checks each change itself
+		// Someone who may only read the trip can tick their own list entries
+		// and write in the journal, so SyncTrip checks each change itself
 		tripRoutes.POST("/sync", R.SyncTrip).
 			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 		tripRoutes.POST("/explore-places", R.ExplorePlaces)
@@ -199,6 +199,9 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordEnrich("trips").BindFunc(hooks.AddTripAccessAttribute)
 	app.OnRecordValidate("trip_list_items").BindFunc(hooks.CheckListItem)
 	app.OnRecordUpdateRequest("trip_list_items").BindFunc(hooks.RestrictListItemUpdate)
+	app.OnRecordCreate("trip_journal").BindFunc(hooks.SignJournalNote)
+	app.OnRecordUpdate("trip_journal").BindFunc(hooks.SignJournalNote)
+	app.OnRecordUpdate("users").BindFunc(hooks.RenameJournalAuthor)
 
 	app.OnRecordCreateRequest("invitations").BindFunc(hooks.CreateTripCollaborationInvitation)
 	app.OnRecordUpdateRequest("invitations").BindFunc(hooks.UpdateTripCollaborationInvitation)

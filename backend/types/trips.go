@@ -132,6 +132,13 @@ type ListItem struct {
 	Position  float64        `json:"position"`
 }
 
+// JournalNote is what someone wrote about a day of a trip.
+type JournalNote struct {
+	Day    types.DateTime `json:"day"`
+	Text   string         `json:"text"`
+	Author string         `json:"author,omitempty"`
+}
+
 type Trip struct {
 	Id                 string         `json:"id"`
 	Name               string         `json:"name"`
@@ -172,6 +179,7 @@ type ExportedTrip struct {
 	Attachments       []*Attachment       `json:"attachments"`
 	TravellerProfiles []*TravellerProfile `json:"travellerProfiles"`
 	ListItems         []*ListItem         `json:"listItems"`
+	Journal           []*JournalNote      `json:"journal,omitempty"`
 }
 
 type Airport struct {

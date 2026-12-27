@@ -53,6 +53,7 @@ var demoTripDateFields = map[string][]string{
 	"activities":      {"startDate", "endDate"},
 	"trip_expenses":   {"occurredOn"},
 	"trip_list_items": {"due"},
+	"trip_journal":    {"day"},
 }
 
 type ImportDemoDataJob struct {
