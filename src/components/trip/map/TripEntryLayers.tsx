@@ -1,12 +1,12 @@
 import { Button, Stack, Text } from '@mantine/core';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Marker, Polyline, Popup, useMap } from 'react-leaflet';
+import { Marker, Polyline } from 'react-leaflet';
 import { Link } from 'react-router-dom';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { buildStopIcon } from '@src/components/maps/markerIcons.ts';
-import { popupPadding } from '@src/components/trip/activities/explorer/mapView.ts';
+import { MapPopup } from '@src/components/trip/map/MapPopup.tsx';
 import { entryLink } from '@src/components/trip/map/tripMapData.ts';
 import { kindLabel, roleLabel } from '@src/components/trip/map/tripMapLabels.ts';
 import { ENTRY_COLORS, markerIconFor } from '@src/components/trip/map/tripMarkerIcons.ts';
@@ -49,7 +49,6 @@ export const TripEntryLayers = ({
   picked: { key: string } | null;
 }) => {
   const { t } = useTranslation();
-  const map = useMap();
   const close = useZoom() >= CLOSE;
   const pins = useRef(new Map<string, LeafletMarker>());
   useOpenPopup(pins, picked);
@@ -89,7 +88,7 @@ export const TripEntryLayers = ({
               }
             }}
           >
-            <Popup {...popupPadding(map)}>
+            <MapPopup>
               <Stack gap={4} miw={200}>
                 <Text size="xs" c="dimmed" tt="uppercase" fw={700} lts="0.06em" component="div">
                   {kindLabel(t, marker)}
@@ -115,7 +114,7 @@ export const TripEntryLayers = ({
                   {t('trip_map_open_entry', 'Open in trip')}
                 </Button>
               </Stack>
-            </Popup>
+            </MapPopup>
           </Marker>
         ))}
     </>

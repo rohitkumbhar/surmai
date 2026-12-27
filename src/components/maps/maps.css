@@ -74,6 +74,23 @@
   }
 }
 
+/* Room for the map on a phone */
+@media (max-width: 48em) {
+  .leaflet-container .leaflet-popup-content {
+    margin: 8px 12px;
+  }
+}
+
+/* Where the device is */
+.surmai-map-me > div {
+  width: 18px;
+  height: 18px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #1a73e8;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+}
+
 /* What can be added to a trip, beside the solid pins of what is in it */
 .surmai-map-dot {
   display: grid;

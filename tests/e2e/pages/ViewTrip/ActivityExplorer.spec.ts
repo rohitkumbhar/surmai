@@ -180,6 +180,85 @@ test.describe('Destination explorer', () => {
     await expect.poll(top).toBe(half);
   });
 
+  test('offers to search an area once the map is well away from the last one', async ({
+    page,
+    user,
+    createTrip,
+    signIn,
+  }) => {
+    const trip = await createTrip({
+      name: 'Paris moves',
+      startDate: isoDay(1),
+      endDate: isoDay(3),
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+    await expect(page.getByTestId('explorer-result').first()).toBeVisible();
+    // The map takes moves for its own for a moment after it opens
+    await page.waitForTimeout(1600);
+
+    const button = page.getByRole('button', { name: 'Search this area' });
+    const map = (await page.getByTestId('trip-map').boundingBox())!;
+    // From left to right and back, clear of the pins and buttons, and let go without a flick
+    const drag = async (by: number) => {
+      const [x, y] = [map.x + map.width / 2 - by / 2, map.y + 250];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + by, y, { steps: 10 });
+      await page.waitForTimeout(150);
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+    };
+    await drag(60);
+    await expect(button).toBeHidden();
+    // Small moves add up
+    await drag(60);
+    await drag(60);
+    await expect(button).toBeVisible();
+    // and back is back
+    await drag(-120);
+    await expect(button).toBeHidden();
+
+    await drag(200);
+    const searched = page.waitForRequest(`**/api/surmai/trip/${trip.id}/explore-places`);
+    await button.click();
+    expect((await searched).postDataJSON()).toHaveProperty('latitude');
+    await expect(button).toBeHidden();
+    // From here on it is about this area
+    await drag(60);
+    await expect(button).toBeHidden();
+  });
+
+  test('the map stays where it is moved to while details are open', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({
+      name: 'Paris stays',
+      startDate: isoDay(1),
+      endDate: isoDay(3),
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+    await page.getByTestId('explorer-result').getByText('Louvre Museum').click();
+    await expect(page.locator('.leaflet-popup')).toContainText('Louvre Museum');
+    // Arrived, and past the moment in which moves are the map's own
+    await page.waitForTimeout(1600);
+
+    const pin = page.locator('.surmai-map-marker-selected');
+    const map = (await page.getByTestId('trip-map').boundingBox())!;
+    const before = (await pin.boundingBox())!.x;
+    await page.mouse.move(map.x + 30, map.y + 285);
+    await page.mouse.down();
+    await page.mouse.move(map.x + 330, map.y + 285, { steps: 10 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await expect(page.getByRole('button', { name: 'Search this area' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(Math.abs((await pin.boundingBox())!.x - before - 300)).toBeLessThan(10);
+  });
+
   test('says when it is still getting the places', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip({
       name: 'Somewhere new',

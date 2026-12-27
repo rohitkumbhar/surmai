@@ -129,7 +129,7 @@ export const useExplorerState = (
     setKinds((current) => current.filter((kind) => !own.includes(kind)));
   };
 
-  const onViewMoved = useCallback((moved: ExploreArea) => setViewArea(moved), []);
+  const onViewMoved = useCallback((moved: ExploreArea | null) => setViewArea(moved), []);
 
   const searchThisArea = () => {
     if (viewArea) {
@@ -175,6 +175,7 @@ export const useExplorerState = (
     setNameInput,
     name,
     searchByName,
+    area,
     // The search is of another area than the destination
     movedAway: !!area && !('destinationId' in area),
     viewMoved: !!viewArea,

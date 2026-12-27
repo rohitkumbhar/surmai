@@ -1,5 +1,5 @@
 import { ActionIcon, Button, LoadingOverlay, Tooltip } from '@mantine/core';
-import { IconMaximize, IconMinimize, IconSearch } from '@tabler/icons-react';
+import { IconCurrentLocation, IconMaximize, IconMinimize, IconSearch } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapContainer, ZoomControl } from 'react-leaflet';
@@ -10,15 +10,19 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { SurmaiTileLayer } from '@src/components/maps/SurmaiTileLayer.tsx';
 import { POIMarkers } from '@src/components/trip/activities/explorer/POIMarkers.tsx';
 import { useExplorerState } from '@src/components/trip/activities/explorer/useExplorerState.ts';
+import { MyLocationMarker } from '@src/components/trip/map/MyLocationMarker.tsx';
 import { StopMarkers, TripEntryLayers } from '@src/components/trip/map/TripEntryLayers.tsx';
 import classes from '@src/components/trip/map/TripMap.module.css';
 import { TripMapCamera } from '@src/components/trip/map/TripMapCamera.tsx';
 import { TripMapPanel } from '@src/components/trip/map/TripMapPanel.tsx';
 import { buildRoute, buildTripStops } from '@src/components/trip/map/tripStops.ts';
+import { useMyLocation } from '@src/components/trip/map/useMyLocation.ts';
 import { useTripMapData } from '@src/components/trip/map/useTripMapData.ts';
+import { showErrorNotification } from '@src/lib/notifications.tsx';
 
 import type { LatLng } from '@src/components/trip/map/tripMapData.ts';
 import type { TripStop } from '@src/components/trip/map/tripStops.ts';
+import type { LocationProblem } from '@src/components/trip/map/useMyLocation.ts';
 import type { Trip } from '@src/types/trips.ts';
 
 const WHOLE_TRIP = 'all';
@@ -56,6 +60,18 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
       selection?.from === 'list' ? { position: [selection.place.latitude, selection.place.longitude] as LatLng } : null,
     [selection]
   );
+
+  const whyNoLocation = (problem: LocationProblem) =>
+    showErrorNotification({
+      title: t('trip_map_location_failed', 'Your location is not available'),
+      message: {
+        insecure: t('trip_map_location_insecure', 'Browsers only share it with sites opened over HTTPS.'),
+        denied: t('trip_map_location_denied', 'Allow this site to use your location in the settings of your browser.'),
+        unavailable: t('trip_map_location_unavailable', 'The device could not find out where it is. Try again later.'),
+      }[problem],
+      error: problem,
+    });
+  const me = useMyLocation(whyNoLocation);
 
   const openStop = (stop?: TripStop) => {
     setPickedEntry(null);
@@ -96,6 +112,8 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
     ? t('trip_map_leave_full_screen', 'Leave full screen')
     : t('trip_map_full_screen', 'Full screen');
 
+  const locateLabel = t('trip_map_my_location', 'Show where I am');
+
   return (
     <div
       ref={frame}
@@ -128,9 +146,12 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
           center={open?.position}
           points={points}
           target={pickedPlace || pickedEntry}
+          here={me.target}
+          searched={explorer.area}
           onMoved={explorer.onViewMoved}
         />
         <TripEntryLayers tripId={trip.id} data={mapData} stops={stops} picked={pickedEntry} />
+        {me.location && <MyLocationMarker location={me.location} />}
         <StopMarkers stops={stops} open={open} onOpen={openStop} />
         <POIMarkers
           // What is in the trip has its own pin there
@@ -165,6 +186,20 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
           }
         }}
       />
+
+      <Tooltip label={locateLabel} position="left" disabled={isMobile}>
+        <ActionIcon
+          className={classes.locate}
+          size={isMobile ? 40 : 34}
+          variant="default"
+          aria-label={locateLabel}
+          loading={me.waiting}
+          data-active={!!me.location || undefined}
+          onClick={me.locate}
+        >
+          <IconCurrentLocation size={isMobile ? 22 : 18} />
+        </ActionIcon>
+      </Tooltip>
 
       {!isMobile && (
         <Tooltip label={fullScreenLabel} position="left">

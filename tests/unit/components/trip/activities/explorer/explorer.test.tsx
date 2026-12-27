@@ -30,7 +30,7 @@ const {
   MAX_RADIUS,
   MIN_RADIUS,
 } = await import('@src/components/trip/activities/explorer/explorerHelpers');
-const { crowdedOut } = await import('@src/components/trip/activities/explorer/mapView');
+const { crowdedOut, newGround } = await import('@src/components/trip/activities/explorer/mapView');
 const { settle } = await import('@src/components/trip/activities/explorer/useBottomSheet');
 const { useExplorerState } = await import('@src/components/trip/activities/explorer/useExplorerState');
 
@@ -126,6 +126,22 @@ describe('crowded places', () => {
       'bench',
     ]);
     expect(crowdedOut([at('one', 0), at('two', 50)]).size).toBe(0);
+  });
+});
+
+describe('newGround', () => {
+  const view = { x: 400, y: 200 };
+
+  it('is the part of the view that was not in the earlier one', () => {
+    expect(newGround({ x: 0, y: 0 }, view, 0)).toBe(0);
+    expect(newGround({ x: 100, y: 0 }, view, 0)).toBeCloseTo(0.25);
+    expect(newGround({ x: -200, y: 100 }, view, 0)).toBeCloseTo(0.75);
+    expect(newGround({ x: 0, y: 900 }, view, 0)).toBe(1);
+  });
+
+  it('is nothing when closer, and most of the view when further away', () => {
+    expect(newGround({ x: 50, y: 0 }, view, 1)).toBe(0);
+    expect(newGround({ x: 0, y: 0 }, view, -1)).toBeCloseTo(0.75);
   });
 });
 

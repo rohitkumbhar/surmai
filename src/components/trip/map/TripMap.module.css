@@ -308,6 +308,7 @@
 
 /* Buttons over the map */
 .fullScreen,
+.locate,
 .reopen {
   position: absolute;
   top: 12px;
@@ -317,6 +318,20 @@
 
 .fullScreen {
   right: 12px;
+}
+
+.locate {
+  top: 54px;
+  right: 12px;
+
+  /* There is no full screen button above it */
+  @media (max-width: $mantine-breakpoint-sm) {
+    top: 12px;
+  }
+
+  &[data-active] {
+    color: #1a73e8;
+  }
 }
 
 .reopen {

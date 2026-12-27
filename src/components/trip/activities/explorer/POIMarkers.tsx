@@ -1,12 +1,14 @@
-import { Anchor, Button, Stack, Text } from '@mantine/core';
+import { Anchor, Button, Group, Stack, Text } from '@mantine/core';
 import { IconCheck, IconPlus } from '@tabler/icons-react';
 import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Marker, Popup, useMap } from 'react-leaflet';
+import { Marker, useMap } from 'react-leaflet';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { categoryInfo, placeMarkerIcon } from '@src/components/trip/activities/explorer/categories.ts';
 import { humanizeKind } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
-import { crowdedOut, popupPadding } from '@src/components/trip/activities/explorer/mapView.ts';
+import { crowdedOut } from '@src/components/trip/activities/explorer/mapView.ts';
+import { MapPopup } from '@src/components/trip/map/MapPopup.tsx';
 import { useOpenPopup } from '@src/components/trip/map/useOpenPopup.ts';
 import { useZoom } from '@src/components/trip/map/useZoom.ts';
 
@@ -32,6 +34,7 @@ export const POIMarkers = ({
   onDeselect: (id: string) => void;
 }) => {
   const { t } = useTranslation();
+  const { isMobile } = useSurmaiContext();
   const map = useMap();
   const markers = useRef(new Map<string, LeafletMarker>());
 
@@ -73,10 +76,11 @@ export const POIMarkers = ({
               popupclose: () => onDeselect(place.id),
             }}
           >
-            <Popup {...popupPadding(map)}>
-              <Stack gap={6} miw={220}>
+            <MapPopup>
+              {/* On a phone, long details are cut short to leave some of the map */}
+              <Stack gap={isMobile ? 4 : 6} miw={isMobile ? 180 : 220}>
                 <div>
-                  <Text fw={700} size="sm" component="div">
+                  <Text fw={700} size="sm" lh={1.3} pr={isMobile ? 12 : 0} component="div">
                     {place.name}
                   </Text>
                   {place.nameEn && (
@@ -89,33 +93,35 @@ export const POIMarkers = ({
                   </Text>
                 </div>
                 {place.address && (
-                  <Text size="xs" component="div">
+                  <Text size="xs" lineClamp={isMobile ? 1 : undefined} component="div">
                     {place.address}
                   </Text>
                 )}
                 {place.openingHours && (
-                  <Text size="xs" c="dimmed" component="div">
+                  <Text size="xs" c="dimmed" lineClamp={isMobile ? 2 : undefined} component="div">
                     {place.openingHours}
                   </Text>
                 )}
-                {place.website && (
-                  <Anchor size="xs" href={place.website} target="_blank" rel="noopener noreferrer">
-                    {t('explorer_visit_website', 'Website')}
-                  </Anchor>
-                )}
-                <Button
-                  size="compact-sm"
-                  leftSection={isAdded ? <IconCheck size={14} /> : <IconPlus size={14} />}
-                  onClick={() => !isAdded && onAdd(place)}
-                  disabled={isAdded}
-                  loading={savingId === place.id}
-                  color={isAdded ? 'teal' : undefined}
-                  variant={isAdded ? 'light' : 'filled'}
-                >
-                  {isAdded ? t('explorer_added', 'Added to the trip') : t('explorer_add_to_trip', 'Add to trip')}
-                </Button>
+                <Group gap="sm" wrap="nowrap">
+                  <Button
+                    size="compact-sm"
+                    leftSection={isAdded ? <IconCheck size={14} /> : <IconPlus size={14} />}
+                    onClick={() => !isAdded && onAdd(place)}
+                    disabled={isAdded}
+                    loading={savingId === place.id}
+                    color={isAdded ? 'teal' : undefined}
+                    variant={isAdded ? 'light' : 'filled'}
+                  >
+                    {isAdded ? t('explorer_added', 'Added to the trip') : t('explorer_add_to_trip', 'Add to trip')}
+                  </Button>
+                  {place.website && (
+                    <Anchor size="xs" href={place.website} target="_blank" rel="noopener noreferrer">
+                      {t('explorer_visit_website', 'Website')}
+                    </Anchor>
+                  )}
+                </Group>
               </Stack>
-            </Popup>
+            </MapPopup>
           </Marker>
         );
       })}

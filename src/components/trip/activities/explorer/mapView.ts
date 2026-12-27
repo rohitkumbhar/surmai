@@ -46,6 +46,24 @@ export const popupPadding = (map: LeafletMap) => {
   };
 };
 
+/**
+ * How much of the view was not in an earlier one, from 0 to 1. `offset` is how
+ * far the middle of the earlier one is from the middle of this one, in pixels.
+ */
+export const newGround = (
+  offset: { x: number; y: number },
+  view: { x: number; y: number },
+  /** How many levels closer the map is now; negative when it is further away */
+  zoomedBy: number
+) => {
+  const scale = 2 ** zoomedBy;
+  const shared = (by: number, length: number) => {
+    const reach = (length * scale) / 2;
+    return Math.max(0, Math.min(length / 2, by + reach) - Math.max(-length / 2, by - reach)) / length;
+  };
+  return 1 - shared(offset.x, view.x) * shared(offset.y, view.y);
+};
+
 /** Pixels between two pins that both have room */
 const ROOM = 24;
 

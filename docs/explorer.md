@@ -81,4 +81,8 @@ for which trip, nor when. Nothing is asked while the explorer is off.
 Browsers never talk to any of them, only to Surmai. The images of the map itself are another matter: browsers load those
 from the tile server that is set on the same page.
 
+The map can also show people where they are, if they press its location button and allow it. Their browser keeps that to
+itself, but the tile server sees which part of the map is shown, and **Search this area** sends the area to Surmai.
+Browsers only share the location with sites opened over HTTPS.
+
 The places are from OpenStreetMap contributors, and the explorer says so.

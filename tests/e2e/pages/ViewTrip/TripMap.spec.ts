@@ -149,4 +149,48 @@ test.describe('Trip map', () => {
     await expect(page.getByTestId('trip-map').locator('.leaflet-container')).toBeVisible();
     await expect(page.getByText('Add transportation, lodging or activities to see them on the map.')).toBeVisible();
   });
+
+  test('shows where the device is, and offers to search there', async ({ page, context, user, createTrip, signIn }) => {
+    const trip = await createTrip({
+      name: 'Paris on foot',
+      startDate: isoDay(1),
+      endDate: isoDay(3),
+      destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+    });
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 48.8738, longitude: 2.295, accuracy: 30 });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+    const map = page.getByTestId('trip-map');
+    await page.getByTestId('explorer-result').getByText('Louvre Museum').click();
+    await expect(map.locator('.leaflet-popup')).toContainText('Louvre Museum');
+    await expect(map.locator('.surmai-map-me')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Show where I am' }).click();
+    await expect(map.locator('.surmai-map-me')).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Search this area' })).toBeVisible();
+    // What was picked elsewhere is let go of
+    await expect(map.locator('.surmai-map-marker-selected')).toHaveCount(0);
+  });
+
+  test('says why it cannot show where the device is', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({ name: 'Nowhere to be seen', startDate: isoDay(1), endDate: isoDay(3) });
+    await page.addInitScript(() => {
+      navigator.geolocation.watchPosition = (_, failed) => {
+        setTimeout(() => failed!({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError));
+        return 1;
+      };
+    });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#map`);
+    const button = page.getByRole('button', { name: 'Show where I am' });
+    await button.click();
+    await expect(page.getByText('Allow this site to use your location in the settings of your browser.')).toBeVisible();
+    await expect(button).toBeEnabled();
+
+    // Plain http, as on many home networks
+    await page.evaluate(() => Object.defineProperty(globalThis, 'isSecureContext', { value: false }));
+    await button.click();
+    await expect(page.getByText('Browsers only share it with sites opened over HTTPS.')).toBeVisible();
+  });
 });
