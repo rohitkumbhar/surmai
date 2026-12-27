@@ -117,6 +117,15 @@
   color: var(--mantine-color-dimmed);
 }
 
+.addNote {
+  flex: none;
+  margin-inline-start: auto;
+
+  .nothing + & {
+    margin-inline-start: 0;
+  }
+}
+
 /* A day with nothing on it is one line */
 .day[data-empty] {
   box-shadow: none;

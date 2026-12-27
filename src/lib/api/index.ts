@@ -142,6 +142,14 @@ export {
 } from '@src/lib/api/pocketbase/list_items.ts';
 
 export {
+  createJournalNote,
+  deleteJournalNote,
+  listTripJournal,
+  listTripsWithMyNotes,
+  updateJournalNote,
+} from '@src/lib/api/pocketbase/journal.ts';
+
+export {
   getFlightRoute,
   getFlightStatus,
   type FlightRoute,

@@ -1,9 +1,11 @@
-import { Badge, Kbd, Loader, Text, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Kbd, Loader, Text, UnstyledButton } from '@mantine/core';
+import { IconPencilPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { ActivityLine } from '@src/components/trip/itinerary/ActivityLine.tsx';
 import {
   buildActivitiesIndex,
@@ -14,6 +16,9 @@ import {
 import classes from '@src/components/trip/itinerary/Itinerary.module.css';
 import { LodgingLine } from '@src/components/trip/itinerary/LodgingLine.tsx';
 import { TransportationLine } from '@src/components/trip/itinerary/TransportationLine.tsx';
+import { DayNotes } from '@src/components/trip/journal/DayNotes.tsx';
+import journalClasses from '@src/components/trip/journal/Journal.module.css';
+import { useTripJournal } from '@src/components/trip/journal/useTripJournal.ts';
 import { OtherPhotos } from '@src/components/trip/photos/OtherPhotos.tsx';
 import { PhotoNotes } from '@src/components/trip/photos/PhotoNotes.tsx';
 import { PhotoStrip } from '@src/components/trip/photos/PhotoStrip.tsx';
@@ -22,12 +27,21 @@ import { useSavedAlbums, useTripPhotos } from '@src/components/trip/photos/useTr
 import { listActivities, listLodgings, listTransportations } from '@src/lib/api';
 import { monthDayFormat } from '@src/lib/dateLanguage.ts';
 import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
+import { dayString } from '@src/lib/localTime.ts';
 import { scrollBehavior } from '@src/lib/motion.ts';
 import { singleKeyShortcutsOn } from '@src/lib/singleKeyShortcuts.ts';
 import { photosByDay, photosInOrder } from '@src/lib/tripPhotos.ts';
 
 import type { TripPhoto } from '@src/lib/tripPhotos.ts';
-import type { Activity, ItineraryLine, Lodging, Transportation, TravellerProfile, Trip } from '@src/types/trips.ts';
+import type {
+  Activity,
+  ItineraryLine,
+  JournalNote,
+  Lodging,
+  Transportation,
+  TravellerProfile,
+  Trip,
+} from '@src/types/trips.ts';
 import type { Dayjs } from 'dayjs';
 
 const dayId = (day: Dayjs) => `itinerary-day-${day.format('YYYYMMDD')}`;
@@ -69,11 +83,24 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
   const tripEnd = dayjs(trip.endDate).startOf('day');
   const today = dayjs().startOf('day');
 
+  const { user } = useCurrentUser();
+  const journal = useTripJournal(tripId);
+  const notesByDay = useMemo(() => {
+    const byDay = new Map<string, JournalNote[]>();
+    for (const note of journal.notes || []) {
+      const day = dayString(note.day);
+      byDay.set(day, [...(byDay.get(day) || []), note]);
+    }
+    return byDay;
+  }, [journal.notes]);
+  /** The days whose box for a new note is open */
+  const [writing, setWriting] = useState<string[]>([]);
+
   // Every day of the trip, and any day outside it that has something on it
   const days = useMemo(
-    () => itineraryDays(trip, transportations || {}, lodgings || {}, activities || {}),
+    () => itineraryDays(trip, transportations || {}, lodgings || {}, activities || {}, [...notesByDay.keys()]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transportations, lodgings, activities, trip.startDate, trip.endDate]
+    [transportations, lodgings, activities, notesByDay, trip.startDate, trip.endDate]
   );
 
   const loaded = !!transportations && !!lodgings && !!activities;
@@ -114,7 +141,7 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, todayIndex]);
 
-  // Photos that arrive on the days above would push today away. Once someone
+  // Photos and notes that arrive on the days above would push today away. Once someone
   // has moved on the page, it is left where they are.
   const moved = useRef(false);
   useEffect(() => {
@@ -124,10 +151,10 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
     return () => events.forEach((name) => window.removeEventListener(name, onMove));
   }, []);
   useLayoutEffect(() => {
-    if (photos.length === 0 || !opened.current || moved.current || todayIndex <= 0) return;
+    if ((photos.length === 0 && notesByDay.size === 0) || !opened.current || moved.current || todayIndex <= 0) return;
     document.getElementById(dayId(days[todayIndex].day))?.scrollIntoView({ behavior: 'instant', block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photos]);
+  }, [photos, notesByDay]);
 
   useShortcuts({ j: () => goTo(currentIndex + 1), k: () => goTo(currentIndex - 1) }, loaded);
 
@@ -169,7 +196,14 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
             const headingId = dayId(day);
             const isToday = day.isSame(today);
             const dayPhotos = byDay.get(dayKey(day)) || [];
-            const empty = lines.length === 0 && dayPhotos.length === 0;
+            const notes = notesByDay.get(dayKey(day)) || [];
+            const isWriting = writing.includes(dayKey(day));
+            const nothing = lines.length === 0 && dayPhotos.length === 0 && notes.length === 0 && !isWriting;
+            // One note each, about days that have come
+            const canWrite =
+              !!journal.notes && !day.isAfter(today) && !isWriting && !notes.some((note) => note.author === user?.id);
+            const empty = nothing && !(isToday && canWrite);
+            const write = () => setWriting((open) => [...open, dayKey(day)]);
             return (
               <section
                 key={day.toISOString()}
@@ -192,8 +226,22 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
                       {t('today', 'Today')}
                     </Badge>
                   )}
-                  {empty && (
+                  {nothing && (
                     <span className={classes.nothing}>{t('itinerary_nothing_planned', 'Nothing planned')}</span>
+                  )}
+                  {canWrite && !isToday && (
+                    <Button
+                      className={classes.addNote}
+                      size="compact-sm"
+                      variant="subtle"
+                      aria-label={t('journal_add_about', 'Add a note about {{day}}', { day: day.format('LL') })}
+                      onClick={write}
+                    >
+                      <IconPencilPlus size={15} />
+                      <Text span inherit visibleFrom="sm" ms={6}>
+                        {t('journal_add', 'Add a note')}
+                      </Text>
+                    </Button>
                   )}
                 </header>
                 {lines.length === 0
@@ -223,6 +271,28 @@ export const ItineraryView = ({ trip, tripTravellers = [] }: { trip: Trip; tripT
                     after={lines.length > 0}
                     onOpen={setOpenPhoto}
                   />
+                )}
+                <DayNotes
+                  trip={trip}
+                  day={dayKey(day)}
+                  dayName={day.format('LL')}
+                  notes={notes}
+                  journal={journal}
+                  writing={isWriting}
+                  headingId={headingId}
+                  onClose={() => setWriting((open) => open.filter((key) => key !== dayKey(day)))}
+                />
+                {canWrite && isToday && (
+                  <div className={journalClasses.prompt}>
+                    <Button
+                      size="compact-md"
+                      variant="light"
+                      leftSection={<IconPencilPlus size={16} />}
+                      onClick={write}
+                    >
+                      {t('journal_add_today', 'Add a note about today')}
+                    </Button>
+                  </div>
                 )}
               </section>
             );

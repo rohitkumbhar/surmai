@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
-import { AddPhotosCard } from '@src/components/home/AddPhotosCard.tsx';
+import { BackFromTripCard } from '@src/components/home/BackFromTripCard.tsx';
 import { BeforeYouGoCard } from '@src/components/home/BeforeYouGoCard.tsx';
 import { DestinationsCard } from '@src/components/home/DestinationsCard.tsx';
 import { GetSetUpCard } from '@src/components/home/GetSetUpCard.tsx';
@@ -188,7 +188,7 @@ export const MyTrips = () => {
 
         <div className={classes.side}>
           {invitations.length > 0 && <InvitationsCard invitations={invitations} />}
-          <AddPhotosCard trips={pastTrips} />
+          <BackFromTripCard trips={pastTrips} />
           {nextTrip && underway.length > 0 && nextTripLoaded && nextTripEntries && (
             <BeforeYouGoCard trip={nextTrip} todos={tripTodos(nextTripEntries, nextTripTravellers)} />
           )}

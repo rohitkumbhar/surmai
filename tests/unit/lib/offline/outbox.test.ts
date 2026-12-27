@@ -17,6 +17,8 @@ const { getSyncState, keepMine, keepTheirs, syncChanges, tryAgain } = await impo
 const { createExpense, deleteExpense, listExpenses, updateExpense } =
   await import('@src/lib/api/pocketbase/expenses.ts');
 const { saveTransportation } = await import('@src/lib/api/pocketbase/save_entity.ts');
+const { createJournalNote, deleteJournalNote, listTripJournal, updateJournalNote } =
+  await import('@src/lib/api/pocketbase/journal');
 const { createListItem, deleteListItem, listTripListItems, updateListItem } =
   await import('@src/lib/api/pocketbase/list_items.ts');
 const { saveTripNotes } = await import('@src/lib/api/pocketbase/trips.ts');
@@ -336,6 +338,36 @@ describe('offline changes', () => {
     const file = new File(['x'], 'ticket.pdf');
     await expect(saveTransportation('t1', { entityData: {} }, [file])).rejects.toThrow(/connection/);
     expect(await getOutbox()).toEqual([]);
+  });
+});
+
+describe('the journal of a trip', () => {
+  // savedTrip has no journal, as in a copy saved before there was one
+  it('can be written in offline, day by day', async () => {
+    setReachable(false);
+    const second = await createJournalNote('t1', '2026-06-02', 'Rain');
+    await createJournalNote('t1', '2026-06-01', 'Ramen');
+    expect((await listTripJournal('t1')).map((note) => note.text)).toEqual(['Ramen', 'Rain']);
+    expect(second).toMatchObject({ day: '2026-06-02 00:00:00.000Z', author: 'u' });
+
+    await updateJournalNote('t1', second.id, 'Rain all day');
+    const waiting = await getOutbox();
+    expect(waiting).toHaveLength(2);
+    expect(waiting[0]).toMatchObject({ collection: 'trip_journal', action: 'create', data: { text: 'Rain all day' } });
+
+    await deleteJournalNote('t1', second.id);
+    expect((await listTripJournal('t1')).map((note) => note.text)).toEqual(['Ramen']);
+  });
+
+  it('never sends the name of the author, which is for the server to set', async () => {
+    const note = { id: 'n1', trip: 't1', author: 'u1', authorName: 'Ann', day: '2026-06-01 00:00:00.000Z', text: 'Hi' };
+    client.collection('trip_journal').getFullList.mockResolvedValue([note]);
+    await listTripJournal('t1');
+    await vi.waitFor(async () => expect((await getServerCopy('t1'))?.journal).toEqual([note]));
+
+    setReachable(false);
+    await deleteJournalNote('t1', 'n1');
+    expect((await getOutbox())[0].seen).toEqual({ author: 'u1', day: note.day, text: 'Hi' });
   });
 });
 

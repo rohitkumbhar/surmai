@@ -1,0 +1,43 @@
+.note,
+.editor,
+.prompt {
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--surmai-border);
+
+  /* The heading of a day has a line of its own */
+  header + & {
+    border-top: 0;
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    padding-inline: 10px;
+  }
+}
+
+.noteHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 28px;
+}
+
+.author {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.text {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
