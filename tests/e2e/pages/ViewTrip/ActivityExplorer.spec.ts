@@ -39,6 +39,20 @@ test.describe('Destination explorer', () => {
     await expect(results).toHaveCount(3);
     await onlyShow.press('Escape');
 
+    // a name nothing has, taken away with the button and then by hand
+    const byName = page.getByRole('textbox', { name: 'Search by name' });
+    for (const clear of [
+      () => page.getByRole('button', { name: 'Clear', exact: true }).click(),
+      () => byName.fill(''),
+    ]) {
+      await byName.fill('Atlantis');
+      await byName.press('Enter');
+      await expect(page.getByText('No places found')).toBeVisible();
+      await clear();
+      await expect(byName).toHaveValue('');
+      await expect(results).toHaveCount(3);
+    }
+
     // food and drink is off until asked for
     await expect(results.filter({ hasText: 'Café de Flore' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Food & Drink' }).click();

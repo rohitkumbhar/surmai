@@ -138,6 +138,14 @@ export const useExplorerState = (
     }
   };
 
+  // An empty box means everything again, at once
+  const changeNameInput = (value: string) => {
+    setNameInput(value);
+    if (!value.trim()) {
+      setName('');
+    }
+  };
+
   const searchByName = () => {
     setName(nameInput.trim());
     if (viewArea) {
@@ -172,7 +180,7 @@ export const useExplorerState = (
     kinds,
     setKinds,
     nameInput,
-    setNameInput,
+    setNameInput: changeNameInput,
     name,
     searchByName,
     area,

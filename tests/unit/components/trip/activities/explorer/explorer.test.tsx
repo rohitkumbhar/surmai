@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -217,6 +218,30 @@ describe('useExplorerState', () => {
       name: 'Colosseo',
     });
     expect(result.current.viewMoved).toBe(false);
+  });
+
+  it('shows everything again once the name is gone, without asking for it again', async () => {
+    const everything = explorePlaces.getMockImplementation()!;
+    explorePlaces.mockImplementation(async (tripId: string, search: { categories: string[]; name: string }) =>
+      search.name ? { places: [] } : everything(tripId, search)
+    );
+    // Keeps what was found for a while, as the app does
+    const wrapper = withQueryClient(new QueryClient());
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper });
+    await waitFor(() => expect(result.current.places).toEqual([colosseum]));
+
+    act(() => result.current.setNameInput('Atlantis'));
+    // Not before it is asked for
+    expect(result.current.places).toEqual([colosseum]);
+    act(() => result.current.searchByName());
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+    expect(result.current.places).toEqual([]);
+    expect(explorePlaces).toHaveBeenCalledTimes(6);
+
+    act(() => result.current.setNameInput(''));
+    expect(result.current.name).toBe('');
+    expect(result.current.places).toEqual([colosseum]);
+    expect(explorePlaces).toHaveBeenCalledTimes(6);
   });
 
   it('shows only the kinds that were chosen', async () => {

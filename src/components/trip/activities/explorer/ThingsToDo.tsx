@@ -44,10 +44,7 @@ export const ThingsToDo = ({ state, onSelect }: { state: ExplorerState; onSelect
                 variant="subtle"
                 size="sm"
                 aria-label={t('explorer_clear_search', 'Clear')}
-                onClick={() => {
-                  state.setNameInput('');
-                  state.searchByName();
-                }}
+                onClick={() => state.setNameInput('')}
               >
                 <IconX size={14} />
               </ActionIcon>
