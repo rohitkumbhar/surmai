@@ -40,6 +40,33 @@ not to use it. A Gazetteer is the better choice.
 - Places that no trip needs and nobody looks at are deleted after 30 days. Activities that were added to a trip stay.
 - When the source does not answer, Surmai tries again after a while, at least every hour.
 
+### Looking at the data
+
+**Site Settings → Maps & explorer** says how many places there are and how many squares are on their way. The places
+themselves are not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be
+hundreds of thousands and they are searched by position.
+
+| Table                | What it holds                                                            |
+| -------------------- | ------------------------------------------------------------------------ |
+| `explorer_pois`      | the places: name, position, tags, address, website, opening hours        |
+| `explorer_pois_area` | the index of their positions                                             |
+| `explorer_squares`   | the squares of the map: `ready`, `waiting`, or `uncovered` by the source |
+| `explorer_meta`      | the index of the Gazetteer, and when it was last looked at               |
+
+To look at them, copy the database out of the container, here `surmai_server`, and open the copy with `sqlite3`. The
+newest changes are in the `-wal` file, so take both. It is only there while Surmai runs:
+
+```sh
+mkdir surmai-db
+docker cp surmai_server:/pb_data/data.db surmai-db/
+docker cp surmai_server:/pb_data/data.db-wal surmai-db/
+
+sqlite3 surmai-db/data.db "SELECT state, count(*) FROM explorer_squares GROUP BY state"
+sqlite3 surmai-db/data.db "SELECT name, tags FROM explorer_pois ORDER BY fame DESC LIMIT 20"
+```
+
+The copy has everything else in it too, such as accounts and trips, so delete it when you are done.
+
 ## What leaves your server
 
 Your server asks the Gazetteer for the squares around the destinations, each about 55 km high. It does not say for whom or
