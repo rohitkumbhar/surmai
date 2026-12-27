@@ -55,6 +55,8 @@
     "add_traveller": "Přidat cestovatele",
     "additional_fields": "Další pole",
     "address": "Adresa",
+    "address_search_hint": "Adresa nebo název hotelu, nádraží či památky",
+    "address_suggestions": "Místa",
     "admin_change_password": "Změnit heslo",
     "admin_password_changed": "Administrátorské heslo bylo změněno",
     "admin_password_not_changed": "Administrátorské heslo se nepodařilo změnit",

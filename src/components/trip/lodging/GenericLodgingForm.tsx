@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { AddressField } from '@src/components/places/AddressField.tsx';
+import { locationAt } from '@src/components/places/placeAddress.ts';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
@@ -60,6 +62,7 @@ export const GenericLodgingForm = ({
       link: lodging?.link,
       confirmationCode: lodging?.confirmationCode,
       place: lodging?.metadata?.place || '',
+      location: lodging?.metadata?.location,
       travellers: lodging?.travellers || [],
       notes: lodging?.metadata?.notes || '',
     },
@@ -98,7 +101,11 @@ export const GenericLodgingForm = ({
           link: values.link,
           travellers: values.travellers || [],
           cost: { value: values.cost, currency: values.currencyCode },
-          metadata: { place: values.place, notes: values.notes?.trim() },
+          metadata: {
+            place: values.place,
+            location: locationAt(values.address, values.location),
+            notes: values.notes?.trim(),
+          },
         },
       };
 
@@ -137,13 +144,22 @@ export const GenericLodgingForm = ({
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <TextInput
-            name={'address'}
+          <AddressField
+            trip={trip}
+            destinationId={form.getValues().place?.id}
+            stays
             label={t('lodging_address', 'Address')}
             description={t('lodging_address_desc', 'Address of the hotel, residence etc')}
-            required
-            key={form.key('address')}
             {...form.getInputProps('address')}
+            onPick={({ place, location, destination }) => {
+              form.setFieldValue('location', location);
+              if (!form.getValues().name?.trim()) {
+                form.setFieldValue('name', place.name);
+              }
+              if (!form.getValues().place && destination) {
+                form.setFieldValue('place', destination);
+              }
+            }}
           />
         </Grid.Col>
 

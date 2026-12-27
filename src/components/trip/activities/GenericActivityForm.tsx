@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { AddressField } from '@src/components/places/AddressField.tsx';
+import { locationAt } from '@src/components/places/placeAddress.ts';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
@@ -57,6 +59,7 @@ export const GenericActivityForm = ({
       endDate: activity?.endDate,
       link: activity?.link,
       place: activity?.metadata?.place,
+      location: activity?.metadata?.location,
       travellers: activity?.travellers || [],
     },
   });
@@ -93,7 +96,7 @@ export const GenericActivityForm = ({
           link: values.link,
           travellers: values.travellers || [],
           cost: { value: values.cost, currency: values.currencyCode },
-          metadata: { place: values.place },
+          metadata: { place: values.place, location: locationAt(values.address, values.location) },
         },
       };
 
@@ -140,13 +143,19 @@ export const GenericActivityForm = ({
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <TextInput
-            name={'address'}
+          <AddressField
+            trip={trip}
+            destinationId={form.getValues().place?.id}
+            withName
             label={t('activity_address', 'Address')}
             description={t('activity_address_desc', 'Location of the activity')}
-            required
-            key={form.key('address')}
             {...form.getInputProps('address')}
+            onPick={({ location, destination }) => {
+              form.setFieldValue('location', location);
+              if (!form.getValues().place && destination) {
+                form.setFieldValue('place', destination);
+              }
+            }}
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>

@@ -54,6 +54,8 @@
     "add_traveller": "Adicionar viajante",
     "additional_fields": "Campos adicionais",
     "address": "Morada",
+    "address_search_hint": "Morada, ou nome de um hotel, estação ou local de interesse",
+    "address_suggestions": "Locais",
     "admin_change_password": "Alterar palavra-passe",
     "admin_password_changed": "Palavra-passe do administrador alterada",
     "admin_password_not_changed": "Não foi possível alterar a palavra-passe do administrador",

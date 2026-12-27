@@ -54,6 +54,8 @@
     "add_traveller": "Ajouter un voyageur",
     "additional_fields": "Champs supplémentaires",
     "address": "Adresse",
+    "address_search_hint": "Adresse, ou nom d'un hôtel, d'une gare ou d'un site",
+    "address_suggestions": "Lieux",
     "admin_change_password": "Changer le mot de passe",
     "admin_password_changed": "Mot de passe administrateur modifié",
     "admin_password_not_changed": "Le mot de passe administrateur n'a pas pu être modifié",

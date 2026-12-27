@@ -23,6 +23,9 @@ var Tags = []string{
 	"amenity=theatre", "amenity=cinema", "amenity=arts_centre", "amenity=library", "amenity=planetarium",
 	"amenity=marketplace", "amenity=place_of_worship",
 	"amenity=restaurant", "amenity=cafe", "amenity=bar", "amenity=pub", "amenity=fast_food", "amenity=ice_cream",
+	// Not things to do, but where people sleep, and where they meet
+	"tourism=hotel", "tourism=hostel", "tourism=guest_house", "tourism=motel", "tourism=apartment",
+	"railway=station", "railway=halt", "amenity=bus_station", "amenity=ferry_terminal",
 }
 
 // Some kinds are mostly things nobody travels for: every parish church, and

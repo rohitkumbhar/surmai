@@ -1,7 +1,7 @@
 # Destination explorer
 
-The explorer shows things to do around the destinations of a trip on its map, and adds them to the trip. It is **off** by
-default.
+The explorer shows things to do around the destinations of a trip on its map, and adds them to the trip. With it on, Surmai
+also suggests [places by name](#finding-an-address) where people type an address. It is **off** by default.
 
 Surmai keeps the places itself. It fetches those around the destinations of current and upcoming trips ahead of time, so
 exploring does not wait for another service, and one that is down is not noticed.
@@ -24,6 +24,20 @@ it. The rest of the map is there with or without the explorer.
 | Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server |
 | Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                    |
 | What people can look for | all       | Sights and culture, parks and nature, food and drink. Libraries and cinemas only show when chosen or searched by name              |
+
+### Finding an address
+
+The address of a lodging or an activity can be found by name: type a few letters of a hotel, a station, a sight or a
+restaurant near one of the trip's destinations, and pick it. Surmai fills in the address, and puts the pin where the place
+is rather than in the middle of the city. This is also for where a tour picks people up. Anything else can be typed as before.
+
+- The names are looked up in what Surmai keeps, so what people type stays on your server.
+- Accents do not matter: `hotel` finds `Hôtel`.
+- When the map has no street for a place, its name and city are filled in.
+- The place belongs to the address. When the address is changed, the pin goes back to the destination.
+- Streets and house numbers cannot be looked up.
+- Hotels and stations are not among the things to do. A Gazetteer from before they were added has none, until it has been
+  updated and has made its files again.
 
 ### With Overpass
 

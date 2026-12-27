@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"gazetteer/osm"
 	"gazetteer/squares"
+	"hash/fnv"
 	"io"
 	"net/http"
 	"net/url"
@@ -31,8 +32,9 @@ const (
 
 // The versions of squares that have no fingerprint.
 const (
-	emptyVersion    = "empty"
-	overpassVersion = "overpass"
+	emptyVersion = "empty"
+	// Followed by a hash of what was asked for, so that a change of it is noticed
+	overpassVersion = "overpass-"
 )
 
 // checkEvery is how often a Gazetteer is asked whether there is anything new. It
@@ -250,10 +252,14 @@ type overpass struct {
 
 func (o *overpass) prepare(context.Context, time.Time) (bool, error) { return false, nil }
 
-func (o *overpass) current(squares.Square) (string, bool) { return overpassVersion, true }
+func (o *overpass) current(squares.Square) (string, bool) {
+	hash := fnv.New64a()
+	_, _ = hash.Write([]byte(strings.Join(explore.Tags(), " ")))
+	return overpassVersion + strconv.FormatUint(hash.Sum64(), 16), true
+}
 
-func (o *overpass) outdated(version string, fetched time.Time, _ string, now time.Time) bool {
-	return version == "" || now.Sub(fetched) >= overpassAge
+func (o *overpass) outdated(version string, fetched time.Time, current string, now time.Time) bool {
+	return version != current || now.Sub(fetched) >= overpassAge
 }
 
 const (

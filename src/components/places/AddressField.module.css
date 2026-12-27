@@ -1,0 +1,20 @@
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.option svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.option > div {
+  min-width: 0;
+}
+
+.credit {
+  padding: 6px var(--mantine-spacing-xs) 2px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}

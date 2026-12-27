@@ -2,7 +2,7 @@
 
 Gazetteer makes small files of points of interest out of [OpenStreetMap](https://www.openstreetmap.org/) and serves
 them. Surmai's destination explorer has its places from there: the museums, parks and restaurants it shows around the
-destinations of a trip. (A gazetteer is an index of places.)
+destinations of a trip, and the hotels and stations people find by name. (A gazetteer is an index of places.)
 
 It is a program of its own, with its own image. It needs no database, no account and no access to Surmai. How to connect
 the two, and what administrators can set in Surmai, is in [docs/explorer.md](../docs/explorer.md).

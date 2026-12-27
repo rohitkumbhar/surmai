@@ -54,6 +54,8 @@
     "add_traveller": "Añadir viajero",
     "additional_fields": "Campos adicionales",
     "address": "Dirección",
+    "address_search_hint": "Dirección, o nombre de un hotel, estación o lugar de interés",
+    "address_suggestions": "Lugares",
     "admin_change_password": "Cambiar Clave",
     "admin_password_changed": "Clave del Administrador Cambiada",
     "admin_password_not_changed": "La Clave del Administrador no pudo ser cambiada",

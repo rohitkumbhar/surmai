@@ -209,11 +209,13 @@ export * from '@src/lib/api/pocketbase/assistant.ts';
 export {
   explorePlaces,
   getPlacesExplorerStatus,
+  suggestPlaces,
   type ExploreArea,
   type ExplorePlace,
   type ExplorePoint,
   type ExploreResult,
   type PlacesExplorerStatus,
+  type PlaceSuggestion,
   type ExploreSearch,
 } from '@src/lib/api/pocketbase/explore.ts';
 

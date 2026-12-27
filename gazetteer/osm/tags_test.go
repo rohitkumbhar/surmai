@@ -17,6 +17,8 @@ func TestPoi(t *testing.T) {
 			"historic=castle tourism=attraction tourism=museum"},
 		{"no name", map[string]string{"tourism": "museum"}, ""},
 		{"something else", map[string]string{"name": "Bakery", "shop": "bakery"}, ""},
+		{"a hotel", map[string]string{"name": "Ritz", "tourism": "hotel"}, "tourism=hotel"},
+		{"a station", map[string]string{"name": "Termini", "railway": "station"}, "railway=station"},
 		{"an extra tag", map[string]string{"name": "Brewery", "craft": "brewery"}, "craft=brewery"},
 		{"a parish church", map[string]string{"name": "St Paul", "amenity": "place_of_worship"}, ""},
 		{"a famous church", map[string]string{"name": "Notre-Dame", "amenity": "place_of_worship", "wikidata": "Q2981"}, "amenity=place_of_worship"},

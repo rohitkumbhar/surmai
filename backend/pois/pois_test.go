@@ -256,7 +256,7 @@ func TestPlacesAreSortedAgainAfterAnUpdate(t *testing.T) {
 	g.takeAsked()
 
 	for _, statement := range []string{
-		"UPDATE explorer_pois SET kinds = 0",
+		"UPDATE explorer_pois SET kinds = 0, fold = 'before'",
 		"UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'",
 	} {
 		result, err := f.app.DB().NewQuery(statement).Execute()
@@ -272,6 +272,11 @@ func TestPlacesAreSortedAgainAfterAnUpdate(t *testing.T) {
 
 	if got := ids(f.search(t, now, paris("attractions", "food_drink"))); got != "relation/1 node/3" {
 		t.Errorf("found %q", got)
+	}
+	named := paris("food_drink")
+	named.Name = "cafe de"
+	if got := ids(f.search(t, now, named)); got != "node/3" {
+		t.Errorf("found %q by name", got)
 	}
 	if asked := g.takeAsked(); len(asked) != 0 {
 		t.Errorf("asked for %v, want nothing fetched again", asked)
@@ -573,7 +578,7 @@ func TestOverpassStillWorks(t *testing.T) {
 		t.Errorf("found %q, want the one place in the square", got)
 	}
 	if len(queries) != 1 || !strings.Contains(queries[0], "[bbox:48.5,2.0,49.0,2.5]") ||
-		!strings.Contains(queries[0], `nwr["name"]["tourism"~"^(aquarium|attraction|gallery|museum|theme_park|viewpoint|zoo)$"]`) {
+		!strings.Contains(queries[0], `nwr["name"]["tourism"~"^(apartment|aquarium|attraction|gallery|guest_house|hostel|hotel|motel|museum|theme_park|viewpoint|zoo)$"]`) {
 		t.Errorf("queries = %v", queries)
 	}
 
@@ -588,5 +593,15 @@ func TestOverpassStillWorks(t *testing.T) {
 	f.run(t, now.Add(31*24*time.Hour))
 	if !slices.ContainsFunc(queries, func(q string) bool { return strings.Contains(q, "[bbox:48.5,2.0,") }) {
 		t.Error("did not ask again after a month")
+	}
+
+	// Unless an update of Surmai asks for something else
+	if _, err := f.app.DB().NewQuery("UPDATE explorer_squares SET version = 'overpass-before'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	queries = nil
+	f.run(t, now.Add(33*24*time.Hour))
+	if !slices.ContainsFunc(queries, func(q string) bool { return strings.Contains(q, "[bbox:48.5,2.0,") }) {
+		t.Error("did not ask again after an update")
 	}
 }

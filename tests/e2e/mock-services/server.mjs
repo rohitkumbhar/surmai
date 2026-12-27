@@ -90,6 +90,8 @@ const pois = [
   { fame: 8, id: 'way/1002', lat: 48.8584, lon: 2.2945, name: 'Tour Eiffel', nameEn: 'Eiffel Tower', tags: ['tourism=attraction'] },
   { id: 'way/1003', lat: 48.8462, lon: 2.3372, name: 'Jardin du Luxembourg', tags: ['leisure=garden'] },
   { id: 'node/1004', lat: 48.854, lon: 2.3325, name: 'Café de Flore', tags: ['amenity=cafe'] },
+  // Not in the explorer, only where an address is typed
+  { address: '2 Place des Pyramides, Paris', id: 'way/1005', lat: 48.864, lon: 2.3323, name: 'Hôtel Regina Louvre', tags: ['tourism=hotel'] },
 ];
 const fingerprint = createHash('sha256').update(JSON.stringify(pois)).digest('hex').slice(0, 12);
 const updated = '2026-12-20T00:00:00Z';

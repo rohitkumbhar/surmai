@@ -1,3 +1,5 @@
+import { locationAt } from '@src/components/places/placeAddress.ts';
+
 import type { Activity, Lodging, Place, Transportation } from '@src/types/trips.ts';
 
 export type LatLng = [number, number];
@@ -149,6 +151,10 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
   }
 };
 
+/** The place picked for the address of an entry, or else its destination */
+const whereabouts = (entry: Lodging | Activity): unknown =>
+  locationAt(entry.address, entry.metadata?.location) || entry.metadata?.place;
+
 const singlePlaceMapData = (entry: TripMapEntry, place: unknown, data: TripMapData) => {
   const position = toLatLng(place);
   if (position) {
@@ -186,7 +192,7 @@ export const buildTripMapData = ({
         startTime: lodging.startDate,
         endTime: lodging.endDate,
       },
-      lodging.metadata?.place,
+      whereabouts(lodging),
       data
     );
   });
@@ -201,7 +207,7 @@ export const buildTripMapData = ({
         startTime: activity.startDate,
         endTime: activity.endDate,
       },
-      activity.metadata?.place,
+      whereabouts(activity),
       data
     );
   });

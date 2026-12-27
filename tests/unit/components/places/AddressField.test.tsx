@@ -1,0 +1,132 @@
+import { MantineProvider } from '@mantine/core';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { PlaceSuggestion } from '@src/lib/api';
+import type { Trip } from '@src/types/trips';
+
+const suggestPlaces = vi.fn();
+vi.mock('@src/lib/api', () => ({ suggestPlaces: (...args: unknown[]) => suggestPlaces(...args) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }),
+}));
+const settings = { placesExplorerEnabled: true, offline: false };
+vi.mock('@src/app/useSurmaiContext.ts', () => ({ useSurmaiContext: () => settings }));
+
+const { AddressField } = await import('@src/components/places/AddressField.tsx');
+const { addressFor, locationAt } = await import('@src/components/places/placeAddress.ts');
+
+const trip = { id: 'trip1', destinations: [{ id: 'paris', name: 'Paris' }] } as unknown as Trip;
+const regina: PlaceSuggestion = {
+  id: 'way/1',
+  name: 'Hôtel Regina',
+  kind: 'hotel',
+  latitude: 48.864,
+  longitude: 2.3323,
+  address: '2 Place des Pyramides, Paris',
+  destinationId: 'paris',
+};
+
+describe('addressFor', () => {
+  it('writes what a maps app can find', () => {
+    const at = (address?: string) => ({ ...regina, address });
+    expect(addressFor(regina, 'Paris')).toBe('2 Place des Pyramides, Paris');
+    expect(addressFor(regina, 'Paris', true)).toBe('Hôtel Regina, 2 Place des Pyramides, Paris');
+    expect(addressFor(at('2 Place des Pyramides'), 'Paris')).toBe('2 Place des Pyramides, Paris');
+    // Only the city, or nothing, is on the map
+    expect(addressFor(at('Paris'), 'Paris')).toBe('Hôtel Regina, Paris');
+    expect(addressFor(at(), 'Paris', true)).toBe('Hôtel Regina, Paris');
+    expect(addressFor(at())).toBe('Hôtel Regina');
+  });
+});
+
+describe('locationAt', () => {
+  it('is only good for the address it was picked for', () => {
+    const location = { id: 'way/1', name: 'X', latitude: 1, longitude: 2, address: 'X, Paris' };
+    expect(locationAt(' X, Paris', location)).toBe(location);
+    expect(locationAt('Y, Paris', location)).toBeUndefined();
+    expect(locationAt(undefined, { ...location, address: '' })).toBeUndefined();
+    expect(locationAt('X', 'X')).toBeUndefined();
+  });
+});
+
+describe('AddressField', () => {
+  const onChange = vi.fn();
+  const onPick = vi.fn();
+  const renderField = (defaultValue?: string) =>
+    render(
+      <MantineProvider>
+        <AddressField
+          trip={trip}
+          destinationId="paris"
+          stays
+          defaultValue={defaultValue}
+          onChange={onChange}
+          onPick={onPick}
+          label="Address"
+          description="Where it is"
+        />
+      </MantineProvider>
+    );
+  const field = () => screen.getByRole('textbox', { name: /Address/ });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.assign(settings, { placesExplorerEnabled: true, offline: false });
+    suggestPlaces.mockResolvedValue({ places: [regina] });
+  });
+
+  it('fills in the address of a place that is picked, and says where it is', async () => {
+    renderField();
+    await userEvent.type(field(), 'regi');
+    await userEvent.click(await screen.findByText('Hôtel Regina'));
+
+    // Once for all the letters, and not again for the address
+    expect(suggestPlaces).toHaveBeenCalledExactlyOnceWith('trip1', {
+      text: 'regi',
+      destinationId: 'paris',
+      stays: true,
+    });
+    expect(field()).toHaveValue('2 Place des Pyramides, Paris');
+    expect(onChange).toHaveBeenLastCalledWith('2 Place des Pyramides, Paris');
+    expect(onPick).toHaveBeenCalledWith({
+      place: regina,
+      destination: trip.destinations![0],
+      location: {
+        id: 'way/1',
+        name: 'Hôtel Regina',
+        latitude: 48.864,
+        longitude: 2.3323,
+        address: '2 Place des Pyramides, Paris',
+      },
+    });
+  });
+
+  it('asks again while places are on their way', async () => {
+    suggestPlaces.mockResolvedValueOnce({ places: [], preparing: true });
+    renderField();
+    await userEvent.type(field(), 'regi');
+    expect(await screen.findByText('Hôtel Regina', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(suggestPlaces).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes any address when nothing can be suggested', async () => {
+    suggestPlaces.mockRejectedValue(new Error('nope'));
+    renderField('At');
+    await userEvent.type(field(), ' home');
+    await waitFor(() => expect(suggestPlaces).toHaveBeenCalled());
+    expect(field()).toHaveValue('At home');
+    expect(onChange).toHaveBeenLastCalledWith('At home');
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it.each([{ placesExplorerEnabled: false }, { offline: true }])('is a plain field with %o', async (setting) => {
+    Object.assign(settings, setting);
+    renderField();
+    expect(field()).not.toHaveAttribute('placeholder');
+    await userEvent.type(field(), 'regina');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(suggestPlaces).not.toHaveBeenCalled();
+  });
+});

@@ -95,13 +95,20 @@ var Categories = []Category{
 // Apps that were opened before an update still ask for them.
 var merged = map[string]string{"culture": "attractions"}
 
-// Tags are the tags of all categories, always in the same order.
+// Stays and Stations are nothing to do, so the explorer does not show them. They
+// are found by name, where people say where they sleep or meet: see Question.
+var (
+	Stays    = []string{"tourism=hotel", "tourism=hostel", "tourism=guest_house", "tourism=motel", "tourism=apartment"}
+	Stations = []string{"railway=station", "railway=halt", "amenity=bus_station", "amenity=ferry_terminal"}
+)
+
+// Tags are the tags of everything that is kept, always in the same order.
 func Tags() []string {
 	var tags []string
 	for _, category := range Categories {
 		tags = append(tags, category.Tags()...)
 	}
-	return tags
+	return append(append(tags, Stays...), Stations...)
 }
 
 // CategoryKeys lists the keys of Categories.

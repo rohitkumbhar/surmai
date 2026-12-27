@@ -8,6 +8,7 @@ package pois
 
 import (
 	"backend/explore"
+	"backend/textmatch"
 	"database/sql"
 	"encoding/binary"
 	"errors"
@@ -65,7 +66,8 @@ func For(app core.App) (*Store, error) {
 		return store, nil
 	}
 
-	// The categories changed with an update of Surmai: sort what is there again
+	// The categories, or how names are compared, changed with an update of
+	// Surmai: sort what is there again
 	if stored, err := getMeta(app.DB(), "kinds"); err != nil {
 		return nil, err
 	} else if string(stored) != string(kindsVersion()) {
@@ -82,7 +84,7 @@ func For(app core.App) (*Store, error) {
 
 func kindsVersion() []byte {
 	hash := fnv.New64a()
-	_, _ = hash.Write([]byte(strings.Join(explore.Tags(), " ")))
+	_, _ = hash.Write([]byte("names without accents; " + strings.Join(explore.Tags(), " ")))
 	return binary.BigEndian.AppendUint64(nil, hash.Sum64())
 }
 
@@ -98,6 +100,24 @@ func sortAgain(app core.App) error {
 				Bind(dbx.Params{"kinds": bitsOf(strings.Fields(tags)), "tags": tags}).Execute()
 			if err != nil {
 				return err
+			}
+		}
+
+		var named []struct {
+			Id                 int64
+			Name, NameEn, Fold string
+		}
+		err := tx.NewQuery("SELECT id, name, nameEn, fold FROM explorer_pois").All(&named)
+		if err != nil {
+			return err
+		}
+		for _, poi := range named {
+			if folded := foldNames(poi.Name, poi.NameEn); folded != poi.Fold {
+				_, err := tx.NewQuery("UPDATE explorer_pois SET fold = {:fold} WHERE id = {:id}").
+					Bind(dbx.Params{"fold": folded, "id": poi.Id}).Execute()
+				if err != nil {
+					return err
+				}
 			}
 		}
 		return setMeta(tx, "kinds", kindsVersion())
@@ -160,7 +180,7 @@ func (s *Store) replace(square squares.Square, state, version string, pois []squ
 			}
 			result, err := insert.Bind(dbx.Params{
 				"square": name, "osm": poi.Id, "name": poi.Name, "nameEn": poi.NameEn,
-				"fold": fold(poi.Name + "\n" + poi.NameEn), "lat": poi.Lat, "lon": poi.Lon,
+				"fold": foldNames(poi.Name, poi.NameEn), "lat": poi.Lat, "lon": poi.Lon,
 				"tags": strings.Join(poi.Tags, " "), "kinds": bits, "fame": poi.Fame,
 				"address": poi.Address, "website": safeWebsite(poi.Website), "phone": poi.Phone, "hours": poi.Hours,
 			}).Execute()
@@ -190,8 +210,9 @@ func unix(t time.Time) int64 {
 	return t.Unix()
 }
 
-func fold(name string) string {
-	return strings.ToLower(name)
+// foldNames gives the names in the form they are searched in.
+func foldNames(name, nameEn string) string {
+	return textmatch.Fold(name + " " + nameEn)
 }
 
 // Only web links: the tags are written by anyone, and the link is shown to users.
@@ -201,6 +222,46 @@ func safeWebsite(website string) string {
 		return website
 	}
 	return ""
+}
+
+// A circle on the map. Distances are in degrees, which are only compared, and
+// near enough to flat.
+type circle struct {
+	lat, lon, height, width, squeeze float64
+}
+
+const (
+	inCircle = `a.south <= {:north} AND a.north >= {:south} AND a.west <= {:east} AND a.east >= {:west}
+				  AND ` + distance + ` <= {:far}`
+	distance = `((p.lat - {:lat}) * (p.lat - {:lat}) + (p.lon - {:lon}) * (p.lon - {:lon}) * {:squeeze})`
+)
+
+func circleAround(lat, lon, km float64) circle {
+	const kmPerDegree = 111.195
+	squeeze := math.Cos(lat * math.Pi / 180)
+	return circle{
+		lat: lat, lon: lon, height: km / kmPerDegree, squeeze: squeeze * squeeze,
+		width: math.Min(180, km/(kmPerDegree*math.Max(squeeze, 0.01))),
+	}
+}
+
+// sides gives what inCircle needs: once, or twice for a circle that crosses the
+// 180th meridian and so has a part on its other side.
+func (c circle) sides() []dbx.Params {
+	longitudes := []float64{c.lon}
+	if c.lon-c.width < -180 {
+		longitudes = append(longitudes, c.lon+360)
+	} else if c.lon+c.width > 180 {
+		longitudes = append(longitudes, c.lon-360)
+	}
+	sides := make([]dbx.Params, len(longitudes))
+	for i, lon := range longitudes {
+		sides[i] = dbx.Params{
+			"lat": c.lat, "lon": lon, "squeeze": c.squeeze, "far": c.height * c.height,
+			"south": c.lat - c.height, "north": c.lat + c.height, "west": lon - c.width, "east": lon + c.width,
+		}
+	}
+	return sides
 }
 
 type row struct {
@@ -213,12 +274,7 @@ type row struct {
 
 // find returns the places of a search: the best-known ones first, then the nearest.
 func (s *Store) find(search explore.Search) ([]explore.Place, error) {
-	const kmPerDegree = 111.195
-	radius := float64(search.Radius) / 1000
-	height := radius / kmPerDegree
-	squeeze := math.Cos(search.Latitude * math.Pi / 180)
-	width := math.Min(180, radius/(kmPerDegree*math.Max(squeeze, 0.01)))
-
+	around := circleAround(search.Latitude, search.Longitude, float64(search.Radius)/1000)
 	tags := explore.Tags()
 	places := []explore.Place{}
 	seen := map[string]bool{}
@@ -227,39 +283,24 @@ func (s *Store) find(search explore.Search) ([]explore.Place, error) {
 			continue
 		}
 		wanted := search.Wanted(category)
-		params := dbx.Params{
-			"lat": search.Latitude, "squeeze": squeeze * squeeze,
-			"south": search.Latitude - height, "north": search.Latitude + height,
-			"far": height * height, "kinds": bitsOf(wanted), "limit": explore.PerCategoryLimit * 2,
-		}
+		params := dbx.Params{"kinds": bitsOf(wanted), "limit": explore.PerCategoryLimit * 2}
 		named := ""
 		if search.Name != "" {
 			named = "AND instr(p.fold, {:name}) > 0"
-			params["name"] = fold(search.Name)
-		}
-		// A circle that crosses the 180th meridian has a part on its other side
-		longitudes := []float64{search.Longitude}
-		if search.Longitude-width < -180 {
-			longitudes = append(longitudes, search.Longitude+360)
-		} else if search.Longitude+width > 180 {
-			longitudes = append(longitudes, search.Longitude-360)
+			params["name"] = textmatch.Fold(search.Name)
 		}
 		var rows []row
-		for _, longitude := range longitudes {
-			params["lon"], params["west"], params["east"] = longitude, longitude-width, longitude+width
-			var side []row
-			// Distances in degrees are only compared, and near enough to flat
+		for _, side := range around.sides() {
+			var found []row
 			err := s.app.DB().NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.website, p.phone, p.hours, p.lat, p.lon, p.kinds, p.fame
 				FROM explorer_pois_area a JOIN explorer_pois p ON p.id = a.id
-				WHERE a.south <= {:north} AND a.north >= {:south} AND a.west <= {:east} AND a.east >= {:west}
-				  AND p.kinds & {:kinds} != 0
-				  AND (p.lat - {:lat}) * (p.lat - {:lat}) + (p.lon - {:lon}) * (p.lon - {:lon}) * {:squeeze} <= {:far} ` + named + `
-				ORDER BY p.fame DESC, (p.lat - {:lat}) * (p.lat - {:lat}) + (p.lon - {:lon}) * (p.lon - {:lon}) * {:squeeze}
-				LIMIT {:limit}`).Bind(params).All(&side)
+				WHERE ` + inCircle + ` AND p.kinds & {:kinds} != 0 ` + named + `
+				ORDER BY p.fame DESC, ` + distance + `
+				LIMIT {:limit}`).Bind(params).Bind(side).All(&found)
 			if err != nil {
 				return nil, err
 			}
-			rows = append(rows, side...)
+			rows = append(rows, found...)
 		}
 		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Fame > rows[j].Fame })
 

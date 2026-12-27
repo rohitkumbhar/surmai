@@ -54,6 +54,8 @@
     "add_traveller": "旅行者を追加",
     "additional_fields": "追加フィールド",
     "address": "住所",
+    "address_search_hint": "住所、またはホテル・駅・名所の名前",
+    "address_suggestions": "場所",
     "admin_change_password": "パスワードを変更",
     "admin_password_changed": "管理者パスワードが変更されました",
     "admin_password_not_changed": "管理者パスワードを変更できませんでした",

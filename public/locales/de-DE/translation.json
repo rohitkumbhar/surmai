@@ -54,6 +54,8 @@
     "add_traveller": "Reisende hinzufügen",
     "additional_fields": "Zusätzliche Felder",
     "address": "Adresse",
+    "address_search_hint": "Adresse oder Name eines Hotels, Bahnhofs oder einer Sehenswürdigkeit",
+    "address_suggestions": "Orte",
     "admin_change_password": "Passwort ändern",
     "admin_password_changed": "Admin-Passwort geändert",
     "admin_password_not_changed": "Das Administratorpasswort konnte nicht geändert werden",

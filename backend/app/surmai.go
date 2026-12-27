@@ -104,6 +104,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/sync", R.SyncTrip).
 			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 		tripRoutes.POST("/explore-places", R.ExplorePlaces)
+		tripRoutes.POST("/search-places", R.SearchPlaces)
 		// Albums are listed and removed through their collection
 		tripRoutes.POST("/albums/check", R.CheckTripAlbum)
 		tripRoutes.POST("/albums", R.AddTripAlbum)
