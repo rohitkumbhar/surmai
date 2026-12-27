@@ -16,6 +16,12 @@ RUN apt-get update && \
 
 COPY --from=build /gazetteer /usr/local/bin/gazetteer
 
+# The registry links the image to this repository by its source
+LABEL org.opencontainers.image.source="https://github.com/rohitkumbhar/surmai" \
+      org.opencontainers.image.title="Gazetteer" \
+      org.opencontainers.image.description="Makes small files of points of interest out of OpenStreetMap, for Surmai's destination explorer" \
+      org.opencontainers.image.licenses="MIT"
+
 VOLUME /data
 EXPOSE 8080
 
