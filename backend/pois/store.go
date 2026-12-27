@@ -46,7 +46,9 @@ type Store struct {
 	pausedUntil time.Time
 	failures    int
 	lastError   string
-	index       *squares.Index
+	// Why the index could not be read again, while the one there is still used
+	indexError string
+	index      *squares.Index
 }
 
 // BindHooks has the places looked at again when trips or the settings change.

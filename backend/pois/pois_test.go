@@ -390,6 +390,78 @@ func TestSourceThatDoesNotAnswer(t *testing.T) {
 	}
 }
 
+func TestRefresh(t *testing.T) {
+	g := newGazetteer(t)
+	hotel := squares.Poi{Id: "way/9", Name: "Hôtel Regina", Lat: 48.864, Lon: 2.3323, Tags: []string{"tourism=hotel"}}
+	g.publish(t, "one", louvre, hotel)
+	f := withGazetteer(t, g)
+	f.trip(t, now.Add(240*time.Hour), "48.8566", "2.3522")
+	f.run(t, now)
+
+	// As when a Surmai that knew no hotels had fetched the same files
+	for _, statement := range []string{
+		"DELETE FROM explorer_pois_area WHERE id IN (SELECT id FROM explorer_pois WHERE osm = 'way/9')",
+		"DELETE FROM explorer_pois WHERE osm = 'way/9'",
+	} {
+		if _, err := f.app.DB().NewQuery(statement).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.run(t, now.Add(25*time.Hour))
+	status, _ := pois.GetStatus(f.app)
+	if status.Places != 1 || status.Waiting != 0 || status.Checked != "2026-06-02T13:00:00Z" || status.Fetched != "2026-06-01T12:00:00Z" {
+		t.Errorf("status = %+v, want it checked a day later with nothing new", status)
+	}
+
+	later := now.Add(26 * time.Hour)
+	if err := pois.Refresh(f.app, later); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := pois.GetStatus(f.app); status.Waiting != 11 || status.Places != 1 {
+		t.Errorf("status = %+v, want all squares on their way and the places still there", status)
+	}
+	if got := f.search(t, later, paris("attractions")); got.Preparing || len(got.Places) != 1 {
+		t.Errorf("result = %+v, want the places in use meanwhile", got)
+	}
+	f.run(t, later)
+	status, _ = pois.GetStatus(f.app)
+	if status.Places != 2 || status.Waiting != 0 || status.Checked != "2026-06-02T14:00:00Z" || status.Fetched != "2026-06-02T14:00:00Z" {
+		t.Errorf("status = %+v, want everything fetched again", status)
+	}
+
+	// A Gazetteer that is down is reported, and costs no places
+	g.setBroken(true)
+	if err := pois.Refresh(f.app, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := pois.Run(f.app, at(later)); err == nil {
+		t.Error("a run without an answer reported no error")
+	}
+	if status, _ := pois.GetStatus(f.app); status.Places != 2 || !strings.Contains(status.Error, "503") || status.Checked != "2026-06-02T14:00:00Z" {
+		t.Errorf("status = %+v, want the reason and the places from before", status)
+	}
+}
+
+func TestStatusTellsThatTheIndexCannotBeRead(t *testing.T) {
+	g := newGazetteer(t)
+	g.publish(t, "one", louvre)
+	f := withGazetteer(t, g)
+	f.trip(t, now.Add(240*time.Hour), "48.8566", "2.3522")
+	f.run(t, now)
+
+	// Nothing has to be fetched, so only the index is asked for
+	g.setBroken(true)
+	f.run(t, now.Add(25*time.Hour))
+	if status, _ := pois.GetStatus(f.app); !strings.Contains(status.Error, "503") || status.Checked != "2026-06-01T12:00:00Z" {
+		t.Errorf("status = %+v, want the reason and the last time it answered", status)
+	}
+	g.setBroken(false)
+	f.run(t, now.Add(27*time.Hour))
+	if status, _ := pois.GetStatus(f.app); status.Error != "" || status.Checked != "2026-06-02T15:00:00Z" {
+		t.Errorf("status = %+v, want it to have recovered", status)
+	}
+}
+
 func TestDamagedAndMissingFiles(t *testing.T) {
 	g := newGazetteer(t)
 	g.publish(t, "one", louvre)

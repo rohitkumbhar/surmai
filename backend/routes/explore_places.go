@@ -91,6 +91,19 @@ func PlacesExplorerStatus(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, status)
 }
 
+// RefreshPlacesExplorer has all places fetched from the Gazetteer again. An
+// Overpass server is not asked for that much at once.
+func RefreshPlacesExplorer(e *core.RequestEvent) error {
+	config := settings.FetchPlacesExplorer(e.App)
+	if !config.Enabled || config.Source != settings.GazetteerSource {
+		return e.BadRequestError("the explorer has to be on and use a Gazetteer", nil)
+	}
+	if err := pois.Refresh(e.App, time.Now()); err != nil {
+		return err
+	}
+	return PlacesExplorerStatus(e)
+}
+
 func destinationCoordinates(trip *core.Record, destinationId string) (float64, float64, bool) {
 	if trip == nil {
 		return 0, 0, false

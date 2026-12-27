@@ -106,6 +106,9 @@ type indexNote struct {
 	Address string    `json:"address"`
 	ETag    string    `json:"etag"`
 	Checked time.Time `json:"checked"`
+	// Answered is when the Gazetteer last said what it has. Checked can be
+	// another time, to have it asked again sooner.
+	Answered time.Time `json:"answered"`
 }
 
 func (s *Store) indexNote() indexNote {
@@ -132,6 +135,7 @@ func (g *gazetteer) prepare(ctx context.Context, now time.Time) (bool, error) {
 	}
 
 	changed, err := g.refresh(ctx, note, now)
+	g.store.noteIndexError(err)
 	if err != nil && g.index != nil {
 		// The one there is still good enough to go on with. Look again in an hour.
 		g.store.app.Logger().Warn("Could not read the index of the Gazetteer", "address", g.address, "error", err)
@@ -155,7 +159,7 @@ func (g *gazetteer) refresh(ctx context.Context, note indexNote, now time.Time) 
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusNotModified && g.index != nil {
-		note.Checked = now
+		note.Checked, note.Answered = now, now
 		return false, g.store.saveIndexNote(g.store.app.DB(), note)
 	}
 
@@ -172,7 +176,7 @@ func (g *gazetteer) refresh(ctx context.Context, note indexNote, now time.Time) 
 		if err := setMeta(tx, "index", content); err != nil {
 			return err
 		}
-		return g.store.saveIndexNote(tx, indexNote{Address: g.address, ETag: response.Header.Get("ETag"), Checked: now})
+		return g.store.saveIndexNote(tx, indexNote{Address: g.address, ETag: response.Header.Get("ETag"), Checked: now, Answered: now})
 	})
 	if err != nil {
 		return false, err

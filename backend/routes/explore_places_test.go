@@ -229,6 +229,34 @@ func TestExplorerStatusIsForAdministratorsOnly(t *testing.T) {
 	}
 }
 
+func TestRefreshPlacesExplorer(t *testing.T) {
+	f := newExploreFixture(t)
+	if err := pois.Run(f.app, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	const url = "/api/surmai/settings/places-explorer/refresh"
+	for name, as := range map[string]*core.Record{"anonymous": nil, "a user": f.owner} {
+		if code := f.client.Request(http.MethodPost, url, "", as).Code; code < 400 || code >= 500 {
+			t.Errorf("%s got %d, want a 4xx", name, code)
+		}
+	}
+	admin := testutil.Superuser(t, f.app)
+	recorder := f.client.Request(http.MethodPost, url, "", admin)
+	if body := testutil.Body(t, recorder); recorder.Code != http.StatusOK || !strings.Contains(body, `"waiting":11`) || !strings.Contains(body, `"places":4`) {
+		t.Errorf("answer = %d %s, want all squares on their way", recorder.Code, body)
+	}
+
+	for name, setting := range map[string]map[string]any{
+		"Overpass": {"enabled": true, "source": "overpass", "overpassUrl": "https://overpass.example.org/api"},
+		"off":      {"enabled": false, "source": "gazetteer", "gazetteerUrl": f.gazetteer.URL},
+	} {
+		writeSetting(t, f.app, "places_explorer", setting)
+		if code := f.client.Request(http.MethodPost, url, "", admin).Code; code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", name, code)
+		}
+	}
+}
+
 func TestExplorePlacesLimitsNewAreas(t *testing.T) {
 	f := newExploreFixture(t)
 	last := 0

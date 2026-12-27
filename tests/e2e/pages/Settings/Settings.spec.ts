@@ -231,6 +231,14 @@ test.describe('Settings', () => {
     const status = page.getByTestId('places-explorer-status');
     await expect(status).toContainText(/[1-9]\d* places around the destinations/);
     await expect(status).toContainText('from: planet');
+    await expect(status).toContainText('Last asked for new places:');
+
+    // Refreshing fetches everything again, and nothing is lost by it
+    const refreshed = page.waitForResponse('**/api/surmai/settings/places-explorer/refresh');
+    await status.getByRole('button', { name: 'Refresh places' }).click();
+    expect((await (await refreshed).json()).waiting).toBeGreaterThan(0);
+    await expect(status).toContainText('Everything has arrived', { timeout: 20_000 });
+    await expect(status).toContainText(/[1-9]\d* places around the destinations/);
 
     // The options are there only while the explorer is on. Nothing is saved, as other specs use it
     const card = page.getByTestId('places-explorer-settings');

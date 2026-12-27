@@ -54,6 +54,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 			return R.LoadDataset(e, surmai.TimezoneFinder)
 		})
 		adminRoutes.GET("/places-explorer", R.PlacesExplorerStatus)
+		adminRoutes.POST("/places-explorer/refresh", R.RefreshPlacesExplorer)
 		adminRoutes.GET("/travellers", R.ListTravellers)
 		adminRoutes.POST("/travellers/merge/preview", R.PreviewTravellerMerge)
 		adminRoutes.POST("/travellers/merge", R.MergeTravellers)

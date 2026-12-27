@@ -90,14 +90,23 @@ export const suggestPlaces = async (
 
 export type PlacesExplorerStatus = {
   squares: number;
+  /** Squares of the map still to be fetched, or fetched again */
   waiting: number;
   places: number;
   bytes: number;
   updated?: string;
   areas?: string[];
+  /** When a Gazetteer last said what it has */
+  checked?: string;
+  /** When places last arrived */
+  fetched?: string;
   error?: string;
 };
 
 /** For administrators: how many places the server has, and whether its source answers */
 export const getPlacesExplorerStatus = () =>
   pbAdmin.send<PlacesExplorerStatus>('/api/surmai/settings/places-explorer', { method: 'GET' });
+
+/** For administrators: has all places fetched from the Gazetteer again */
+export const refreshPlacesExplorer = () =>
+  pbAdmin.send<PlacesExplorerStatus>('/api/surmai/settings/places-explorer/refresh', { method: 'POST' });

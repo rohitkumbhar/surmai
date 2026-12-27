@@ -52,13 +52,16 @@ not to use it. A Gazetteer is the better choice.
   Paris has 45,000 of them and takes 10 MB, and all of Iceland takes a little over 1 MB.
 - Surmai asks the Gazetteer whether there is anything new once a day, when it starts, and when the settings are saved. It
   fetches only the squares that changed. The old places stay in use until the new ones have arrived.
+- **Refresh places** on the settings page asks right away, and fetches everything again even if it did not change. This
+  helps when Gazetteer was updated before Surmai: files with hotels that an older Surmai fetched count as up to date, but it
+  left the hotels out. Only a Gazetteer can be asked, not an Overpass server.
 - Places that no trip needs and nobody looks at are deleted after 30 days. Activities that were added to a trip stay.
 - When the source does not answer, Surmai tries again after a while, at least every hour.
 
 ### Looking at the data
 
-**Site Settings → Maps & explorer** says how many places there are and how many squares are on their way. The places
-themselves are not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be
+**Site Settings → Maps & explorer** says how many places there are, how many squares are on their way, when Surmai last
+asked for new places and last received some, and what went wrong if the source does not answer. The places themselves are not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be
 hundreds of thousands and they are searched by position.
 
 | Table                | What it holds                                                            |
