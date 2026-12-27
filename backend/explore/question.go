@@ -48,12 +48,14 @@ func (q Question) Words() []string {
 
 // Wanted are the tags of the places to suggest, the most telling first.
 func (q Question) Wanted() []string {
+	// Hiding them from the explorer does not take away this help
+	stays, _ := findCategory(StaysCategory)
 	if q.Stays {
-		return Stays
+		return stays.Tags()
 	}
-	wanted := append(slices.Clone(Stays), Stations...)
+	wanted := append(stays.Tags(), Stations...)
 	for _, category := range Categories {
-		if !slices.Contains(q.Hidden, category.Key) {
+		if category.Key != StaysCategory && !slices.Contains(q.Hidden, category.Key) {
 			wanted = append(wanted, category.Tags()...)
 		}
 	}

@@ -19,11 +19,17 @@ exploring does not wait for another service, and one that is down is not noticed
 People see it the next time they open Surmai: a destination opened on a trip's **Map** tab then lists things to do around
 it. The rest of the map is there with or without the explorer.
 
-| Setting                  | Default   |                                                                                                                                    |
-| ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server |
-| Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                    |
-| What people can look for | all       | Sights and culture, parks and nature, food and drink. Libraries and cinemas only show when chosen or searched by name              |
+| Setting                  | Default   |                                                                                                                                       |
+| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server    |
+| Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                       |
+| What people can look for | all       | Sights and culture, parks and nature, food and drink, places to stay. Libraries and cinemas only show when chosen or searched by name |
+
+### Places to stay
+
+**Places to stay** is off on the map until somebody turns it on. Adding one opens the form for a lodging with its name,
+address and destination filled in, and the nights too when the trip has only one destination. Surmai does not know prices,
+ratings or free rooms.
 
 ### Finding an address
 
@@ -40,8 +46,7 @@ is rather than in the middle of the city. This is also for where a tour picks pe
   form says which place it goes to. Links to a maps app look for the place by its name.
 - The place belongs to the address. When the address is changed, the pin goes back to the destination.
 - Streets and house numbers cannot be looked up.
-- Hotels and stations are not among the things to do. A Gazetteer from before they were added has none, until it has been
-  updated and has made its files again.
+- A Gazetteer from before hotels and stations were added has none, until it has been updated and has made its files again.
 
 ### With Overpass
 

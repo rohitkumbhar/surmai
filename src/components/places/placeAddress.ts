@@ -6,14 +6,17 @@ import type { EntryLocation } from '@src/types/trips.ts';
  * has no street for many of them, which leaves the city. The name of the place
  * is no address, so it is never written instead: see whereToFind.
  */
-export const addressFor = (place: PlaceSuggestion, destinationName?: string): string => {
+export const addressFor = (place: Pick<PlaceSuggestion, 'address'>, destinationName?: string): string => {
   const address = place.address || '';
   const hasCity = address.includes(',') || (!!address && !/\d/.test(address));
   return [address, hasCity ? '' : destinationName || ''].filter((part) => part).join(', ');
 };
 
 /** Where a picked place is, to keep with the address it was picked for. */
-export const locationOf = (place: PlaceSuggestion, address: string): EntryLocation => ({
+export const locationOf = (
+  place: Pick<PlaceSuggestion, 'id' | 'name' | 'latitude' | 'longitude'>,
+  address: string
+): EntryLocation => ({
   id: place.id,
   name: place.name,
   latitude: place.latitude,

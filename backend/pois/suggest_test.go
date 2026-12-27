@@ -93,11 +93,14 @@ func TestSuggestFetchesWhatIsNotThere(t *testing.T) {
 	}
 }
 
-func TestTheExplorerDoesNotShowHotels(t *testing.T) {
+func TestTheExplorerShowsHotelsWhenAsked(t *testing.T) {
 	f := suggestions(t)
-	named := paris(explore.CategoryKeys()...)
+	named := paris("attractions", "outdoors", "food_drink")
 	named.Name = "hotel"
 	if got := ids(f.search(t, now, named)); got != "" {
-		t.Errorf("found %q", got)
+		t.Errorf("found %q among the things to do", got)
+	}
+	if got := ids(f.search(t, now, paris("stays"))); got != "way/30 way/31" {
+		t.Errorf("found %q, want the places to stay", got)
 	}
 }

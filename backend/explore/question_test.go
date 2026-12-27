@@ -24,11 +24,12 @@ func TestWordsOfAQuestion(t *testing.T) {
 }
 
 func TestSuggestionsLeaveOutHiddenCategories(t *testing.T) {
-	wanted := Question{Hidden: []string{"food_drink"}}.Wanted()
+	wanted := Question{Hidden: []string{"food_drink", "stays"}}.Wanted()
 	if slices.Contains(wanted, "amenity=cafe") || !slices.Contains(wanted, "tourism=museum") || !slices.Contains(wanted, "tourism=hotel") {
 		t.Errorf("wanted = %v", wanted)
 	}
-	if only := (Question{Stays: true}).Wanted(); !slices.Equal(only, Stays) {
+	stays, _ := findCategory("stays")
+	if only := (Question{Stays: true}).Wanted(); !slices.Equal(only, stays.Tags()) {
 		t.Errorf("wanted = %v, want only places to stay", only)
 	}
 }

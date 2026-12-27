@@ -224,7 +224,7 @@ export const ViewTrip = () => {
           <ItineraryView trip={trip} tripTravellers={tripTravellers} />
         </Tabs.Panel>
         <Tabs.Panel value="map">
-          <TripMap trip={trip} />
+          <TripMap trip={trip} tripTravellers={tripTravellers} />
         </Tabs.Panel>
         <Tabs.Panel value="attachments">
           <TripAttachments

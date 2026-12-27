@@ -286,9 +286,9 @@ export const TripMapPanel = ({
 
   const pickPlace = (place: ExplorePlace) => {
     showMap();
-    const activityId = explorer!.plannedAs.get(place.id);
-    if (activityId) {
-      onPickEntry({ key: `${activityId}-place` });
+    const entryId = explorer!.plannedAs.get(place.id);
+    if (entryId) {
+      onPickEntry({ key: `${entryId}-place` });
     } else {
       explorer!.select(place, 'list');
     }

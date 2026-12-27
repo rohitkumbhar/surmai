@@ -1,10 +1,15 @@
+import dayjs from 'dayjs';
+
+import { addressFor, locationOf } from '@src/components/places/placeAddress.ts';
+import { atTime } from '@src/lib/hooks/useAddFromLink.ts';
 import { toStoredDay } from '@src/lib/localTime.ts';
+import { LodgingType } from '@src/types/trips.ts';
 
 import type { ExplorePlace, ExplorePoint } from '@src/lib/api';
-import type { Place, Trip } from '@src/types/trips.ts';
+import type { Lodging, Place, Trip } from '@src/types/trips.ts';
 
 /** The categories the server knows. Keep in step with backend/explore. */
-export const CATEGORY_KEYS = ['attractions', 'outdoors', 'food_drink'] as const;
+export const CATEGORY_KEYS = ['attractions', 'outdoors', 'food_drink', 'stays'] as const;
 export type CategoryKey = (typeof CATEGORY_KEYS)[number];
 
 /** The server refuses circles outside these, in meters. */
@@ -85,3 +90,25 @@ export const activityFromPlace = (place: ExplorePlace, day: string, fallbackAddr
     },
   },
 });
+
+/** Whether a place is added to a trip as a lodging, and not as something to do. */
+export const isStay = (place: ExplorePlace) => place.category === 'stays';
+
+/**
+ * What the form for a new lodging starts from, for a place to stay. The nights
+ * are only known when the whole trip is at one destination.
+ */
+export const lodgingFromPlace = (place: ExplorePlace, trip: Trip, destination: Place): Lodging => {
+  const address = addressFor(place, destination.name);
+  const [from, to] = [trip.startDate, trip.endDate].map((date) => dayjs(date).format('YYYY-MM-DD'));
+  const allNights = trip.destinations?.length === 1 && from < to;
+  return {
+    type: place.kind === 'apartment' ? LodgingType.RENTAL : LodgingType.HOTEL,
+    name: place.name,
+    address,
+    startDate: allNights ? atTime(from, '15:00') : undefined,
+    endDate: allNights ? atTime(to, '11:00') : undefined,
+    link: place.website || '',
+    metadata: { place: destination, location: locationOf(place, address) },
+  } as unknown as Lodging;
+};

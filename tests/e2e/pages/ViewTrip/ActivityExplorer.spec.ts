@@ -73,6 +73,59 @@ test.describe('Destination explorer', () => {
     await expect(organization.getByText('Draft')).toBeVisible();
   });
 
+  test.describe('places to stay', () => {
+    for (const [device, viewport] of Object.entries({
+      'a map that fills a wide screen': { width: 1400, height: 900 },
+      'a phone': { width: 390, height: 844 },
+    })) {
+      test(`show when asked, and are added as a lodging on ${device}`, async ({ page, user, createTrip, signIn }) => {
+        const trip = await createTrip({
+          name: 'Nights in Paris',
+          startDate: isoDay(1),
+          endDate: isoDay(4),
+          destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
+        });
+        await page.setViewportSize(viewport);
+        await signIn(page, user);
+        await page.goto(`/trips/${trip.id}?stop=1#map`);
+
+        const results = page.getByTestId('explorer-result');
+        const hotel = results.filter({ hasText: 'Hôtel Regina Louvre' });
+        await expect(results).toHaveCount(4);
+        await expect(hotel).toHaveCount(0);
+        const stays = page.getByRole('button', { name: 'Places to stay' });
+        await expect(stays).toHaveAttribute('aria-pressed', 'false');
+        await stays.click();
+        await expect(hotel).toBeVisible();
+
+        const fullScreen = page.getByRole('button', { name: 'Full screen' });
+        if (await fullScreen.isVisible()) {
+          await fullScreen.click();
+        }
+        await page.getByRole('button', { name: 'Add to trip: Hôtel Regina Louvre' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add Lodging' });
+        await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Hôtel Regina Louvre');
+        await expect(dialog.getByRole('textbox', { name: 'Address' })).toHaveValue('2 Place des Pyramides, Paris');
+        await expect(dialog.getByTestId('lodging-start-date')).toContainText(/\b(3:00 PM|15:00)/i);
+        await expect(dialog.getByTestId('lodging-end-date')).toContainText(/\b11:00/);
+        // Nothing of the map lies over the form
+        await dialog.getByRole('textbox', { name: 'Confirmation Code' }).click();
+
+        const saved = page.waitForResponse((response) => response.url().endsWith('/save-lodging'));
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        const { startDate, endDate, metadata } = await (await saved).json();
+        expect(startDate).toContain(`${isoDay(1).slice(0, 10)} 15:00`);
+        expect(endDate).toContain(`${isoDay(4).slice(0, 10)} 11:00`);
+        expect(metadata).toMatchObject({ place: { id: 'pl-paris' }, location: { id: 'way/1005' } });
+
+        // It is part of the plan at once, with a pin of its own
+        await expect(dialog).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Added to the trip: Hôtel Regina Louvre' })).toBeDisabled();
+        await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-lodging')).toHaveCount(1);
+      });
+    }
+  });
+
   for (const [device, viewport] of Object.entries({
     'a wide screen': { width: 1400, height: 900 },
     'a phone': { width: 390, height: 844 },
