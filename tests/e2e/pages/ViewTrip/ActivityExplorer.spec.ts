@@ -27,7 +27,7 @@ test.describe('Destination explorer', () => {
     const results = page.getByTestId('explorer-result');
     await expect(results.filter({ hasText: 'Louvre Museum' })).toBeVisible();
     await expect(results.filter({ hasText: 'Jardin du Luxembourg' })).toBeVisible();
-    await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-place-result')).toHaveCount(3);
+    await expect(page.getByTestId('trip-map').locator('.surmai-map-marker-place-result')).toHaveCount(4);
 
     // one category narrowed to some of its kinds
     const onlyShow = page.getByRole('combobox', { name: 'Only show' });
@@ -36,7 +36,7 @@ test.describe('Destination explorer', () => {
     await expect(results).toHaveCount(1);
     await expect(results.filter({ hasText: 'Louvre Museum' })).toBeVisible();
     await onlyShow.press('Backspace');
-    await expect(results).toHaveCount(3);
+    await expect(results).toHaveCount(4);
     await onlyShow.press('Escape');
 
     // a name nothing has, taken away with the button and then by hand
@@ -50,13 +50,13 @@ test.describe('Destination explorer', () => {
       await expect(page.getByText('No places found')).toBeVisible();
       await clear();
       await expect(byName).toHaveValue('');
-      await expect(results).toHaveCount(3);
+      await expect(results).toHaveCount(4);
     }
 
-    // food and drink is off until asked for
-    await expect(results.filter({ hasText: 'Café de Flore' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Food & Drink' }).click();
+    // everything is on until it is turned off
     await expect(results.filter({ hasText: 'Café de Flore' })).toBeVisible();
+    await page.getByRole('button', { name: 'Food & Drink' }).click();
+    await expect(results.filter({ hasText: 'Café de Flore' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Add to trip: Louvre Museum' }).click();
     await expect(page.getByRole('button', { name: 'Added to the trip: Louvre Museum' })).toBeDisabled();

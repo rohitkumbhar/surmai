@@ -14,8 +14,6 @@ import type { Activity, Place, Trip } from '@src/types/trips.ts';
 /** The place picked in the list, which the map then moves to, or on the map itself */
 export type Selection = { place: ExplorePlace; from: 'list' | 'map' };
 
-const DEFAULT_CATEGORIES = ['attractions', 'culture', 'outdoors'];
-
 const around = (destinationId?: string): ExploreArea | null =>
   destinationId ? { destinationId, radius: DEFAULT_RADIUS } : null;
 
@@ -42,7 +40,7 @@ export const useExplorerState = (
   const [area, setArea] = useState<ExploreArea | null>(around(destinationId));
   // The area the map shows after the user moved it, until they search it
   const [viewArea, setViewArea] = useState<ExploreArea | null>(null);
-  const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+  const [categories, setCategories] = useState<string[]>(CATEGORIES.map((category) => category.value));
   // Narrows the categories they belong to; none means all of a category
   const [kinds, setKinds] = useState<string[]>([]);
   const [nameInput, setNameInput] = useState('');

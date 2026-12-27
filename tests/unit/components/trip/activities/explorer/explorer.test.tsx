@@ -174,14 +174,16 @@ describe('useExplorerState', () => {
   });
 
   it('searches around the destination, one category at a time', async () => {
-    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
+    const { result } = renderHook(() => useExplorerState(trip, rome), {
+      wrapper: withQueryClient(new QueryClient()),
+    });
 
-    await waitFor(() => expect(result.current.places).toHaveLength(1));
-    // food is off by default
+    await waitFor(() => expect(result.current.places).toEqual([colosseum, trattoria]));
     expect(explorePlaces.mock.calls.map(([, search]) => search.categories)).toEqual([
       ['attractions'],
       ['culture'],
       ['outdoors'],
+      ['food_drink'],
     ]);
     expect(explorePlaces).toHaveBeenCalledWith('trip1', {
       area: { destinationId: 'rome', radius: 5000 },
@@ -189,28 +191,27 @@ describe('useExplorerState', () => {
       kinds: [],
       name: '',
     });
-    expect(result.current.places).toEqual([colosseum]);
 
-    // turning a category on asks for that one only
-    act(() => result.current.toggleCategory('food_drink'));
-    await waitFor(() => expect(result.current.places).toEqual([colosseum, trattoria]));
+    // turning a category off and on again shows what was found before
+    act(() => result.current.toggleCategory('attractions'));
+    expect(result.current.places).toEqual([trattoria]);
     expect(explorePlaces).toHaveBeenCalledTimes(4);
 
     act(() => result.current.toggleCategory('attractions'));
-    expect(result.current.places).toEqual([trattoria]);
+    expect(result.current.places).toEqual([colosseum, trattoria]);
     expect(explorePlaces).toHaveBeenCalledTimes(4);
   });
 
   it('searches the area the map was moved to, by name', async () => {
     const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
-    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(4));
 
     act(() => result.current.onViewMoved({ latitude: 41.89, longitude: 12.49, radius: 2000 }));
     expect(result.current.viewMoved).toBe(true);
     act(() => result.current.setNameInput('  Colosseo '));
     act(() => result.current.searchByName());
 
-    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(6));
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(8));
     expect(explorePlaces).toHaveBeenCalledWith('trip1', {
       area: { latitude: 41.89, longitude: 12.49, radius: 2000 },
       categories: ['attractions'],
@@ -228,28 +229,28 @@ describe('useExplorerState', () => {
     // Keeps what was found for a while, as the app does
     const wrapper = withQueryClient(new QueryClient());
     const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper });
-    await waitFor(() => expect(result.current.places).toEqual([colosseum]));
+    await waitFor(() => expect(result.current.places).toEqual([colosseum, trattoria]));
 
     act(() => result.current.setNameInput('Atlantis'));
     // Not before it is asked for
-    expect(result.current.places).toEqual([colosseum]);
+    expect(result.current.places).toEqual([colosseum, trattoria]);
     act(() => result.current.searchByName());
     await waitFor(() => expect(result.current.isFetching).toBe(false));
     expect(result.current.places).toEqual([]);
-    expect(explorePlaces).toHaveBeenCalledTimes(6);
+    expect(explorePlaces).toHaveBeenCalledTimes(8);
 
     act(() => result.current.setNameInput(''));
     expect(result.current.name).toBe('');
-    expect(result.current.places).toEqual([colosseum]);
-    expect(explorePlaces).toHaveBeenCalledTimes(6);
+    expect(result.current.places).toEqual([colosseum, trattoria]);
+    expect(explorePlaces).toHaveBeenCalledTimes(8);
   });
 
   it('shows only the kinds that were chosen', async () => {
     const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
-    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(4));
 
     act(() => result.current.setKinds(['history']));
-    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(5));
     expect(explorePlaces.mock.lastCall![1]).toMatchObject({ categories: ['attractions'], kinds: ['history'] });
 
     // Without its category a kind means nothing
@@ -264,14 +265,14 @@ describe('useExplorerState', () => {
     await waitFor(() => expect(result.current.preparing).toBe(true));
     expect(result.current.isFetching).toBe(false);
     await waitFor(() => expect(result.current.preparing).toBe(false), { timeout: 4000 });
-    expect(explorePlaces).toHaveBeenCalledTimes(4);
+    expect(explorePlaces).toHaveBeenCalledTimes(5);
   });
 
   it('adds a place to the trip and marks it added', async () => {
     const { result } = renderHook(() => useExplorerState(trip, rome, '2026-06-03T15:00:00'), {
       wrapper: withQueryClient(),
     });
-    await waitFor(() => expect(result.current.places).toHaveLength(1));
+    await waitFor(() => expect(result.current.places).toHaveLength(2));
 
     await act(() => result.current.addPlace(colosseum));
 
@@ -301,7 +302,7 @@ describe('useExplorerState', () => {
   it('reports a place that could not be saved', async () => {
     saveActivity.mockRejectedValue(new Error('nope'));
     const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
-    await waitFor(() => expect(result.current.places).toHaveLength(1));
+    await waitFor(() => expect(result.current.places).toHaveLength(2));
 
     await act(() => result.current.addPlace(colosseum));
 
@@ -315,7 +316,7 @@ describe('useExplorerState', () => {
       wrapper: withQueryClient(),
       initialProps: { at: rome as Place | null },
     });
-    await waitFor(() => expect(result.current.places).toHaveLength(1));
+    await waitFor(() => expect(result.current.places).toHaveLength(2));
     act(() => result.current.toggleCategory('culture'));
     act(() => result.current.onViewMoved({ latitude: 41.89, longitude: 12.49, radius: 2000 }));
     act(() => result.current.select(colosseum, 'list'));
@@ -324,8 +325,9 @@ describe('useExplorerState', () => {
     rerender({ at: venice });
     expect(result.current.viewMoved).toBe(false);
     expect(result.current.selection).toBeNull();
-    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(explorePlaces).toHaveBeenCalledTimes(3));
     expect(explorePlaces.mock.calls.map(([, search]) => search.area)).toEqual([
+      { destinationId: 'venice', radius: 5000 },
       { destinationId: 'venice', radius: 5000 },
       { destinationId: 'venice', radius: 5000 },
     ]);
