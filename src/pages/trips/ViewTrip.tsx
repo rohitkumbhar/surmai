@@ -16,6 +16,7 @@ import { ItineraryView } from '@src/components/trip/itinerary/ItineraryView.tsx'
 import { TripMap } from '@src/components/trip/map/TripMap.tsx';
 import { NotesTab } from '@src/components/trip/notes/NotesTab.tsx';
 import { OrganizationTab } from '@src/components/trip/OrganizationTab.tsx';
+import { useTripAlbums } from '@src/components/trip/photos/useTripPhotos.ts';
 import { TripBand } from '@src/components/trip/TripBand.tsx';
 import { TabsList } from '@src/components/util/TabsList.tsx';
 import {
@@ -127,6 +128,8 @@ export const ViewTrip = () => {
     queryKey: ['listActivities', tripId],
     queryFn: () => listActivities(tripId || ''),
   });
+  // Shown on the Organization tab, and asked for here so that they are there with it
+  useTripAlbums(tripId || '');
   const entryCount =
     transportations && lodgings && activities
       ? transportations.length + lodgings.length + activities.length
