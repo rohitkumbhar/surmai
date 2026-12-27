@@ -4,7 +4,7 @@ import type { ExplorePlace, ExplorePoint } from '@src/lib/api';
 import type { Place, Trip } from '@src/types/trips.ts';
 
 /** The categories the server knows. Keep in step with backend/explore. */
-export const CATEGORY_KEYS = ['attractions', 'culture', 'outdoors', 'food_drink'] as const;
+export const CATEGORY_KEYS = ['attractions', 'outdoors', 'food_drink'] as const;
 export type CategoryKey = (typeof CATEGORY_KEYS)[number];
 
 /** The server refuses circles outside these, in meters. */

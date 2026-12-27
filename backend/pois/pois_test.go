@@ -221,6 +221,63 @@ func TestSearchCanBeNarrowed(t *testing.T) {
 	}
 }
 
+func TestLibrariesAreFoundWhenAskedFor(t *testing.T) {
+	g := newGazetteer(t)
+	theatre := squares.Poi{Id: "way/20", Name: "Opéra", Lat: 48.857, Lon: 2.353, Tags: []string{"amenity=theatre", "tourism=attraction"}}
+	library := squares.Poi{Id: "way/21", Name: "Bibliothèque", Lat: 48.858, Lon: 2.354, Tags: []string{"amenity=library"}}
+	g.publish(t, "one", theatre, library)
+	f := withGazetteer(t, g)
+	f.trip(t, now, "48.8566", "2.3522")
+	f.run(t, now)
+
+	result := f.search(t, now, paris("attractions"))
+	if ids(result) != "way/20" || result.Places[0].Kind != "theatre" {
+		t.Errorf("places = %+v, want only the theatre", result.Places)
+	}
+	kind := paris("attractions")
+	kind.Kinds = []string{"libraries"}
+	if got := ids(f.search(t, now, kind)); got != "way/21" {
+		t.Errorf("found %q among the libraries", got)
+	}
+	named := paris("attractions")
+	named.Name = "biblio"
+	if got := ids(f.search(t, now, named)); got != "way/21" {
+		t.Errorf("found %q by name", got)
+	}
+}
+
+// An update of Surmai can change the categories, and with them the bits.
+func TestPlacesAreSortedAgainAfterAnUpdate(t *testing.T) {
+	g := newGazetteer(t)
+	g.publish(t, "one", louvre, cafe)
+	f := withGazetteer(t, g)
+	f.trip(t, now, "48.8566", "2.3522")
+	f.run(t, now)
+	g.takeAsked()
+
+	for _, statement := range []string{
+		"UPDATE explorer_pois SET kinds = 0",
+		"UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'",
+	} {
+		result, err := f.app.DB().NewQuery(statement).Execute()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if changed, _ := result.RowsAffected(); changed == 0 {
+			t.Fatalf("%s changed nothing", statement)
+		}
+	}
+	// As when it starts
+	f.app.Store().Remove("surmai-pois")
+
+	if got := ids(f.search(t, now, paris("attractions", "food_drink"))); got != "relation/1 node/3" {
+		t.Errorf("found %q", got)
+	}
+	if asked := g.takeAsked(); len(asked) != 0 {
+		t.Errorf("asked for %v, want nothing fetched again", asked)
+	}
+}
+
 func TestExploringSomewhereNewFetchesItFirst(t *testing.T) {
 	g := newGazetteer(t)
 	g.publish(t, "one", louvre, squares.Poi{Id: "node/7", Name: "Duomo", Lat: 45.4641, Lon: 9.1919, Tags: []string{"tourism=attraction"}})

@@ -33,6 +33,9 @@ type Kind struct {
 	Key string
 	// Tags are the OpenStreetMap tags of its places.
 	Tags []string
+	// OnRequest leaves its places out until they are asked for, as a kind or by
+	// name: people live near many of them, and few travel to see one.
+	OnRequest bool
 }
 
 // A Category is a group of kinds.
@@ -62,14 +65,12 @@ var Categories = []Category{
 		{Key: "animals", Tags: []string{"tourism=zoo", "tourism=aquarium"}},
 		{Key: "theme_parks", Tags: []string{"tourism=theme_park", "leisure=water_park"}},
 		{Key: "worship", Tags: []string{"amenity=place_of_worship"}},
+		{Key: "theatres", Tags: []string{"amenity=theatre", "amenity=arts_centre"}},
+		{Key: "planetariums", Tags: []string{"amenity=planetarium"}},
+		{Key: "cinemas", Tags: []string{"amenity=cinema"}, OnRequest: true},
+		{Key: "libraries", Tags: []string{"amenity=library"}, OnRequest: true},
 		// Last, because many of the others are tagged as attractions as well
 		{Key: "sights", Tags: []string{"tourism=attraction"}},
-	}},
-	{Key: "culture", Kinds: []Kind{
-		{Key: "theatres", Tags: []string{"amenity=theatre", "amenity=arts_centre"}},
-		{Key: "cinemas", Tags: []string{"amenity=cinema"}},
-		{Key: "libraries", Tags: []string{"amenity=library"}},
-		{Key: "planetariums", Tags: []string{"amenity=planetarium"}},
 	}},
 	{Key: "outdoors", Kinds: []Kind{
 		{Key: "national_parks", Tags: []string{"boundary=national_park"}},
@@ -89,6 +90,10 @@ var Categories = []Category{
 		{Key: "markets", Tags: []string{"amenity=marketplace"}},
 	}},
 }
+
+// merged are categories there used to be, and the ones their places are in now.
+// Apps that were opened before an update still ask for them.
+var merged = map[string]string{"culture": "attractions"}
 
 // Tags are the tags of all categories, always in the same order.
 func Tags() []string {
@@ -157,11 +162,16 @@ func (s Search) Normalize() (Search, error) {
 		return Search{}, ErrRadius
 	}
 
-	if len(s.Categories) == 0 || len(s.Categories) > len(Categories) {
+	if len(s.Categories) == 0 || len(s.Categories) > len(Categories)+len(merged) {
 		return Search{}, ErrCategories
 	}
+	categories := make([]string, len(s.Categories))
 	kinds := map[string]bool{}
-	for _, key := range s.Categories {
+	for i, key := range s.Categories {
+		if now, ok := merged[key]; ok {
+			key = now
+		}
+		categories[i] = key
 		category, ok := findCategory(key)
 		if !ok {
 			return Search{}, ErrCategories
@@ -185,7 +195,7 @@ func (s Search) Normalize() (Search, error) {
 		Latitude:   math.Round(s.Latitude*1e4) / 1e4,
 		Longitude:  math.Round(s.Longitude*1e4) / 1e4,
 		Radius:     radius,
-		Categories: unique(s.Categories),
+		Categories: unique(categories),
 		Kinds:      unique(s.Kinds),
 		Name:       name,
 	}, nil
@@ -199,16 +209,19 @@ func unique(keys []string) []string {
 
 // Wanted gives the tags to look for in a category of the search.
 func (s Search) Wanted(category Category) []string {
-	var narrowed []string
+	var narrowed, usual []string
 	for _, kind := range category.Kinds {
 		if slices.Contains(s.Kinds, kind.Key) {
 			narrowed = append(narrowed, kind.Tags...)
+		}
+		if !kind.OnRequest || s.Name != "" {
+			usual = append(usual, kind.Tags...)
 		}
 	}
 	if len(narrowed) > 0 {
 		return narrowed
 	}
-	return category.Tags()
+	return usual
 }
 
 // A Place is one result, as the explorer shows it.

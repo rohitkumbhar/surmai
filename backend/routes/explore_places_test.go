@@ -138,7 +138,7 @@ func TestExplorePlacesRejectsInvalidSearches(t *testing.T) {
 	cases := map[string]string{
 		"no location":             `{"categories":["culture"]}`,
 		"unknown category":        `{"destinationId":"paris","categories":["nightlife"]}`,
-		"kind of another":         `{"destinationId":"paris","categories":["culture"],"kinds":["museums"]}`,
+		"kind of another":         `{"destinationId":"paris","categories":["outdoors"],"kinds":["museums"]}`,
 		"no categories":           `{"destinationId":"paris","categories":[]}`,
 		"radius too large":        `{"destinationId":"paris","radius":60000,"categories":["culture"]}`,
 		"injection in the name":   `{"destinationId":"paris","categories":["culture"],"name":"x\"];way(1,1,2,2);out;"}`,

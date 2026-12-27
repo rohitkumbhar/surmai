@@ -38,7 +38,7 @@ func TestNormalizeAcceptsAndCanonicalizes(t *testing.T) {
 }
 
 func TestNormalizeRejects(t *testing.T) {
-	valid := Search{Latitude: 10, Longitude: 10, Radius: 1000, Categories: []string{"culture"}}
+	valid := Search{Latitude: 10, Longitude: 10, Radius: 1000, Categories: []string{"outdoors"}}
 	cases := []struct {
 		name   string
 		change func(s *Search)
@@ -52,7 +52,7 @@ func TestNormalizeRejects(t *testing.T) {
 		{"no categories", func(s *Search) { s.Categories = nil }, ErrCategories},
 		{"unknown category", func(s *Search) { s.Categories = []string{"nightclubs"} }, ErrCategories},
 		{"too many categories", func(s *Search) {
-			s.Categories = []string{"culture", "culture", "culture", "culture", "culture"}
+			s.Categories = []string{"outdoors", "outdoors", "outdoors", "outdoors", "outdoors"}
 		}, ErrCategories},
 		{"unknown kind", func(s *Search) { s.Kinds = []string{"operas"} }, ErrKinds},
 		{"a kind of another category", func(s *Search) { s.Kinds = []string{"museums"} }, ErrKinds},
@@ -91,12 +91,47 @@ func TestTagsFitAndAreInTheFiles(t *testing.T) {
 	}
 }
 
+func TestNormalizeKnowsMergedCategories(t *testing.T) {
+	got, err := Search{
+		Latitude: 10, Longitude: 10, Categories: []string{"attractions", "culture", "outdoors", "food_drink"},
+		Kinds: []string{"cinemas"},
+	}.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got.Categories, ",") != "attractions,food_drink,outdoors" {
+		t.Errorf("categories = %v, want culture to be among the attractions", got.Categories)
+	}
+}
+
 func TestWantedIsTheWholeCategoryUnlessNarrowed(t *testing.T) {
-	culture, _ := findCategory("culture")
-	if got := (Search{}).Wanted(culture); len(got) != 5 {
+	outdoors, _ := findCategory("outdoors")
+	if got := (Search{}).Wanted(outdoors); !slices.Equal(got, outdoors.Tags()) {
 		t.Errorf("wanted = %v, want all of the category", got)
 	}
-	if got := (Search{Kinds: []string{"cinemas", "museums"}}).Wanted(culture); strings.Join(got, " ") != "amenity=cinema" {
+	if got := (Search{Kinds: []string{"caves", "museums"}}).Wanted(outdoors); strings.Join(got, " ") != "natural=cave_entrance" {
 		t.Errorf("wanted = %v, want only what belongs to the category", got)
+	}
+}
+
+func TestWantedLeavesOutWhatHasToBeAskedFor(t *testing.T) {
+	attractions, _ := findCategory("attractions")
+	cases := []struct {
+		name               string
+		search             Search
+		theatre, libraries bool
+	}{
+		{"everything", Search{}, true, false},
+		{"by kind", Search{Kinds: []string{"libraries"}}, false, true},
+		{"by name", Search{Name: "Bodleian"}, true, true},
+		{"by name, of another kind", Search{Name: "Bodleian", Kinds: []string{"theatres"}}, true, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := c.search.Wanted(attractions)
+			if slices.Contains(got, "amenity=theatre") != c.theatre || slices.Contains(got, "amenity=library") != c.libraries {
+				t.Errorf("wanted = %v", got)
+			}
+		})
 	}
 }

@@ -23,7 +23,7 @@ it. The rest of the map is there with or without the explorer.
 | ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server |
 | Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                    |
-| What people can look for | all       | Attractions, culture, parks and nature, food and drink                                                                             |
+| What people can look for | all       | Sights and culture, parks and nature, food and drink. Libraries and cinemas only show when chosen or searched by name              |
 
 ### With Overpass
 

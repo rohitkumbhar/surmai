@@ -1,4 +1,4 @@
-import { IconBinoculars, IconCheck, IconMasksTheater, IconToolsKitchen2, IconTree } from '@tabler/icons-react';
+import { IconBinoculars, IconCheck, IconToolsKitchen2, IconTree } from '@tabler/icons-react';
 
 import { buildDotIcon } from '@src/components/maps/markerIcons.ts';
 
@@ -23,7 +23,7 @@ export const CATEGORIES: CategoryInfo[] = [
   {
     value: 'attractions',
     labelKey: 'explorer_category_attractions',
-    label: 'Attractions',
+    label: 'Sights & Culture',
     color: '#ae3ec9',
     icon: IconBinoculars,
     kinds: [
@@ -34,19 +34,11 @@ export const CATEGORIES: CategoryInfo[] = [
       kind('worship', 'Well-known churches & temples'),
       kind('animals', 'Zoos & aquariums'),
       kind('theme_parks', 'Theme & water parks'),
-    ],
-  },
-  {
-    value: 'culture',
-    labelKey: 'explorer_category_culture',
-    label: 'Culture',
-    color: '#1c7ed6',
-    icon: IconMasksTheater,
-    kinds: [
       kind('theatres', 'Theatres & arts centres'),
+      kind('planetariums', 'Planetariums'),
+      // Only found when they are chosen, or by name
       kind('cinemas', 'Cinemas'),
       kind('libraries', 'Libraries'),
-      kind('planetariums', 'Planetariums'),
     ],
   },
   {
