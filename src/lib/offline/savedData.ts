@@ -45,6 +45,8 @@ export type SavedTrip = {
   expenseSummary?: ExpenseSummary;
   // missing from trips saved before there were lists
   listItems?: TripListItem[];
+  // The names of its photo albums, to say that the photos need a connection
+  albums?: string[];
   files: string[];
   missingFiles: number;
 };

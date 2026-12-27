@@ -128,7 +128,7 @@ export const GenericLodgingData = ({
         opened={formOpened}
         fullScreen={isMobile}
         size="xl"
-        title={t('lodging_edit_' + lodging.type, 'Edit Lodging')}
+        title={t('edit_lodging', 'Edit Lodging')}
         onClose={() => {
           closeForm();
         }}

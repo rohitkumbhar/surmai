@@ -7,8 +7,10 @@ import (
 	tripzip "backend/trips/import/zip"
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,6 +182,15 @@ func TestExportImportRoundTrip(t *testing.T) {
 
 	// import as a different user, as happens when a shared archive is restored
 	recipient := testutil.CreateUser(t, app, "recipient@example.com")
+	// who may see the traveller's profile, or it would be left out
+	profile, err := app.FindRecordById("traveller_profiles", trip.GetStringSlice("travellers")[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile.Set("managers", []string{recipient.Id})
+	if err := app.Save(profile); err != nil {
+		t.Fatal(err)
+	}
 	newTripId, err := tripzip.ImportZip(app, archive, recipient.Id)
 	if err != nil {
 		t.Fatalf("import failed: %v", err)
@@ -488,6 +499,95 @@ func TestExportSkipsTravellerProfilesTheUserCannotSee(t *testing.T) {
 		if len(profiles) != 1 {
 			t.Errorf("got %d traveller profiles, want only the owner's original", len(profiles))
 		}
+	}
+}
+
+// Everyone on a trip sees the names of its travellers, so an archive that only
+// knows someone's email must not put their profile on the importer's trip.
+func TestImportLinksOnlyProfilesTheImporterCanSee(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	importer := testutil.CreateUser(t, app, "importer@example.com")
+	hidden := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "hidden@example.com", "legalName": "Hidden Person", "ownerId": owner.Id,
+	})
+	managed := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "managed@example.com", "legalName": "Managed Person", "ownerId": owner.Id, "managers": []string{importer.Id},
+	})
+
+	tripId, err := tripzip.ImportZip(app, buildArchive(t, map[string]string{"trip.json": `{
+		"trip": {"name": "Guess", "startDate": "2026-06-01 00:00:00.000Z", "endDate": "2026-06-05 00:00:00.000Z"},
+		"travellerProfiles": [
+			{"id": "h", "email": "hidden@example.com", "legalName": "?"},
+			{"id": "m", "email": "managed@example.com", "legalName": "?"},
+			{"id": "n", "email": "new@example.com", "legalName": "New Person"}],
+		"activities": [{"id": "a", "name": "Walk", "startDate": "2026-06-02 10:00:00.000Z", "travellers": ["h", "m", "n"]}]
+	}`}), importer.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := app.FindFirstRecordByData("traveller_profiles", "email", "new@example.com")
+	if err != nil {
+		t.Fatalf("the traveller without a profile was not added: %v", err)
+	}
+
+	trip, err := app.FindRecordById("trips", tripId)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{managed.Id, created.Id}
+	for _, record := range append(findByTrip(t, app, "activities", tripId), trip) {
+		if got := record.GetStringSlice("travellers"); !slices.Equal(got, want) {
+			t.Errorf("%s has travellers %v, want %v without %s", record.Collection().Name, got, want, hidden.Id)
+		}
+	}
+}
+
+func TestImportRefusesAnArchiveThatUnpacksTooLarge(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "user@example.com")
+	// two files that are fine on their own, by the sizes the archive gives
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	entry, _ := writer.Create("trip.json")
+	_, _ = entry.Write([]byte(`{"trip": {"name": "Large", "startDate": "2026-06-01 00:00:00.000Z", "endDate": "2026-06-05 00:00:00.000Z"}}`))
+	for _, name := range []string{"files/a", "files/b"} {
+		if _, err := writer.CreateRaw(&zip.FileHeader{Name: name, UncompressedSize64: tripzip.MaxUnpackedSize / 2}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := tripzip.ImportZip(app, archive, user.Id); !errors.Is(err, tripzip.ErrTooLarge) {
+		t.Errorf("err = %v, want ErrTooLarge", err)
+	}
+	if trips, _ := app.FindAllRecords("trips"); len(trips) != 0 {
+		t.Errorf("%d trips were made from a refused archive", len(trips))
+	}
+}
+
+func TestImportLeavesOutAMissingAttachment(t *testing.T) {
+	app := testutil.NewApp(t)
+	user := testutil.CreateUser(t, app, "user@example.com")
+	tripId, err := tripzip.ImportZip(app, buildArchive(t, map[string]string{
+		"trip.json": `{
+			"trip": {"name": "Incomplete", "startDate": "2026-06-01 00:00:00.000Z", "endDate": "2026-06-05 00:00:00.000Z"},
+			"attachments": [{"id": "gone", "name": "gone.txt", "file": "gone.txt"}, {"id": "here", "name": "here.txt", "file": "here.txt"}]
+		}`,
+		"files/here.txt": "hello",
+	}), user.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachments := findByTrip(t, app, "trip_attachments", tripId)
+	if len(attachments) != 1 || attachments[0].GetString("name") != "here.txt" {
+		t.Errorf("got %d attachments, want only the one in the archive", len(attachments))
 	}
 }
 

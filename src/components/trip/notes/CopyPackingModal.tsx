@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { listPackingLists } from '@src/lib/api';
+import { monthYearFormat } from '@src/lib/dateLanguage.ts';
 import { packingToCopy } from '@src/lib/tripLists.ts';
 
 import type { TripLists } from '@src/components/trip/notes/useTripLists.ts';
@@ -83,7 +84,7 @@ export const CopyPackingModal = ({
                     value={other.id}
                     label={other.name}
                     description={[
-                      dayjs(other.startDate).format('MMM YYYY'),
+                      dayjs(other.startDate).format(monthYearFormat()),
                       t('list_items_count', '{{count}} items', { count: items.length }),
                     ].join(' · ')}
                   />

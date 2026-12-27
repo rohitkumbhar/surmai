@@ -26,7 +26,7 @@ export const FancyPasswordInput = ({
   const color = strength === 100 ? 'teal' : strength > 50 ? 'yellow' : 'red';
 
   const checks = passwordRequirements.map((requirement, index) => (
-    <PasswordRequirement key={index} label={requirement.label} meets={requirement.re.test(currentPasswordValue)} />
+    <PasswordRequirement key={index} label={requirement.label(t)} meets={requirement.re.test(currentPasswordValue)} />
   ));
 
   form.watch(fieldName, ({ value }) => {

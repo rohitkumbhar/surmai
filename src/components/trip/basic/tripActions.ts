@@ -49,6 +49,17 @@ export const openCoverImage = ({ trip, t, isMobile, refetch }: Context) =>
     },
   });
 
+export const openPhotoAlbums = ({ trip, t, isMobile }: Omit<Context, 'refetch'>) =>
+  openContextModal({
+    modal: 'photoAlbumsModal',
+    title: t('photo_album', 'Photo album'),
+    radius: 'md',
+    size: 'lg',
+    withCloseButton: true,
+    fullScreen: isMobile,
+    innerProps: { trip },
+  });
+
 export const openCollaborators = ({ trip, t, isMobile, refetch }: Context) =>
   openContextModal({
     modal: 'collaboratorsForm',

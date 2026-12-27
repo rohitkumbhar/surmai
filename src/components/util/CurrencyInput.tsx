@@ -1,4 +1,5 @@
 import { NumberInput, rem, Select } from '@mantine/core';
+import { useTranslation } from 'react-i18next';
 
 import { currencyCodes } from '@src/components/util/currencyCodes.ts';
 
@@ -18,10 +19,11 @@ export const CurrencyInput = ({
   description: string;
   maxWidth?: number;
 }) => {
+  const { t } = useTranslation();
   const select = (
     <Select
       key={currencyCodeKey}
-      aria-label="Currency"
+      aria-label={t('amount_currency', 'Currency')}
       {...currencyCodeProps}
       data={currencyCodes}
       searchable

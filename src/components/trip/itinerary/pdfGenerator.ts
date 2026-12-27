@@ -136,7 +136,7 @@ const rowsFor = (
           ? formatTime(transportation.departureTime, user)
           : arrives
             ? formatTime(transportation.arrivalTime, user)
-            : undefined,
+            : t('itinerary_all_day', 'All day'),
         type: t(`transportation_${transportation.type}`, transportation.type),
         tone: TONES.transportation,
         title: t('transportation_from_to', '{{ origin }} to {{ destination }}', {
@@ -237,7 +237,8 @@ const keepTogether = (part: string | undefined | false) =>
   part && part.length <= 32 ? part.replace(/ /g, '\u00a0') : part || '';
 
 const rowCells = (row: Row): TableCell[] => [
-  { text: row.time || '', bold: true, color: INK, fontSize: 9.5, noWrap: true },
+  // A time stays on one line; "Toute la journée" may take two
+  { text: row.time || '', bold: true, color: INK, fontSize: 9.5, noWrap: /\d/.test(row.time || '') },
   {
     text: row.type.toUpperCase(),
     color: row.tone,
@@ -297,7 +298,7 @@ const dayTable = (
 
   return {
     table: {
-      widths: [46, 64, '*'],
+      widths: [50, 64, '*'],
       headerRows: 1,
       keepWithHeaderRows: rows.length ? 1 : 0,
       dontBreakRows: true,

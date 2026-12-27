@@ -2,6 +2,8 @@ package routes
 
 import (
 	"backend/trips/import"
+	"backend/trips/import/zip"
+	"errors"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"net/http"
 )
@@ -22,6 +24,9 @@ func ImportTrip(e *core.RequestEvent) error {
 	defer file.Close()
 
 	tripId, importError := _import.Import(e.App, file, currentUserId)
+	if errors.Is(importError, zip.ErrTooLarge) {
+		return e.Error(http.StatusRequestEntityTooLarge, "This archive is too large once it is unpacked.", nil)
+	}
 	if importError != nil {
 		return importError
 	}

@@ -1,6 +1,6 @@
 import { Box, Button, Group, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { AddPhotosCard } from '@src/components/home/AddPhotosCard.tsx';
 import { BeforeYouGoCard } from '@src/components/home/BeforeYouGoCard.tsx';
 import { DestinationsCard } from '@src/components/home/DestinationsCard.tsx';
 import { GetSetUpCard } from '@src/components/home/GetSetUpCard.tsx';
@@ -42,6 +43,16 @@ const PlanTripInline = lazy(() =>
 const RECENT_TRIPS = 4;
 // Up next counts down to the next booking once it is this close
 const UP_NEXT_DAYS = 14;
+
+// What decides whether there is anything for the side column
+const SIDE_QUERIES = [
+  'upcoming_trips',
+  'past_trips',
+  'listInvitations',
+  'my_traveller_profile',
+  'trips',
+  'tripsWithAlbums',
+];
 
 const greetingKey = () => {
   const hour = dayjs().hour();
@@ -108,6 +119,10 @@ export const MyTrips = () => {
   const shownPast = showAllPast ? pastTrips : pastTrips.slice(0, RECENT_TRIPS);
   const tripCount = upcomingTrips.length + pastTrips.length;
   const loaded = !!upcoming.data && !!past.data;
+  const sideLoading =
+    useIsFetching({
+      predicate: ({ queryKey, state }) => state.status === 'pending' && SIDE_QUERIES.includes(String(queryKey[0])),
+    }) > 0;
   const [greetingId, greetingDefault] = greetingKey();
   const firstName = user?.name?.split(' ')[0];
 
@@ -144,7 +159,10 @@ export const MyTrips = () => {
 
       {notSaved && <Text mb="md">{t('offline_no_trips', 'Your trips are not saved on this device yet.')}</Text>}
 
-      <div className={classes.layout}>
+      <div
+        className={classes.layout}
+        data-side-loading={upcoming.isLoading || past.isLoading || sideLoading || undefined}
+      >
         <div className={classes.next}>
           {upNext && (underway.length > 0 || upNextSoon) && <UpNextCard event={upNext} />}
           {underway.map((trip) => {
@@ -170,6 +188,7 @@ export const MyTrips = () => {
 
         <div className={classes.side}>
           {invitations.length > 0 && <InvitationsCard invitations={invitations} />}
+          <AddPhotosCard trips={pastTrips} />
           {nextTrip && underway.length > 0 && nextTripLoaded && nextTripEntries && (
             <BeforeYouGoCard trip={nextTrip} todos={tripTodos(nextTripEntries, nextTripTravellers)} />
           )}

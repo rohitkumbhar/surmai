@@ -6,6 +6,7 @@ import { createBrowserRouter } from 'react-router-dom';
 
 import App from '@src/App.tsx';
 import { SecureRoute } from '@src/auth/SecureRoute.tsx';
+import { NotFound } from '@src/components/error/NotFound.tsx';
 import { SignIn } from '@src/pages/SignIn/SignIn.tsx';
 import { SignUp } from '@src/pages/SignUp/SignUp.tsx';
 import { MyTrips } from '@src/pages/trips/MyTrips.tsx';
@@ -73,7 +74,7 @@ export const buildRouter = () => {
             { path: ':tripId', element: <ViewTrip /> },
           ],
         },
-        { path: '*', element: <p>Child Not Found</p> },
+        { path: '*', element: <NotFound /> },
       ],
     },
     {

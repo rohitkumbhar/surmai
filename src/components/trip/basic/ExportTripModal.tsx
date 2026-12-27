@@ -2,6 +2,7 @@ import { Button, Center, Container, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { exportTripData } from '@src/lib/api';
 
 import type { ContextModalProps } from '@mantine/modals';
@@ -14,6 +15,7 @@ export const ExportTripModal = ({
 }>) => {
   const { trip } = innerProps;
   const { t } = useTranslation();
+  const { photosEnabled } = useSurmaiContext();
   const [preparing, setPreparing] = useState<boolean>(false);
   const [downloadLink, setDownloadLink] = useState<string | undefined>();
 
@@ -43,6 +45,8 @@ export const ExportTripModal = ({
     <Container>
       <Text size={'sm'} p={'sm'}>
         {t('export_trip_description', 'Exporting this trip will create a zip file containing all the trip data.')}
+        {photosEnabled &&
+          ` ${t('export_trip_without_photos', 'Photos from Immich are not included, and neither is the link to their album.')}`}
       </Text>
       <Center>
         {!downloadLink && (

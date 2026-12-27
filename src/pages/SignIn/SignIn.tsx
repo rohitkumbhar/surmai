@@ -173,7 +173,7 @@ export const SignIn = () => {
       </Modal>
       <AuthCard title={t('welcome_to_surmai', 'Welcome to Surmai')}>
         {apiError && (
-          <Notification withBorder color="red" title="Unable to sign in" onClose={() => setApiError(undefined)}>
+          <Notification withBorder color="red" title={t('unable_to_sign_in', 'Unable to sign in')} onClose={() => setApiError(undefined)}>
             {apiError}
           </Notification>
         )}
@@ -252,8 +252,10 @@ export const SignIn = () => {
               {demoMode && (
                 <Stack mt={'md'} gap={0}>
                   <Alert>
-                    <Text size={'sm'}>Demo User: demo@surmai.app</Text>
-                    <Text size={'sm'}>Demo Password: vi#c8Euuf16idhbG</Text>
+                    <Text size={'sm'}>{t('demo_user', 'Demo User: {{email}}', { email: 'demo@surmai.app' })}</Text>
+                    <Text size={'sm'}>
+                      {t('demo_password', 'Demo Password: {{password}}', { password: 'vi#c8Euuf16idhbG' })}
+                    </Text>
                   </Alert>
                 </Stack>
               )}

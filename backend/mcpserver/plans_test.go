@@ -199,6 +199,52 @@ func TestARentedCarDoesNotCoverNights(t *testing.T) {
 	expectFindings(t, "rental", out, kinds, []string{"nights_without_lodging", "flight_without_confirmation " + transportId})
 }
 
+// Nights on board need no bed, as on the home page (tripTodos in src/lib/agenda.ts)
+func TestNightsOnBoard(t *testing.T) {
+	for _, test := range []struct {
+		what, kind, departure, arrival string
+		// the nights left without lodging, of 1 to 4 June
+		gaps string
+	}{
+		{"a sleeper train", "train", "2096-06-02 22:00", "2096-06-03 07:00", "01-01 03-04"},
+		{"a train over two nights", "train", "2096-06-02 22:00", "2096-06-04 07:00", "01-01 04-04"},
+		{"a boat arriving just after midnight", "boat", "2096-06-02 22:00", "2096-06-04 01:00", "01-01 04-04"},
+		{"a train leaving after midnight", "train", "2096-06-03 00:30", "2096-06-03 07:00", "01-01 03-04"},
+		{"a short hop after midnight", "train", "2096-06-03 00:30", "2096-06-03 01:30", "01-04"},
+		{"an early train", "train", "2096-06-03 05:30", "2096-06-03 09:00", "01-04"},
+		{"a drive over several days", "car", "2096-06-02 22:00", "2096-06-04 07:00", "01-01 03-04"},
+	} {
+		t.Run(test.what, func(t *testing.T) {
+			s := newServer(t)
+			for _, collection := range []string{"lodgings", "transportations"} {
+				records, err := s.app.FindRecordsByFilter(collection, "trip = {:trip}", "", 0, 0, map[string]any{"trip": tripId})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, record := range records {
+					if err := s.app.Delete(record); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			testutil.CreateRecord(t, s.app, "transportations", map[string]any{
+				"trip": tripId, "type": test.kind, "origin": "Paris", "destination": "Nice",
+				"departureTime": test.departure + ":00.000Z", "arrivalTime": test.arrival + ":00.000Z",
+			})
+			out, _ := s.check("owner", tripId)
+			gaps := []string{}
+			for _, finding := range out.Findings {
+				if finding.Kind == "nights_without_lodging" {
+					gaps = append(gaps, finding.From[8:]+"-"+finding.To[8:])
+				}
+			}
+			if got := strings.Join(gaps, " "); got != test.gaps {
+				t.Fatalf("expected gaps %q, got %q", test.gaps, got)
+			}
+		})
+	}
+}
+
 func TestCheckTripFindsClashes(t *testing.T) {
 	s := newServer(t)
 	overlaps := func() []string {

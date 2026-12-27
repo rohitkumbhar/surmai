@@ -97,7 +97,11 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
             <Select
               label={t('oauth_provider_label', 'OAuth2 Provider')}
               description={t('oauth_provider_description', 'Select OAuth2 Provider')}
-              data={oauthProviders}
+              data={oauthProviders.map((provider) =>
+                provider.value === 'oidc'
+                  ? { ...provider, label: t('oauth_provider_label', 'OAuth2 Provider') }
+                  : provider
+              )}
               key={form.key('name')}
               miw={'200px'}
               required

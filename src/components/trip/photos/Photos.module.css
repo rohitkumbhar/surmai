@@ -1,0 +1,176 @@
+.strip {
+  padding: 8px 14px 10px;
+
+  &[data-after] {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    padding-inline: 10px;
+  }
+}
+
+/* One row; its height is there before the photos are */
+.photos {
+  display: flex;
+  gap: 6px;
+  height: 72px;
+  overflow: hidden;
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--surmai-surface-2);
+  overflow: hidden;
+
+  & img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Inside, because the row cuts off what is around it */
+  &:focus-visible {
+    outline: 3px solid var(--mantine-primary-color-filled);
+    outline-offset: -3px;
+  }
+}
+
+.missing {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--mantine-color-dimmed);
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 72px;
+  height: 72px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--surmai-surface-2);
+  border: 1px solid var(--surmai-border);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+
+  &:focus-visible {
+    outline: 3px solid var(--mantine-primary-color-filled);
+    outline-offset: -3px;
+  }
+}
+
+.note {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+/* The viewer is dark in either theme, as the photos are what counts */
+.viewerContent {
+  background: #0b0d12;
+  color: #fff;
+}
+
+.viewerBody {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 0;
+}
+
+.viewerBar {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 8px 12px;
+}
+
+.viewerCaption {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--mantine-font-size-sm);
+
+  & b {
+    display: block;
+  }
+
+  & span {
+    color: rgba(255, 255, 255, 0.75);
+  }
+}
+
+.viewerStage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+
+  & img {
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.viewerPicture {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.viewerStep {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+
+  &[data-side='previous'] {
+    inset-inline-start: 12px;
+  }
+
+  &[data-side='next'] {
+    inset-inline-end: 12px;
+  }
+}
+
+.viewerButton {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #fff;
+  }
+}

@@ -246,6 +246,43 @@ test.describe('Settings', () => {
     await expect(page.getByRole('heading', { name: 'Flights', exact: true })).toBeVisible();
   });
 
+  test('photos can come from another Immich server', async ({ page, user, api, signInAsSuperuser }) => {
+    // The first one stays in place throughout, because other specs use it at the same time
+    const before = await api.readSetting('immich');
+    try {
+      await signInAsSuperuser(page, user);
+      await page.goto('/settings#photos');
+      const settings = page.getByTestId('immich-settings');
+      await expect(settings.getByLabel('Address in the links')).toHaveValue(mockServices);
+      await settings.getByRole('button', { name: 'Add server' }).click();
+
+      await settings.getByLabel('Address in the links').last().fill('photos.example.com/share');
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(settings.getByText(/Use an address such as/)).toBeVisible();
+      expect(await api.readSetting('immich')).toEqual(before);
+
+      await settings.getByLabel('Address in the links').last().fill('https://photos.example.com/');
+      await settings.getByLabel('Address for Surmai').last().fill(mockServices);
+      await settings.getByRole('button', { name: 'Check the connection' }).last().click();
+      await expect(settings.getByText('Connected to Immich 4.0.1.')).toBeVisible();
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect
+        .poll(() => api.readSetting('immich'))
+        .toEqual({
+          mode: 'listed',
+          servers: [
+            { url: mockServices, internalUrl: '' },
+            { url: 'https://photos.example.com', internalUrl: mockServices },
+          ],
+        });
+
+      await page.reload();
+      await expect(settings.getByLabel('Address in the links').last()).toHaveValue('https://photos.example.com');
+    } finally {
+      await api.writeSetting('immich', before);
+    }
+  });
+
   test('the explorer is listed where it is off, to be turned on', async ({ page, user, signInAsSuperuser }) => {
     await page.route('**/site-settings.json', async (route) => {
       const response = await route.fetch();

@@ -34,4 +34,6 @@ export type SiteSettings = {
   placesExplorerHidden?: string[] | null;
   /** Notifications can be turned on for phones and computers */
   pushNotificationsEnabled?: boolean;
+  /** Albums of an Immich server can be added to trips */
+  photosEnabled?: boolean;
 };

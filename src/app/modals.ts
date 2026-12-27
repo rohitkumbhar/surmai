@@ -4,6 +4,7 @@ import { Collaborators } from '@src/components/trip/basic/collaborators/Collabor
 import { EditBasicInfoForm } from '@src/components/trip/basic/EditBasicInfoForm.tsx';
 import { ExportTripCalendarModal } from '@src/components/trip/basic/ExportTripCalendar.tsx';
 import { ExportTripModal } from '@src/components/trip/basic/ExportTripModal.tsx';
+import { PhotoAlbumsModal } from '@src/components/trip/photos/PhotoAlbumsModal.tsx';
 import { UploadImageForm } from '@src/components/upload/UploadImageForm.tsx';
 
 export const modals = {
@@ -13,6 +14,7 @@ export const modals = {
   attachmentViewer: AttachmentViewer,
   exportTripModal: ExportTripModal,
   exportTripCalendarModal: ExportTripCalendarModal,
+  photoAlbumsModal: PhotoAlbumsModal,
   inviteUsersFormModal: InviteUserModal,
 };
 

@@ -163,7 +163,7 @@ export const CarRentalForm = ({
             maxDate={dayjs(trip.endDate).endOf('day').toDate()}
             data-testid={'pickup-time'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)
@@ -186,7 +186,7 @@ export const CarRentalForm = ({
             maxDate={dayjs(trip.endDate).endOf('day').toDate()}
             data-testid={'drop-off-time'}
             submitButtonProps={{
-              'aria-label': 'Submit Date',
+              'aria-label': t('submit_date', 'Submit Date'),
             }}
             timePickerProps={{
               format: getTimePickerFormat(user)

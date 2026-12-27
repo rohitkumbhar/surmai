@@ -24,6 +24,7 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 		"placesExplorerEnabled":     explorer.Enabled,
 		"placesExplorerHidden":      explorer.HiddenCategories,
 		"pushNotificationsEnabled":  settings.FetchPushSettings(e.App).Enabled,
+		"photosEnabled":             settings.FetchImmich(e.App).Enabled(),
 	}
 	return e.JSON(http.StatusOK, data)
 

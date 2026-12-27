@@ -61,7 +61,11 @@ describe('buildAgenda', () => {
   it("goes by the booking's own time zone, before that of the place saved with it", () => {
     const tokyo = [
       { ...activity('lunch', '2027-01-12T12:00:00'), timezone: 'Asia/Tokyo' } as Activity,
-      { ...activity('dinner', '2027-01-12T19:00:00'), timezone: 'Asia/Tokyo', metadata: { place: { timezone: 'UTC' } } } as Activity,
+      {
+        ...activity('dinner', '2027-01-12T19:00:00'),
+        timezone: 'Asia/Tokyo',
+        metadata: { place: { timezone: 'UTC' } },
+      } as Activity,
     ];
     const train = flight({
       id: 'train',
@@ -144,6 +148,27 @@ describe('tripTodos', () => {
     }
   });
 
+  it.each([
+    // [what, type, departure, arrival, the nights left without lodging]
+    ['a sleeper train', 'train', '2027-01-12T22:00:00', '2027-01-13T07:00:00', ['11', '13', '14']],
+    ['a train over two nights', 'train', '2027-01-12T22:00:00', '2027-01-14T07:00:00', ['11', '14']],
+    ['a boat arriving just after midnight', 'boat', '2027-01-12T22:00:00', '2027-01-14T01:00:00', ['11', '14']],
+    ['a train leaving after midnight', 'train', '2027-01-13T00:30:00', '2027-01-13T07:00:00', ['11', '13', '14']],
+    ['a short hop after midnight', 'train', '2027-01-13T00:30:00', '2027-01-13T01:30:00', ['11', '12', '13', '14']],
+    ['an early train', 'train', '2027-01-13T05:30:00', '2027-01-13T09:00:00', ['11', '12', '13', '14']],
+    ['a drive over several days', 'car', '2027-01-12T22:00:00', '2027-01-14T07:00:00', ['11', '13', '14']],
+    ['no departure time', 'train', '', '2027-01-14T07:00:00', ['11', '12', '13', '14']],
+    ['no arrival time', 'train', '2027-01-12T22:00:00', '', ['11', '12', '13', '14']],
+  ])('works out the nights spent on board: %s', (_, type, departureTime, arrivalTime, expected) => {
+    const journey = flight({ type, departureTime, arrivalTime });
+    const nights = tripTodos({ trip, transportations: [journey], lodgings: [] }, [], now).flatMap((todo) =>
+      todo.kind === 'nights_without_lodging'
+        ? Array.from({ length: todo.nights }, (_night, index) => todo.from.add(index, 'day').format('DD'))
+        : []
+    );
+    expect(nights).toEqual(expected);
+  });
+
   it('says nothing about lodging before it has loaded', () => {
     expect(tripTodos({ trip, transportations: [flight({ metadata: { reservation: 'X' } })] }, [], now)).toEqual([]);
   });
@@ -165,7 +190,12 @@ describe('tripTodos', () => {
       }) as TravellerProfile;
     const todos = tripTodos(
       { trip },
-      [traveller('a', '2027-01-13'), traveller('b', '2027-03-01'), traveller('c', '2030-01-01'), traveller('d', 'soon')],
+      [
+        traveller('a', '2027-01-13'),
+        traveller('b', '2027-03-01'),
+        traveller('c', '2030-01-01'),
+        traveller('d', 'soon'),
+      ],
       now
     );
     expect(todos.map((todo) => todo.kind)).toEqual(['passport_expired', 'passport_expiring']);

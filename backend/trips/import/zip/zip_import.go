@@ -2,32 +2,76 @@ package zip
 
 import (
 	"archive/zip"
+	"backend/access"
 	"backend/passports"
 	bt "backend/types"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
 )
 
+// MaxUnpackedSize is how much an archive may hold once it is unpacked. The
+// limit on uploads only counts the packed size, and a small archive can unpack
+// to more than fits in memory.
+const MaxUnpackedSize = 200 << 20
+
+// ErrTooLarge is returned for an archive over MaxUnpackedSize, before anything
+// is imported from it.
+var ErrTooLarge = errors.New("the archive is too large once it is unpacked")
+
+// checkSize adds up the sizes the archive gives for its files. The zip package
+// does not read more of a file than that.
+func checkSize(zipReader *zip.Reader) error {
+	left := uint64(MaxUnpackedSize)
+	for _, file := range zipReader.File {
+		if file.UncompressedSize64 > left {
+			return ErrTooLarge
+		}
+		left -= file.UncompressedSize64
+	}
+	return nil
+}
+
+func readFile(zipReader *zip.Reader, name string) ([]byte, error) {
+	file, err := zipReader.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	var buffer bytes.Buffer
+	if _, err := buffer.ReadFrom(file); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
+}
+
+// readUpload reads one of the files that belong to the trip or a traveller.
+func readUpload(zipReader *zip.Reader, fileName, uploadName string) (*filesystem.File, error) {
+	content, err := readFile(zipReader, "files/"+fileName)
+	if err != nil {
+		return nil, err
+	}
+	return filesystem.NewFileFromBytes(content, uploadName)
+}
+
 func ImportZip(e core.App, zipReader *zip.Reader, ownerId string) (string, error) {
 
-	tripFileContents, err := zipReader.Open("trip.json")
-	if err != nil {
-		return "", fmt.Errorf("the archive does not contain trip.json: %w", err)
-	}
-	defer tripFileContents.Close()
-
-	var fileBuffer bytes.Buffer
-	_, err = fileBuffer.ReadFrom(tripFileContents)
-	if err != nil {
+	if err := checkSize(zipReader); err != nil {
 		return "", err
 	}
 
+	tripFileContents, err := readFile(zipReader, "trip.json")
+	if err != nil {
+		return "", fmt.Errorf("the archive does not contain trip.json: %w", err)
+	}
+
 	var data bt.ExportedTrip
-	err = json.Unmarshal(fileBuffer.Bytes(), &data)
+	err = json.Unmarshal(tripFileContents, &data)
 	if err != nil {
 		return "", err
 	}
@@ -293,11 +337,12 @@ func importAttachments(e core.App, zipReader *zip.Reader, data bt.ExportedTrip, 
 	tripAttachments, _ := e.FindCollectionByNameOrId("trip_attachments")
 	for _, attachment := range data.Attachments {
 
-		attachmentFile, _ := zipReader.Open(fmt.Sprintf("files/%s", attachment.File))
-		defer attachmentFile.Close()
-		var buffer bytes.Buffer
-		_, _ = buffer.ReadFrom(attachmentFile)
-		file, _ := filesystem.NewFileFromBytes(buffer.Bytes(), attachment.Name)
+		file, err := readUpload(zipReader, attachment.File, attachment.Name)
+		if err != nil {
+			// the rest of the trip is still worth having
+			e.Logger().Warn("Left out an attachment that could not be read from the archive", "trip", tripId, "error", err)
+			continue
+		}
 
 		record := core.NewRecord(tripAttachments)
 		record.Set("name", attachment.Name)
@@ -326,6 +371,11 @@ func importTravellerProfiles(app core.App, data bt.ExportedTrip, ownerId string,
 
 		existing, err := app.FindFirstRecordByData("traveller_profiles", "email", tp.Email)
 		if err == nil && existing != nil {
+			// Everyone on a trip sees the names of its travellers, so knowing an
+			// email must not be enough to put someone's profile on a trip
+			if !canSee(app, ownerId, existing) {
+				continue
+			}
 			tripTravellerIds = append(tripTravellerIds, existing.Id)
 			mappedIds[tp.Id] = existing.Id
 			continue
@@ -351,14 +401,10 @@ func importTravellerProfiles(app core.App, data bt.ExportedTrip, ownerId string,
 
 		var profileFiles []*filesystem.File
 		for _, fileName := range tp.Attachments {
-			attachmentFile, err := zipReader.Open(fmt.Sprintf("files/%s", fileName))
+			file, err := readUpload(zipReader, fileName, fileName)
 			if err != nil {
 				continue
 			}
-			defer attachmentFile.Close()
-			var buffer bytes.Buffer
-			_, _ = buffer.ReadFrom(attachmentFile)
-			file, _ := filesystem.NewFileFromBytes(buffer.Bytes(), fileName)
 			profileFiles = append(profileFiles, file)
 		}
 		record.Set("attachments", profileFiles)
@@ -380,6 +426,15 @@ func importTravellerProfiles(app core.App, data bt.ExportedTrip, ownerId string,
 
 	return mappedIds
 
+}
+
+func canSee(app core.App, userId string, profile *core.Record) bool {
+	user, err := app.FindRecordById("users", userId)
+	if err != nil {
+		return false
+	}
+	allowed, err := app.CanAccessRecord(profile, access.RequestInfo(user), profile.Collection().ViewRule)
+	return err == nil && allowed
 }
 
 func importBasicTripInfo(app core.App, trip *bt.Trip, ownerId string, zipReader *zip.Reader) (string, error) {
@@ -405,12 +460,8 @@ func importBasicTripInfo(app core.App, trip *bt.Trip, ownerId string, zipReader 
 	record.Set("budget", trip.Budget)
 
 	if trip.CoverImageFileName != "" {
-		coverImageFile, readError := zipReader.Open(fmt.Sprintf("files/%s", trip.CoverImageFileName))
+		file, readError := readUpload(zipReader, trip.CoverImageFileName, trip.CoverImageFileName)
 		if readError == nil {
-			defer coverImageFile.Close()
-			var buffer bytes.Buffer
-			_, _ = buffer.ReadFrom(coverImageFile)
-			file, _ := filesystem.NewFileFromBytes(buffer.Bytes(), trip.CoverImageFileName)
 			record.Set("coverImage", file)
 		}
 	}

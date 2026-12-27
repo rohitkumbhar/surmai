@@ -1,6 +1,7 @@
 import { Button, Container, Group, Loader, Space } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { ImageViewer } from '@src/components/trip/attachments/ImageViewer.tsx';
 import { openableFileUrl } from '@src/lib/api';
@@ -33,6 +34,7 @@ export const AttachmentViewer = ({
   fileName: string;
   attachmentUrl: string;
 }>) => {
+  const { t } = useTranslation();
   const { fileName, attachmentUrl } = innerProps;
   const [documentUrl, setDocumentUrl] = useState<string>();
 
@@ -63,7 +65,7 @@ export const AttachmentViewer = ({
           download={fileName}
           rightSection={<IconDownload size={14} />}
         >
-          Download
+          {t('download', 'Download')}
         </Button>
       </Group>
       <Space h="md" />
@@ -73,7 +75,7 @@ export const AttachmentViewer = ({
           {documentUrl && isPdf && <PDFViewer documentUrl={documentUrl} />}
           {documentUrl && isImage && <ImageViewer imageUrl={documentUrl} imageName={fileName} />}
           {documentUrl && isHtml && <HtmlViewer url={documentUrl} />}
-          {!(isPdf || isImage || isHtml) && <div> Unable to render this file</div>}
+          {!(isPdf || isImage || isHtml) && <div>{t('attachment_not_viewable', 'Unable to render this file')}</div>}
         </Suspense>
       </Group>
     </Container>

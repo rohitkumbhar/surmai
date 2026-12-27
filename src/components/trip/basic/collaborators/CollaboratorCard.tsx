@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import classes from '@src/components/trip/basic/Chip.module.css';
+import { AlbumsOfUserNote } from '@src/components/trip/photos/AlbumNotes.tsx';
+import { useRefreshAlbums } from '@src/components/trip/photos/useTripPhotos.ts';
 import { deleteCollaborator, getAttachmentUrl } from '@src/lib/api';
 
 import type { User } from '@src/types/auth.ts';
@@ -21,6 +23,7 @@ export const CollaboratorButton = forwardRef<
 >((props, ref) => {
   const { t } = useTranslation();
   const { offline } = useSurmaiContext();
+  const refreshAlbums = useRefreshAlbums();
   const { trip, user, onSave } = props;
   const { name, avatar } = user;
   return (
@@ -52,7 +55,12 @@ export const CollaboratorButton = forwardRef<
               openConfirmModal({
                 title: t('delete_collaborator', 'Delete Collaborator'),
                 confirmProps: { color: 'red' },
-                children: <Text size="sm">{t('deletion_confirmation', 'This action cannot be undone.')}</Text>,
+                children: (
+                  <>
+                    <Text size="sm">{t('deletion_confirmation', 'This action cannot be undone.')}</Text>
+                    <AlbumsOfUserNote trip={trip} user={user} />
+                  </>
+                ),
                 labels: {
                   confirm: t('delete', 'Delete'),
                   cancel: t('cancel', 'Cancel'),
@@ -60,6 +68,8 @@ export const CollaboratorButton = forwardRef<
                 onCancel: () => {},
                 onConfirm: () => {
                   deleteCollaborator(trip.id, user.id).then(() => {
+                    // The server takes the albums they added off the trip
+                    void refreshAlbums(trip.id);
                     onSave();
                   });
                 },

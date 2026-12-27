@@ -15,8 +15,9 @@
     grid-template-areas: 'next' 'side' 'trips' 'recent';
   }
 
-  /* With nothing for the side column, the trips take the whole width */
-  &:not(:has(.side > *)) {
+  /* With nothing for the side column, the trips take the whole width. Its place is
+     kept until that is known: buttons that move away are missed by a click. */
+  &:not([data-side-loading]):not(:has(.side > *)) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'next' 'trips' 'recent';
   }

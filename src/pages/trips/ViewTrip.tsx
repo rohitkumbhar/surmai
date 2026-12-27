@@ -47,13 +47,13 @@ import type {
 import '@src/pages/trips/ViewTrip.module.css';
 
 export const ViewTrip = () => {
-  const [docTitle, setDocTitle] = useState('Trip Details');
-  usePageTitle(docTitle);
+  const [docTitle, setDocTitle] = useState<string>();
 
   const { offline } = useSurmaiContext();
   const { user } = useCurrentUser();
   const { tripId } = useParams();
   const { t, i18n } = useTranslation();
+  usePageTitle(docTitle ?? t('trip_details', 'Trip Details'));
   const {
     isPending,
     data: liveTrip,

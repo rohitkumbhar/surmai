@@ -99,7 +99,7 @@ export const LodgingPanel = ({
         opened={formOpened}
         fullScreen={isMobile}
         size="xl"
-        title={t('lodging_add_' + newLodgingType, 'Add Lodging')}
+        title={t('add_lodging', 'Add Lodging')}
         onClose={() => {
           closeForm();
         }}

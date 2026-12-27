@@ -77,7 +77,7 @@ export const TripNotes = ({
     >
       <div className={styles.body}>
         {editing ? (
-          <Suspense fallback={<div>{t('loading', 'Loading...')}</div>}>
+          <Suspense fallback={<div>{t('loading', 'Loading')}</div>}>
             <NotesEditor notes={trip.notes || ''} onSave={save} />
           </Suspense>
         ) : trip.notes ? (

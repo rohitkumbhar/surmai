@@ -168,7 +168,7 @@ export const UserSettingsForm = () => {
           descriptionProps={{ className: 'surmai-keep-description' }}
           data={[
             { value: 'google', label: 'Google Maps' },
-            { value: 'openstreetmap', label: 'Open Street Map (default)' },
+            { value: 'openstreetmap', label: t('maps_openstreetmap_default', 'Open Street Map (default)') },
           ]}
           key={form.key('mapsProvider')}
           {...form.getInputProps('mapsProvider')}

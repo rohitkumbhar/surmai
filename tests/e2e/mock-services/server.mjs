@@ -8,6 +8,8 @@
  *   /rates    the exchange rate API
  *   /tiles    map tiles, every one the same blank square
  *   /gazetteer the files of the destination explorer
+ *   /immich   puts an album on the Immich server below, for a test
+ *   /api      an Immich server, which has to be at the root of its address
  *   /push     a browser maker's push service, which keeps what it is sent
  *
  * Responses are canned. Add a route rather than reaching for the real service.
@@ -109,6 +111,36 @@ const readBody = (request) =>
     request.on('end', () => resolve(body));
   });
 
+// The albums on the Immich server by the custom name of their link, as a test left them
+const albums = new Map();
+
+const immich = async (request, response, url) => {
+  if (url.pathname === '/api/server/version') return json(response, 200, { major: 4, minor: 0, patch: 1 });
+
+  const album = albums.get(request.headers['x-immich-share-slug']);
+  if (!album) return json(response, 401, { message: 'Invalid share slug' });
+  // As when a reverse proxy finds Immich down
+  if (album.down) return json(response, 502, {});
+
+  if (url.pathname === '/api/shared-links/me') {
+    if (album.password) return json(response, 401, { message: 'Password required' });
+    const days = album.photos.map((photo) => photo.localDateTime);
+    return json(response, 200, {
+      type: 'ALBUM',
+      album: { id: album.id, albumName: album.name, assetCount: days.length, startDate: days[0], endDate: days.at(-1) },
+    });
+  }
+  if (url.pathname === '/api/search/metadata') {
+    return json(response, 200, { assets: { items: album.photos, nextCursor: null } });
+  }
+  const picture = url.pathname.match(/^\/api\/assets\/([\w-]+)\/thumbnail$/);
+  if (picture && album.photos.some((photo) => photo.id === picture[1])) {
+    response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': blankTile.length });
+    return response.end(blankTile);
+  }
+  return json(response, 400, { message: 'Not found or no asset.view access' });
+};
+
 // What FlightAware says about each flight number, as a test left it
 const flights = new Map();
 
@@ -180,6 +212,12 @@ const server = createServer(async (request, response) => {
     pushed.set(url.pathname, [...(pushed.get(url.pathname) || []), message]);
     return json(response, 201, {});
   }
+
+  if (/^\/immich\/[\w-]+$/.test(url.pathname) && request.method === 'PUT') {
+    albums.set(url.pathname.slice('/immich/'.length), JSON.parse(await readBody(request)));
+    return json(response, 200, {});
+  }
+  if (url.pathname.startsWith('/api/')) return immich(request, response, url);
 
   if (url.pathname === '/health') {
     return json(response, 200, { ok: true });

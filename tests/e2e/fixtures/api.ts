@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import type { APIRequestContext } from '@playwright/test';
 
 export type AuthResult = { token: string; record: Record<string, unknown> };
@@ -207,7 +209,7 @@ export async function authenticate(
 
 /** A value unique to this worker and moment, for emails and names. */
 export function unique(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  return `${Date.now().toString(36)}${randomBytes(3).toString('hex')}`;
 }
 
 /**

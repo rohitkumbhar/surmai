@@ -44,7 +44,7 @@ export const UploadImageForm = ({
   return (
     <Stack>
       <Stepper active={active} onStepClick={setActive} allowNextStepsSelect={false}>
-        <Stepper.Step label="Upload Image">
+        <Stepper.Step label={t('upload_image', 'Upload Image')}>
           <ImageDropZone
             setUploadedFile={(file) => {
               setUploadedFile(file);
@@ -52,7 +52,7 @@ export const UploadImageForm = ({
             }}
           />
         </Stepper.Step>
-        <Stepper.Step label="Crop Image">
+        <Stepper.Step label={t('crop_image', 'Crop Image')}>
           <Text size={'sm'}>{t('scroll_to_zoom', 'Scroll to zoom')}</Text>
           {uploadedFile && (
             <Suspense fallback={<Loader type="dots" />}>
@@ -61,7 +61,7 @@ export const UploadImageForm = ({
           )}
           <Center>
             <Button w={'fit-content'} mt={'sm'} mb={'sm'} onClick={completeUpload}>
-              Done
+              {t('done', 'Done')}
             </Button>
           </Center>
         </Stepper.Step>

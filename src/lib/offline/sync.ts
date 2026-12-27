@@ -6,6 +6,7 @@ import { fetchTripAttachments, withFileToken } from '@src/lib/api/pocketbase/att
 import { fetchExpenses, fetchTripExpenseSummary } from '@src/lib/api/pocketbase/expenses.ts';
 import { fetchListItems } from '@src/lib/api/pocketbase/list_items.ts';
 import { fetchLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
+import { listTripAlbums } from '@src/lib/api/pocketbase/photos.ts';
 import { pb } from '@src/lib/api/pocketbase/pocketbase.ts';
 import { fetchTransportations } from '@src/lib/api/pocketbase/transportations.ts';
 import { fetchTripTravellerProfiles } from '@src/lib/api/pocketbase/traveller_profiles.ts';
@@ -56,6 +57,7 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     attachments,
     travellers,
     collaborators,
+    albums,
   ] = await Promise.all([
     fetchTransportations(tripId),
     fetchLodgings(tripId),
@@ -66,6 +68,10 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     fetchTripAttachments(tripId),
     fetchTripTravellerProfiles(trip.travellers || []),
     fetchCollaborators(tripId),
+    // Not worth failing for
+    listTripAlbums(tripId)
+      .then((list) => list.map((album) => album.name))
+      .catch(() => []),
   ]);
 
   const files = attachments.map((attachment) => getAttachmentUrl(attachment, attachment.file));
@@ -86,6 +92,7 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     collaborators,
     expenseSummary,
     listItems,
+    albums,
     files,
     missingFiles,
   };

@@ -95,7 +95,8 @@ export const YearStrip = ({ trips }: { trips: Trip[] }) => {
               <span className={classes.monthName}>
                 <span className={classes.monthLong}>{month.format('MMM')}</span>
                 <span className={classes.monthShort} aria-hidden>
-                  {month.format('MMM').slice(0, 1)}
+                  {/* In Japanese a month's name is its number */}
+                  {month.format('MMM').match(/^(\d+|.)/)?.[0]}
                 </span>
                 {month.month() === 0 && <span className={classes.monthYear}> {month.format('YYYY')}</span>}
               </span>

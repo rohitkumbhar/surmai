@@ -75,7 +75,7 @@ export const TransportationLine = ({
           ? formatTime(transportation.departureTime, user)
           : arrives
             ? formatTime(transportation.arrivalTime, user)
-            : undefined
+            : t('itinerary_all_day', 'All day')
       }
       icon={<TypeIcon size={15} stroke={1.6} />}
       title={t('transportation_from_to', '{{ origin }} to {{ destination }}', {
