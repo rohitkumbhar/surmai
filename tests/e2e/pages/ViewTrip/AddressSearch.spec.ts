@@ -34,7 +34,9 @@ test.describe('Finding an address by name', () => {
     await viewTripPage.addButton('Hotel').click();
 
     const address = page.getByRole('textbox', { name: 'Address' });
-    await address.pressSequentially('hotel reg');
+    await address.pressSequentially('louvre');
+    // Nobody sleeps in the museum
+    await expect(page.getByRole('option', { name: /Louvre/ })).toHaveCount(1);
     await page.getByRole('option', { name: regina.name }).click();
     await expect(address).toHaveValue('2 Place des Pyramides, Paris');
     // What was not filled in yet goes with it
@@ -54,6 +56,24 @@ test.describe('Finding an address by name', () => {
     await page.goto(`/trips/${trip.id}#map`);
     const pin = page.getByTestId('trip-map').locator('.surmai-map-marker-lodging');
     await expect(pin).toHaveCount(1);
+  });
+
+  test('finds a hotel by its name, and fills in where it is', async ({ page, user, createTrip, signIn }) => {
+    const trip = await createTrip({ name: 'A hotel by name', ...dates, destinations: [paris] });
+    await signIn(page, user);
+    const viewTripPage = new ViewTripPage(page);
+    await viewTripPage.goto(trip.id);
+    await viewTripPage.openAccordionSection('Lodging');
+    await viewTripPage.addButton('Hotel').click();
+
+    // The Louvre Museum has the word too, but nobody sleeps there
+    const name = page.getByRole('textbox', { name: 'Name' });
+    await name.pressSequentially('louvre');
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await page.getByRole('option', { name: regina.name }).click();
+    await expect(name).toHaveValue(regina.name);
+    await expect(page.getByRole('textbox', { name: 'Address' })).toHaveValue('2 Place des Pyramides, Paris');
+    await expect(page.getByRole('textbox', { name: 'Destination' })).toHaveValue('Paris');
   });
 
   test('fills in where a tour starts, and keeps its name', async ({ page, user, createTrip, signIn }) => {
@@ -76,7 +96,8 @@ test.describe('Finding an address by name', () => {
     // With the keyboard, which does not send the form
     await address.press('ArrowDown');
     await address.press('Enter');
-    await expect(address).toHaveValue('Hôtel Regina Louvre, 2 Place des Pyramides, Paris');
+    await expect(address).toHaveValue('2 Place des Pyramides, Paris');
+    await expect(page.getByText(`The pin goes to ${regina.name}`)).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Day trip to Versailles');
 
     // Changed by hand, it is another place

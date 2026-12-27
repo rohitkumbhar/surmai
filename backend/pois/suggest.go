@@ -89,7 +89,6 @@ func Suggest(app core.App, userId string, question explore.Question, now time.Ti
 	slices.SortFunc(all, func(a, b match) int {
 		return cmp.Or(
 			cmp.Compare(first(a.destination == question.Chosen), first(b.destination == question.Chosen)),
-			cmp.Compare(first(question.Stays && isStay(a.kind)), first(question.Stays && isStay(b.kind))),
 			cmp.Compare(a.Place, b.Place),
 			cmp.Compare(b.Fame, a.Fame),
 			cmp.Compare(a.Far, b.Far),
@@ -114,20 +113,12 @@ func Suggest(app core.App, userId string, question explore.Question, now time.Ti
 	return result, nil
 }
 
-func isStay(kind string) bool {
-	return slices.Contains(explore.Stays, "tourism="+kind)
-}
-
 // named finds the places around a destination whose names have all the words in
 // them, in the order in which Suggest puts them.
 func (s *Store) named(question explore.Question, words []string, destination explore.Destination, km float64) ([]match, error) {
 	wanted := question.Wanted()
-	stays := int64(0)
-	if question.Stays {
-		stays = bitsOf(explore.Stays)
-	}
 	params := dbx.Params{
-		"kinds": bitsOf(wanted), "stays": stays, "first": words[0],
+		"kinds": bitsOf(wanted), "first": words[0],
 		// More than are shown, since some may be the same thing
 		"limit": explore.MaxSuggestions * 4,
 	}
@@ -146,7 +137,7 @@ func (s *Store) named(question explore.Question, words []string, destination exp
 			CASE WHEN instr(p.fold, {:first}) = 1 THEN 0 WHEN instr(p.fold, ' ' || {:first}) > 0 THEN 1 ELSE 2 END AS place
 			FROM explorer_pois_area a JOIN explorer_pois p ON p.id = a.id
 			WHERE ` + inCircle + ` AND p.kinds & {:kinds} != 0` + having.String() + `
-			ORDER BY p.kinds & {:stays} != 0 DESC, place, p.fame DESC, far
+			ORDER BY place, p.fame DESC, far
 			LIMIT {:limit}`).Bind(params).Bind(side).All(&found)
 		if err != nil {
 			return nil, err

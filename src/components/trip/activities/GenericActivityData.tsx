@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { GenericActivityForm } from '@src/components/trip/activities/GenericActivityForm.tsx';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
@@ -40,6 +41,7 @@ export const GenericActivityData = ({
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
   const { isMobile } = useSurmaiContext();
   const { user } = useCurrentUser();
+  const where = whereToFind(activity);
 
   const attachments = tripAttachments?.filter((attachment) => {
     return activity.attachmentReferences?.includes(attachment.id);
@@ -70,14 +72,8 @@ export const GenericActivityData = ({
       meta={
         <>
           {activity.address && (
-            <Anchor
-              href={getMapsLink(user, activity.address)}
-              target="_blank"
-              rel="noopener noreferrer"
-              size="xs"
-              fw={600}
-            >
-              {activity.address}
+            <Anchor href={getMapsLink(user, where.query)} target="_blank" rel="noopener noreferrer" size="xs" fw={600}>
+              {where.label}
             </Anchor>
           )}
           {activity.address && activity.description && ' · '}

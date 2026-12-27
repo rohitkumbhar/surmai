@@ -28,4 +28,7 @@ func TestSuggestionsLeaveOutHiddenCategories(t *testing.T) {
 	if slices.Contains(wanted, "amenity=cafe") || !slices.Contains(wanted, "tourism=museum") || !slices.Contains(wanted, "tourism=hotel") {
 		t.Errorf("wanted = %v", wanted)
 	}
+	if only := (Question{Stays: true}).Wanted(); !slices.Equal(only, Stays) {
+		t.Errorf("wanted = %v, want only places to stay", only)
+	}
 }

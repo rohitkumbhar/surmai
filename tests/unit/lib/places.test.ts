@@ -33,13 +33,13 @@ describe('getMapsUrl', () => {
 describe('getMapsLink', () => {
   it('builds a Google Maps search when the user prefers Google', () => {
     expect(getMapsLink(googleUser, '12 Rue de Rivoli')).toBe(
-      'https://www.google.com/maps/search/?api=1&query=12 Rue de Rivoli'
+      'https://www.google.com/maps/search/?api=1&query=12%20Rue%20de%20Rivoli'
     );
   });
 
   it('defaults to OpenStreetMap', () => {
     expect(getMapsLink(undefined, '12 Rue de Rivoli')).toBe(
-      'https://www.openstreetmap.org/search?query=12 Rue de Rivoli'
+      'https://www.openstreetmap.org/search?query=12%20Rue%20de%20Rivoli'
     );
   });
 });

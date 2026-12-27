@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { ItineraryRow, MapsLink, MetaLine } from '@src/components/trip/itinerary/ItineraryRow.tsx';
 import { typeIcons } from '@src/components/trip/lodging/typeIcons.ts';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
@@ -25,6 +26,7 @@ export const LodgingLine = ({
   const { t } = useTranslation();
   const { user } = useCurrentUser();
 
+  const where = whereToFind(lodging);
   const checkIn = dayjs(lodging.startDate).startOf('day').isSame(day);
   const checkOut = dayjs(lodging.endDate).endOf('day').isSame(day.endOf('day'));
   const night = day.startOf('day').diff(dayjs(lodging.startDate).startOf('day'), 'day') + 1;
@@ -51,7 +53,7 @@ export const LodgingLine = ({
       meta={
         <MetaLine
           parts={[
-            lodging.address && <MapsLink address={lodging.address} />,
+            lodging.address && <MapsLink address={where.label} query={where.query} />,
             !checkIn &&
               !checkOut &&
               nights > 0 &&

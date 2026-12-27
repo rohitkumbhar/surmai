@@ -146,7 +146,7 @@ export const GenericActivityForm = ({
           <AddressField
             trip={trip}
             destinationId={form.getValues().place?.id}
-            withName
+            location={form.getValues().location}
             label={t('activity_address', 'Address')}
             description={t('activity_address_desc', 'Location of the activity')}
             {...form.getInputProps('address')}

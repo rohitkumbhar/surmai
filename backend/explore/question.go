@@ -22,7 +22,7 @@ type Question struct {
 	Near []Destination
 	// Chosen is the destination whose places go first, if there is one yet.
 	Chosen string
-	// Stays has places to sleep go before others.
+	// Stays leaves out everything but places to sleep.
 	Stays bool
 	// Hidden are the categories people of this server do not get.
 	Hidden []string
@@ -48,6 +48,9 @@ func (q Question) Words() []string {
 
 // Wanted are the tags of the places to suggest, the most telling first.
 func (q Question) Wanted() []string {
+	if q.Stays {
+		return Stays
+	}
 	wanted := append(slices.Clone(Stays), Stations...)
 	for _, category := range Categories {
 		if !slices.Contains(q.Hidden, category.Key) {

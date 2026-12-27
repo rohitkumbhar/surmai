@@ -21,7 +21,7 @@ type searchPlacesRequest struct {
 	Text string `json:"text"`
 	// DestinationId is the destination the entry is at, if it is known yet.
 	DestinationId string `json:"destinationId"`
-	// Stays is set where people say where they sleep.
+	// Stays is set where people say where they sleep, which leaves out the rest.
 	Stays bool `json:"stays"`
 }
 

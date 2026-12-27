@@ -63,7 +63,7 @@ func TestSuggestFindsPlacesByName(t *testing.T) {
 		{"with accents, in another order", explore.Question{Text: "LOUVRE, hôtel", Chosen: "paris"}, "way/30@paris way/34@lyon"},
 		{"what begins with it, then the best known", explore.Question{Text: "louvre"}, "way/34@lyon relation/1@paris way/30@paris"},
 		{"the chosen destination first", explore.Question{Text: "louvre", Chosen: "paris"}, "relation/1@paris way/30@paris way/34@lyon"},
-		{"somewhere to stay first", explore.Question{Text: "louvre", Chosen: "paris", Stays: true}, "way/30@paris relation/1@paris way/34@lyon"},
+		{"nothing but somewhere to stay", explore.Question{Text: "louvre", Chosen: "paris", Stays: true}, "way/30@paris way/34@lyon"},
 		{"by the English name", explore.Question{Text: "louvre museum"}, "relation/1@paris"},
 		{"a station once", explore.Question{Text: "gare de lyon"}, "node/32@paris"},
 		{"without what is hidden", explore.Question{Text: "flore", Hidden: []string{"food_drink"}}, "way/31@paris"},

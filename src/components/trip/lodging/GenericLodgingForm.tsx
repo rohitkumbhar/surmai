@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { AddressField } from '@src/components/places/AddressField.tsx';
-import { locationAt } from '@src/components/places/placeAddress.ts';
+import { addressFor, locationAt, locationOf } from '@src/components/places/placeAddress.ts';
+import { PlaceField } from '@src/components/places/PlaceField.tsx';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
@@ -122,14 +123,26 @@ export const GenericLodgingForm = ({
     <form onSubmit={form.onSubmit((values) => handleFormSubmit(values))}>
       <Grid>
         <Grid.Col span={12}>
-          <TextInput
+          <PlaceField
+            trip={trip}
+            destinationId={form.getValues().place?.id}
+            stays
             name={'name'}
             label={t('lodging_name', 'Name')}
             description={t('lodging_name_desc', 'Name of the hotel, residence etc')}
             placeholder={t('lodging_name_placeholder', 'Hotel, rental or home')}
-            required
+            textOf={({ place }) => place.name}
             key={form.key('name')}
             {...form.getInputProps('name')}
+            onPick={({ place, destination }) => {
+              // The address of another hotel would not go with this name
+              const address = addressFor(place, destination?.name);
+              form.setFieldValue('location', locationOf(place, address));
+              form.setFieldValue('address', address);
+              if (!form.getValues().place && destination) {
+                form.setFieldValue('place', destination);
+              }
+            }}
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
@@ -147,9 +160,11 @@ export const GenericLodgingForm = ({
           <AddressField
             trip={trip}
             destinationId={form.getValues().place?.id}
+            location={form.getValues().location}
             stays
             label={t('lodging_address', 'Address')}
             description={t('lodging_address_desc', 'Address of the hotel, residence etc')}
+            key={form.key('address')}
             {...form.getInputProps('address')}
             onPick={({ place, location, destination }) => {
               form.setFieldValue('location', location);

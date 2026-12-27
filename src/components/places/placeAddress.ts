@@ -2,17 +2,14 @@ import type { PlaceSuggestion } from '@src/lib/api';
 import type { EntryLocation } from '@src/types/trips.ts';
 
 /**
- * What to write in an address field for a place that was picked there. Many
- * places only have a city or nothing at all on the map, and then their name is
- * what a maps app finds them by.
+ * What to write in an address field for a place that was picked there. The map
+ * has no street for many of them, which leaves the city. The name of the place
+ * is no address, so it is never written instead: see whereToFind.
  */
-export const addressFor = (place: PlaceSuggestion, destinationName?: string, withName = false): string => {
+export const addressFor = (place: PlaceSuggestion, destinationName?: string): string => {
   const address = place.address || '';
-  const hasStreet = address.includes(',') || /\d/.test(address);
-  const hasCity = address.includes(',') || (!!address && !hasStreet);
-  return [withName || !hasStreet ? place.name : '', address, hasCity ? '' : destinationName || '']
-    .filter((part) => part)
-    .join(', ');
+  const hasCity = address.includes(',') || (!!address && !/\d/.test(address));
+  return [address, hasCity ? '' : destinationName || ''].filter((part) => part).join(', ');
 };
 
 /** Where a picked place is, to keep with the address it was picked for. */
@@ -34,4 +31,21 @@ export const locationAt = (address: string | undefined, location: unknown): Entr
   }
   const known = location as EntryLocation;
   return known.address && known.address.trim() === (address || '').trim() ? known : undefined;
+};
+
+/**
+ * What to look an entry up by in a maps app, and to show as where it is. Both
+ * have the name of the place that was picked for it, which the address does
+ * not: without a street that is all there is to find it by. The name is not
+ * shown where it is the one of the entry.
+ */
+export const whereToFind = (entry: {
+  name?: string;
+  address?: string;
+  metadata?: { location?: unknown };
+}): { query: string; label: string } => {
+  const address = entry.address || '';
+  const place = locationAt(address, entry.metadata?.location)?.name;
+  const query = place && !address.includes(place) ? `${place}, ${address}` : address;
+  return { query, label: place === entry.name ? address : query };
 };
