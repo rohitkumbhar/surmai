@@ -161,6 +161,50 @@ test.describe('Trip photos', () => {
     await expect(first).toBeFocused();
   });
 
+  for (const [shape, width, height] of [
+    ['wide', 1440, 1080],
+    ['tall', 1080, 1440],
+  ] as const) {
+    test(`fits a ${shape} photo into the window, whatever its shape`, async ({ page, user, createTrip, signIn }) => {
+      const trip = await createTrip({ startDate: isoDay(1), endDate: isoDay(1) });
+      const album = await immichAlbum(page, 'Porto', photosOf(1, 1));
+      await page.route(/\/photos\/.*\/(thumbnail|preview)/, (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`,
+        })
+      );
+      await signIn(page, user);
+      await page.goto(`/trips/${trip.id}#itinerary`);
+      await addAlbum(page, album.link);
+      await page.keyboard.press('Escape');
+      await page
+        .getByRole('button', { name: /^Photo,/ })
+        .first()
+        .click();
+
+      const viewer = page.getByRole('dialog', { name: 'Photos' });
+      const photo = viewer.getByRole('img', { name: /^Photo,/ });
+      await expect(photo).toHaveJSProperty('naturalWidth', width);
+      for (const size of [
+        { width: 1920, height: 1080 },
+        { width: 960, height: 1080 },
+        { width: 1920, height: 540 },
+        { width: 390, height: 844 },
+      ]) {
+        await page.setViewportSize(size);
+        // The picture ends where the window does, and there is nothing to scroll to
+        await expect
+          .poll(async () => {
+            const box = await photo.boundingBox();
+            return box && { width: Math.round(box.x + box.width), height: Math.round(box.y + box.height) };
+          })
+          .toEqual(size);
+        expect(await viewer.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+      }
+    });
+  }
+
   test('says what is wrong with a link', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip();
     const locked = await immichAlbum(page, 'Locked', photosOf(1, 1));
