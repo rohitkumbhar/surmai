@@ -165,6 +165,14 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		testutil.CreateRecord(t, app, "trip_list_items", item)
 	}
 
+	for _, note := range []map[string]any{
+		{"day": "2026-06-03 00:00:00.000Z", "text": "Rain, so museums"},
+		{"day": "2026-06-02 00:00:00.000Z", "text": "Best croissant\nof the trip"},
+	} {
+		note["trip"], note["author"] = trip.Id, owner.Id
+		testutil.CreateRecord(t, app, "trip_journal", note)
+	}
+
 	// reload so the travellers set above is visible on the record
 	reloaded, err := app.FindRecordById("trips", trip.Id)
 	if err != nil {
@@ -322,6 +330,23 @@ func TestExportImportRoundTrip(t *testing.T) {
 			got := records[0].GetStringSlice("travellers")
 			if len(got) != 1 || got[0] != travellers[0] {
 				t.Errorf("%s travellers = %v, want [%s]", collection, got, travellers[0])
+			}
+		}
+	})
+
+	t.Run("journal", func(t *testing.T) {
+		notes := trips.Journal(app, imported)
+		if len(notes) != 2 {
+			t.Fatalf("got %d journal notes, want 2", len(notes))
+		}
+		first := notes[0]
+		if first.Text != "Best croissant\nof the trip" || first.Day.String() != "2026-06-02 00:00:00.000Z" || first.Author != owner.GetString("name") || first.Author == "" {
+			t.Errorf("first note = %+v", first)
+		}
+		// It keeps the name, but is nobody's account here
+		for _, record := range findByTrip(t, app, "trip_journal", newTripId) {
+			if record.GetString("author") != "" {
+				t.Errorf("an imported note belongs to %q", record.GetString("author"))
 			}
 		}
 	})

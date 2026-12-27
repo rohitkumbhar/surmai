@@ -761,3 +761,70 @@ func TestSyncAfterATravellerMerge(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncJournal(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	stranger := testutil.CreateUser(t, app, "stranger@example.com")
+	profile := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "traveller@example.com", "legalName": "Tia", "ownerId": owner.Id,
+	})
+	traveller := testutil.CreateUser(t, app, "traveller@example.com")
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{"travellers": []string{profile.Id}})
+	other := testutil.CreateTrip(t, app, owner, map[string]any{})
+	const day = "2026-06-02 00:00:00.000Z"
+	write := func(id string, data map[string]any) map[string]any {
+		data["day"], data["text"] = day, "Best ramen"
+		return map[string]any{"id": "op-" + id, "collection": "trip_journal", "recordId": id, "action": "create", "data": data}
+	}
+	edit := func(id string) map[string]any {
+		return updateChange("trip_journal", id, map[string]any{"text": change("Best ramen", "Best ramen ever")})
+	}
+	remove := func(id string) map[string]any {
+		return map[string]any{"id": "x", "collection": "trip_journal", "recordId": id, "action": "delete", "seen": map[string]any{}}
+	}
+	const theirs, owners = "note00000000001", "note00000000002"
+
+	// A traveller who may not edit the trip writes, whoever the change says it is by
+	results := mustSync(t, app, trip.Id, traveller, write(theirs, map[string]any{"author": owner.Id}))
+	expectStatus(t, results[0], "applied")
+	if results[0].Record["author"] != traveller.Id {
+		t.Errorf("the note is by %v", results[0].Record["author"])
+	}
+	expectStatus(t, mustSync(t, app, trip.Id, traveller, write(theirs, map[string]any{}))[0], "applied")
+	expectStatus(t, mustSync(t, app, trip.Id, owner, write(owners, map[string]any{}))[0], "applied")
+	expectStatus(t, mustSync(t, app, trip.Id, traveller, edit(theirs))[0], "applied")
+
+	expectStatus(t, mustSync(t, app, trip.Id, owner, edit(theirs))[0], "rejected")
+	for name, bad := range map[string]map[string]any{
+		"changing someone else's note": edit(owners),
+		"deleting someone else's note": remove(owners),
+		"giving a note away":           updateChange("trip_journal", theirs, map[string]any{"author": change(traveller.Id, owner.Id)}),
+		"choosing the name":            updateChange("trip_journal", theirs, map[string]any{"authorName": change("", "Forged")}),
+		"an expense":                   createExpenseChange(expenseId),
+		"the trip's notes":             updateChange("trips", trip.Id, map[string]any{"notes": change("", "x")}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			results := mustSync(t, app, trip.Id, traveller, bad, edit(theirs))
+			expectStatus(t, results[0], "rejected")
+			expectStatus(t, results[1], "applied")
+		})
+	}
+
+	if status, _ := postSync(t, app, trip.Id, stranger, write("note00000000003", map[string]any{})); status != http.StatusForbidden {
+		t.Errorf("a stranger: %d", status)
+	}
+	if status, _ := postSync(t, app, other.Id, traveller, write("note00000000003", map[string]any{})); status != http.StatusForbidden {
+		t.Errorf("another trip: %d", status)
+	}
+	expectStatus(t, mustSync(t, app, other.Id, owner, remove(theirs))[0], "rejected")
+
+	// Deleted by the owner while the author was changing it
+	expectStatus(t, mustSync(t, app, trip.Id, owner, remove(theirs))[0], "applied")
+	gone := mustSync(t, app, trip.Id, traveller, edit(theirs))[0]
+	expectStatus(t, gone, "conflict")
+	if !gone.Deleted {
+		t.Error("the note is not reported as deleted")
+	}
+	expectStatus(t, mustSync(t, app, trip.Id, traveller, write(theirs, map[string]any{}), remove(theirs))[1], "applied")
+}

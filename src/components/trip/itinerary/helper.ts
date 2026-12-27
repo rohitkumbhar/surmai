@@ -131,12 +131,16 @@ const endDays = (line: { startDate?: string; endDate?: string; departureTime?: s
  * which something begins or ends: the Itinerary tab and the printed itinerary
  * both list these. An entry dated in the wrong year adds a day or two, rather
  * than every day between it and the trip.
+ *
+ * Days with something else on them (YYYY-MM-DD), such as a journal note from
+ * before the trip's dates were changed, are listed too.
  */
 export const itineraryDays = (
   trip: Pick<Trip, 'startDate' | 'endDate'>,
   transportations: DayIndex<Transportation>,
   lodgings: DayIndex<Lodging>,
-  activities: DayIndex<Activity>
+  activities: DayIndex<Activity>,
+  otherDays: string[] = []
 ): ItineraryDay[] => {
   const tripStart = dayjs(trip.startDate).startOf('day');
   const tripEnd = dayjs(trip.endDate).startOf('day');
@@ -147,6 +151,7 @@ export const itineraryDays = (
   [transportations, lodgings, activities]
     .flatMap((index) => Object.values(index).flat())
     .flatMap(endDays)
+    .concat(otherDays.map((day) => dayjs(day).startOf('day')))
     .forEach((day) => shownDays.set(day.toISOString(), day));
 
   const list: ItineraryDay[] = [];

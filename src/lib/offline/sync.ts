@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { fetchActivities } from '@src/lib/api/pocketbase/activities.ts';
 import { fetchTripAttachments, withFileToken } from '@src/lib/api/pocketbase/attachments.ts';
 import { fetchExpenses, fetchTripExpenseSummary } from '@src/lib/api/pocketbase/expenses.ts';
+import { fetchJournal } from '@src/lib/api/pocketbase/journal.ts';
 import { fetchListItems } from '@src/lib/api/pocketbase/list_items.ts';
 import { fetchLodgings } from '@src/lib/api/pocketbase/lodgings.ts';
 import { listTripAlbums } from '@src/lib/api/pocketbase/photos.ts';
@@ -54,6 +55,7 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     expenses,
     expenseSummary,
     listItems,
+    journal,
     attachments,
     travellers,
     collaborators,
@@ -65,6 +67,7 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     fetchExpenses(tripId),
     fetchTripExpenseSummary(tripId),
     fetchListItems(tripId),
+    fetchJournal(tripId),
     fetchTripAttachments(tripId),
     fetchTripTravellerProfiles(trip.travellers || []),
     fetchCollaborators(tripId),
@@ -92,6 +95,7 @@ const download = async (tripId: string): Promise<SavedTrip> => {
     collaborators,
     expenseSummary,
     listItems,
+    journal,
     albums,
     files,
     missingFiles,

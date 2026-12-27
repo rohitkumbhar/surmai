@@ -180,3 +180,25 @@ func ListItems(app core.App, trip *core.Record) []*bt.ListItem {
 
 	return payload
 }
+
+// Journal returns the notes of the trip's journal, day by day. They go with the
+// names of their authors, not with their accounts, which mean nothing on
+// another server.
+func Journal(app core.App, trip *core.Record) []*bt.JournalNote {
+	records := []*core.Record{}
+	err := app.RecordQuery("trip_journal").AndWhere(byTrip(trip)).OrderBy("day", "created").All(&records)
+	if err != nil {
+		app.Logger().Error("Could not read the journal of a trip", "trip", trip.Id, "error", err)
+	}
+
+	var payload []*bt.JournalNote
+	for _, r := range records {
+		payload = append(payload, &bt.JournalNote{
+			Day:    r.GetDateTime("day"),
+			Text:   r.GetString("text"),
+			Author: r.GetString("authorName"),
+		})
+	}
+
+	return payload
+}

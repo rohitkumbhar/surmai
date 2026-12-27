@@ -459,7 +459,9 @@ test.describe('Trip photos', () => {
     await signIn(page, user);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Past Trips' })).toBeVisible();
-    await expect(page.getByText(/^Back from/)).toHaveCount(0);
+    // The card is still there, to write notes
+    await expect(page.getByRole('link', { name: 'Write notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add your photos' })).toHaveCount(0);
 
     await page.goto(`/trips/${trip.id}`);
     const info = page.getByRole('region', { name: /Basic Information/ });

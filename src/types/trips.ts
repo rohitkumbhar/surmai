@@ -103,6 +103,18 @@ export type TripListItem = Entity & {
   position?: number;
 };
 
+/** What someone wrote about a day of a trip. */
+export type JournalNote = Entity & {
+  trip: string;
+  /** The account it belongs to. Empty when it came with an imported trip, or that account was deleted */
+  author?: string;
+  /** Set by the server, since users cannot read each other's accounts */
+  authorName?: string;
+  /** Stored like other days; see src/lib/localTime.ts */
+  day: string;
+  text: string;
+};
+
 export type ConvertedExpense = Expense & {
   convertedCost?: Cost;
 };

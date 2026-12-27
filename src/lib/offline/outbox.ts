@@ -21,6 +21,7 @@ export const TRIP_PARTS = {
   lodgings: 'lodgings',
   activities: 'activities',
   trip_list_items: 'listItems',
+  trip_journal: 'journal',
 } as const;
 
 export type RecordCollection = keyof typeof TRIP_PARTS;
@@ -89,6 +90,7 @@ const SERVER_FIELDS = new Set([
   'expand',
   'canUpdate',
   'attachments',
+  'authorName',
 ]);
 
 const ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -209,6 +211,7 @@ const ORDER: Record<RecordCollection, (a: Values, b: Values) => number> = {
   lodgings: (a, b) => time(a.startDate) - time(b.startDate),
   activities: (a, b) => time(a.startDate) - time(b.startDate),
   trip_list_items: (a, b) => position(a) - position(b) || time(a.created) - time(b.created),
+  trip_journal: (a, b) => time(a.day) - time(b.day) || time(a.created) - time(b.created),
 };
 
 /** Puts records in the order the server lists them in. */

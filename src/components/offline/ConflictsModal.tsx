@@ -1,5 +1,14 @@
 import { Alert, Button, Card, Group, Modal, Stack, Table, Text } from '@mantine/core';
-import { IconAlertTriangle, IconBed, IconChecklist, IconNotes, IconReceipt, IconRoute, IconTicket } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconBed,
+  IconChecklist,
+  IconNotebook,
+  IconNotes,
+  IconReceipt,
+  IconRoute,
+  IconTicket,
+} from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -46,6 +55,7 @@ const describe = (conflict: Conflict, t: TFunction) => {
     activities: t('activity', 'Activity'),
     trips: t('notes', 'Notes'),
     trip_list_items: t('list_entry', 'List entry'),
+    trip_journal: t('journal_note', 'Journal note'),
   }[conflict.change.collection];
 
   const record = conflict.mine || conflict.theirs || conflict.change.seen || conflict.change.data || {};
@@ -94,15 +104,21 @@ const ICONS = {
   activities: IconTicket,
   trips: IconNotes,
   trip_list_items: IconChecklist,
+  trip_journal: IconNotebook,
 };
 
 // Kept as one value, so two people's edits to them are not combined
-const WHOLE_FIELDS = new Set(['notes', 'metadata']);
+const WHOLE_FIELDS = new Set(['notes', 'metadata', 'text']);
+
+// An id, which says nothing to a person
+const INTERNAL_FIELDS = new Set(['author']);
 
 /** What a change the server did not apply would have set, to show before it is discarded. */
 const changedValues = (conflict: Conflict): [string, unknown][] => {
   const { change } = conflict;
-  if (change.action === 'create') return Object.entries(change.data || {});
+  if (change.action === 'create') {
+    return Object.entries(change.data || {}).filter(([key]) => !INTERNAL_FIELDS.has(key));
+  }
   if (change.action === 'update') return Object.entries(change.fields || {}).map(([key, field]) => [key, field.new]);
   return [];
 };

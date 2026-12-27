@@ -107,6 +107,8 @@ func ImportZip(e core.App, zipReader *zip.Reader, ownerId string) (string, error
 	// create the entries of the lists
 	importListItems(e, data, tripId, travellerIdMappings, activityMapping)
 
+	importJournal(e, data, tripId)
+
 	return tripId, nil
 }
 
@@ -135,6 +137,33 @@ func importListItems(app core.App, tripData bt.ExportedTrip, tripId string, trav
 
 		if err := app.Save(record); err != nil {
 			app.Logger().Error("Cannot create list entry", "error", err)
+		}
+	}
+}
+
+// importJournal adds the notes of the journal under the names they were written
+// by. They belong to no account: an archive can name anyone, and its author may
+// not have one here.
+func importJournal(app core.App, tripData bt.ExportedTrip, tripId string) {
+	if len(tripData.Journal) == 0 {
+		return
+	}
+	collection, err := app.FindCollectionByNameOrId("trip_journal")
+	if err != nil {
+		app.Logger().Error("Cannot import the journal of a trip", "error", err)
+		return
+	}
+	for _, note := range tripData.Journal {
+		if note == nil {
+			continue
+		}
+		record := core.NewRecord(collection)
+		record.Set("trip", tripId)
+		record.Set("day", note.Day)
+		record.Set("text", note.Text)
+		record.Set("authorName", note.Author)
+		if err := app.Save(record); err != nil {
+			app.Logger().Error("Cannot create journal note", "error", err)
 		}
 	}
 }

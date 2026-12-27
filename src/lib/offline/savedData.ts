@@ -15,6 +15,7 @@ import type {
   Activity,
   Attachment,
   Expense,
+  JournalNote,
   Lodging,
   Transportation,
   TravellerProfile,
@@ -45,6 +46,8 @@ export type SavedTrip = {
   expenseSummary?: ExpenseSummary;
   // missing from trips saved before there were lists
   listItems?: TripListItem[];
+  // missing from trips saved before there was a journal
+  journal?: JournalNote[];
   // The names of its photo albums, to say that the photos need a connection
   albums?: string[];
   files: string[];
