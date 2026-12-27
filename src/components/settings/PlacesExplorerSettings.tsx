@@ -69,7 +69,7 @@ const valuesFrom = (settings?: Settings | null): Values => ({
 
 /** How many places there are, and whether their source answers. Looks again while some are on their way. */
 const Status = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: status } = useQuery({
     queryKey: ['getPlacesExplorerStatus'],
     queryFn: getPlacesExplorerStatus,
@@ -82,8 +82,8 @@ const Status = () => {
     <Stack gap={4} mt="md" data-testid="places-explorer-status">
       <Text size="sm">
         {t('places_explorer_status', '{{places}} places around the destinations of your trips, {{size}} MB', {
-          places: status.places.toLocaleString(),
-          size: Math.max(0.1, status.bytes / 1_000_000).toFixed(1),
+          places: status.places.toLocaleString(i18n.language),
+          size: Math.max(0.1, status.bytes / 1_000_000).toLocaleString(i18n.language, { maximumFractionDigits: 1 }),
         })}
         {status.waiting > 0 && ' · '}
         {status.waiting > 0 &&
@@ -92,7 +92,7 @@ const Status = () => {
       {status.updated && (
         <Text size="xs" c="dimmed">
           {t('places_explorer_updated', 'Made on {{date}} from: {{areas}}', {
-            date: new Date(status.updated).toLocaleDateString(),
+            date: new Date(status.updated).toLocaleDateString(i18n.language),
             areas: status.areas?.join(', '),
           })}
         </Text>

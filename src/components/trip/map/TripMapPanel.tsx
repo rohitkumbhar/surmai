@@ -21,6 +21,7 @@ import classes from '@src/components/trip/map/TripMap.module.css';
 import { entryLink } from '@src/components/trip/map/tripMapData.ts';
 import { kindLabel, missingLabel } from '@src/components/trip/map/tripMapLabels.ts';
 import { ENTRY_COLORS, iconForEntry } from '@src/components/trip/map/tripMarkerIcons.ts';
+import { monthDayFormat } from '@src/lib/dateLanguage.ts';
 import { formatDateTime } from '@src/lib/time.ts';
 
 import type { ExplorerState } from '@src/components/trip/activities/explorer/useExplorerState.ts';
@@ -30,7 +31,7 @@ import type { ExplorePlace } from '@src/lib/api';
 import type { ReactNode } from 'react';
 
 const days = (from: string, to?: string) => {
-  const [first, last] = [dayjs(from).format('MMM D'), to && dayjs(to).format('MMM D')];
+  const [first, last] = [from, to].map((day) => day && dayjs(day).format(monthDayFormat()));
   return last && last !== first ? `${first} – ${last}` : first;
 };
 
