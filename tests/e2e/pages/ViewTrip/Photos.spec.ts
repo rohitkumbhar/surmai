@@ -47,6 +47,25 @@ const addAlbum = async (page: Page, link: string) => {
   return dialog;
 };
 
+/** Whether the copy of a trip saved on this device knows of an album. */
+const savedWithAlbum = (page: Page, tripId: string) =>
+  page.evaluate(
+    (id) =>
+      new Promise<boolean>((resolve, reject) => {
+        const opening = indexedDB.open('surmai-offline');
+        opening.onerror = () => reject(opening.error);
+        opening.onsuccess = () => {
+          const reading = opening.result.transaction('kv').objectStore('kv').getAll();
+          reading.onerror = () => reject(reading.error);
+          reading.onsuccess = () => {
+            opening.result.close();
+            resolve(reading.result.some((saved) => saved?.trip?.id === id && saved.albums?.length > 0));
+          };
+        };
+      }),
+    tripId
+  );
+
 test.describe('Trip photos', () => {
   test('adds an album, shows its photos on their days, and removes it', async ({
     page,
@@ -206,7 +225,8 @@ test.describe('Trip photos', () => {
     await addAlbum(page, album.link);
     await page.reload();
     await expect(page.getByRole('group', { name: /^Photos of/ })).toBeVisible();
-    await expect(page.getByText(/Available offline/)).toBeVisible();
+    // The trip was saved before it had the album as well, so "Available offline" is not enough
+    await expect.poll(() => savedWithAlbum(page, trip.id)).toBe(true);
 
     await context.setOffline(true);
     await expect(page.getByRole('banner').getByText('Offline')).toBeVisible();
