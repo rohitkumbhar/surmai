@@ -147,6 +147,10 @@ test.describe('Destination explorer', () => {
       await page.waitForTimeout(150);
       await page.mouse.up();
     };
+    // Clicked while the sheet still slides, Playwright scrolls the page to find what it moves away from
+    const settled = () =>
+      panel.evaluate(async (sheet) => void (await Promise.allSettled(sheet.getAnimations().map((a) => a.finished))));
+
     // Once the page has come to rest
     let half = 0;
     await expect(async () => {
@@ -157,6 +161,7 @@ test.describe('Destination explorer', () => {
 
     await pull(-250);
     await expect.poll(top).toBeLessThan(170);
+    await settled();
 
     // Picking a place makes room for the map again
     await louvre.getByText('Louvre Museum').click();
@@ -165,10 +170,12 @@ test.describe('Destination explorer', () => {
 
     await pull(300);
     await expect.poll(top).toBeGreaterThan(700);
+    await settled();
 
     // and without dragging
     await page.getByRole('button', { name: 'Show more results' }).click();
     await expect.poll(top).toBeLessThan(170);
+    await settled();
     await page.getByRole('button', { name: 'Show more map' }).press('Enter');
     await expect.poll(top).toBe(half);
   });
