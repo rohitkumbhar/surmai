@@ -41,7 +41,8 @@ setup('seed the test backend', async ({ request, baseURL }) => {
   });
   await api.writeSetting('places_explorer', {
     enabled: true,
-    overpassUrl: `${mockServices}/overpass/api/interpreter`,
+    source: 'gazetteer',
+    gazetteerUrl: `${mockServices}/gazetteer`,
   });
 
   // Photo albums may come from the mock server, once a test puts one there

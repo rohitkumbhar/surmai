@@ -4,11 +4,12 @@ import { IconMap2, IconPlus, IconTicket } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { ActivityExplorerModal } from '@src/components/trip/activities/ActivityExplorerModal.tsx';
 import { GenericActivityData } from '@src/components/trip/activities/GenericActivityData.tsx';
 import { GenericActivityForm } from '@src/components/trip/activities/GenericActivityForm.tsx';
+import { exploreLink } from '@src/components/trip/map/tripStops.ts';
 import { AddTypeButtons, SectionEmpty, SectionItem, SectionRows } from '@src/components/trip/Section.tsx';
 import { listActivities } from '@src/lib/api';
 import { duplicateOf } from '@src/lib/duplicate.ts';
@@ -38,7 +39,6 @@ export const ActivitiesPanel = ({
 
   const { isMobile, placesExplorerEnabled, offline } = useSurmaiContext();
   const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
-  const [explorerOpened, { open: openExplorer, close: closeExplorer }] = useDisclosure(false);
 
   // What a new activity starts from: a copy of another, or a day from a link
   const [prefill, setPrefill] = useState<Activity | undefined>(undefined);
@@ -74,7 +74,8 @@ export const ActivitiesPanel = ({
                 size="lg"
                 variant="subtle"
                 aria-label={t('activity_explore', 'Explore things to do')}
-                onClick={openExplorer}
+                component={Link}
+                to={exploreLink(trip)}
               >
                 <IconMap2 size={18} stroke={1.6} />
               </ActionIcon>
@@ -84,7 +85,8 @@ export const ActivitiesPanel = ({
                 size="compact-sm"
                 variant="subtle"
                 leftSection={<IconMap2 size={15} stroke={1.6} />}
-                onClick={openExplorer}
+                component={Link}
+                to={exploreLink(trip)}
               >
                 {t('activity_explore', 'Explore things to do')}
               </Button>
@@ -120,10 +122,6 @@ export const ActivitiesPanel = ({
           }}
         />
       </Modal>
-
-      {placesExplorerEnabled && (
-        <ActivityExplorerModal trip={trip} opened={explorerOpened} onClose={closeExplorer} onSuccess={refetchData} />
-      )}
 
       {data?.length === 0 && (
         <SectionEmpty>{t('activity_none', 'Nothing planned yet. Add an activity above.')}</SectionEmpty>

@@ -1,3 +1,5 @@
+import { Alert } from '@mantine/core';
+import { IconMail } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -37,15 +39,10 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
   return (
     <SettingCard
       title={title}
-      description={
-        <>
-          {t(
-            'require_verified_email_description',
-            'Only verified addresses can sign in. Turning this on or off signs everyone out, and existing users verify at their next sign-in. Send a test email first.'
-          )}
-          {!smtp?.enabled && ` ${t('require_verified_email_needs_smtp', 'Set up email below to use this.')}`}
-        </>
-      }
+      description={t(
+        'require_verified_email_description',
+        'Only verified addresses can sign in. Turning this on or off signs everyone out, and existing users verify at their next sign-in. Send a test email first.'
+      )}
       toggle={{
         'aria-label': title,
         checked: required,
@@ -53,6 +50,12 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
         disabled: !required && !smtp?.enabled,
         onChange: (event) => change(event.currentTarget.checked),
       }}
-    />
+    >
+      {smtp && !smtp.enabled && (
+        <Alert color="orange" variant="light" icon={<IconMail size={18} />}>
+          {t('require_verified_email_needs_smtp', 'Set up email below to use this.')}
+        </Alert>
+      )}
+    </SettingCard>
   );
 };
