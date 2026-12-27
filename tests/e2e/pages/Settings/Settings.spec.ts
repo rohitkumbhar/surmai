@@ -232,9 +232,18 @@ test.describe('Settings', () => {
     await expect(status).toContainText(/[1-9]\d* places around the destinations/);
     await expect(status).toContainText('from: planet');
 
+    // The options are there only while the explorer is on. Nothing is saved, as other specs use it
+    const card = page.getByTestId('places-explorer-settings');
+    const toggle = card.getByRole('switch');
+    await toggle.press('Space');
+    await expect(page.getByLabel('Gazetteer address')).toBeHidden();
+    await expect(card.getByRole('button', { name: 'Save' })).toBeVisible();
+    await toggle.press('Space');
+    await expect(page.getByLabel('Gazetteer address')).toBeVisible();
+
     // An address is needed for the source that is chosen, and only for that one
     await page.getByLabel('Gazetteer address').fill('gazetteer');
-    await page.getByTestId('places-explorer-settings').getByRole('button', { name: 'Save' }).click();
+    await card.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Use an http(s) address')).toBeVisible();
     expect(await api.readSetting('places_explorer')).toMatchObject({ gazetteerUrl: `${mockServices}/gazetteer` });
   });

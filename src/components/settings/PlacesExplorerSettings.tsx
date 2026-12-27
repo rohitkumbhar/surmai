@@ -135,12 +135,13 @@ export const PlacesExplorerSettingsCard = () => {
   const form = useForm<Values>({
     initialValues: valuesFrom(),
     validate: {
-      gazetteerUrl: (value, { source }) =>
-        source !== 'gazetteer' || isHttpUrl(value.trim())
+      // What is not shown cannot be corrected, so it does not stand in the way of saving
+      gazetteerUrl: (value, { enabled, source }) =>
+        !enabled || source !== 'gazetteer' || isHttpUrl(value.trim())
           ? null
           : t('places_explorer_url_invalid', 'Use an http(s) address'),
-      overpassUrl: (value, { source }) =>
-        source !== 'overpass' || isHttpUrl(value.trim())
+      overpassUrl: (value, { enabled, source }) =>
+        !enabled || source !== 'overpass' || isHttpUrl(value.trim())
           ? null
           : t('places_explorer_url_invalid', 'Use an http(s) address'),
     },
@@ -196,6 +197,7 @@ export const PlacesExplorerSettingsCard = () => {
           'Lets users browse a destination for things to do and add them to a trip. Surmai fetches the places around the destinations of current and upcoming trips ahead of time. They come from OpenStreetMap.'
         )}
         toggle={form.getInputProps('enabled', { type: 'checkbox' })}
+        expanded={form.values.enabled}
         actions={
           <Button type="submit" leftSection={<IconDeviceFloppy size={14} />}>
             {t('save', 'Save')}
@@ -241,7 +243,7 @@ export const PlacesExplorerSettingsCard = () => {
                   { url: DEFAULT_GAZETTEER_URL }
                 )}
                 placeholder={DEFAULT_GAZETTEER_URL}
-                required
+                required={form.values.enabled}
                 {...form.getInputProps('gazetteerUrl')}
               />
             </>
@@ -259,7 +261,7 @@ export const PlacesExplorerSettingsCard = () => {
                   'places_explorer_url_desc',
                   'The interpreter URL, for example https://overpass-api.de/api/interpreter'
                 )}
-                required
+                required={form.values.enabled}
                 {...form.getInputProps('overpassUrl')}
               />
             </>

@@ -208,9 +208,9 @@ areas work too, but look at [what they cost](#what-it-costs-to-run) first: `plan
 Then, in Surmai:
 
 1. Sign in as the administrator and open **Site Settings → Maps & explorer**.
-2. Choose **Gazetteer** and enter its address: `http://gazetteer:8080` for the `surmai_dev_server` of the same file, or
-   `http://localhost:9091` for one started with `pnpm dev`.
-3. Turn the explorer on and save.
+2. Turn the explorer on, choose **Gazetteer** and enter its address: `http://gazetteer:8080` for the `surmai_dev_server`
+   of the same file, or `http://localhost:9091` for one started with `pnpm dev`.
+3. Save.
 4. Make a trip to Reykjavík and explore it. Elsewhere, the explorer says that the area is not covered.
 
 To start over, remove the container and its volume. If port 9091 is taken, by another Gazetteer for example, change the

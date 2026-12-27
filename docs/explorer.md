@@ -9,11 +9,12 @@ exploring does not wait for another service, and one that is down is not noticed
 ## Turning it on
 
 1. Sign in as the administrator and open **Site Settings → Maps & explorer**.
-2. Choose where the places come from. **Gazetteer** at `https://gazetteer.surmai.app` is filled in: it has the whole world
+2. Turn the explorer on, which shows its settings.
+3. Choose where the places come from. **Gazetteer** at `https://gazetteer.surmai.app` is filled in: it has the whole world
    and is run by Surmai's author, who can then see [where your trips go](#what-leaves-your-server). To keep that to
    yourself, start [a Gazetteer of your own](../gazetteer/README.md) and enter its address, such as
    `http://gazetteer:8080`.
-3. Turn the explorer on and save. The page shows how many places have arrived.
+4. Save. The page shows how many places have arrived.
 
 People see it the next time they open Surmai: a destination opened on a trip's **Map** tab then lists things to do around
 it. The rest of the map is there with or without the explorer.

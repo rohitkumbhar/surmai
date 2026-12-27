@@ -12,6 +12,8 @@ import type { ReactElement } from 'react';
 vi.mock('@src/lib/api', () => ({
   getSettingsForKey: vi.fn(),
   setSettingsForKey: vi.fn(),
+  getSmtpSettings: vi.fn(),
+  setEmailVerificationRequired: vi.fn(),
   getPlacesExplorerStatus: vi.fn().mockResolvedValue(null),
   sendTestPrompt: vi.fn(),
   testImapConnectivity: vi.fn(),
@@ -34,6 +36,7 @@ const { FlightInfoProviderSettings } = await import('@src/components/settings/Fl
 const { OpenAIEndpointConfiguration } = await import('@src/components/settings/OpenAIEndpointConfiguration.tsx');
 const { ImportBookingsConfiguration } = await import('@src/components/settings/ImportBookingsConfiguration.tsx');
 const { NewUserSignups } = await import('@src/components/settings/NewUserSignups.tsx');
+const { RequireVerifiedEmail } = await import('@src/components/settings/RequireVerifiedEmail.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 const { PlacesExplorerSettingsCard } = await import('@src/components/settings/PlacesExplorerSettings.tsx');
 
@@ -307,6 +310,26 @@ describe('Destination explorer settings', () => {
     expect(screen.queryByText(warning)).toBeNull();
   });
 
+  it('shows its options only once it is on', async () => {
+    await show({ enabled: false, overpassUrl: overpass });
+    const address = await screen.findByDisplayValue(publicGazetteer);
+    expect(address).not.toBeVisible();
+
+    await userEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(address).toBeVisible());
+  });
+
+  it('can be turned off with an address that is not usable', async () => {
+    await show({ enabled: true, source: 'gazetteer', gazetteerUrl: 'not an address' });
+    await screen.findByDisplayValue('not an address');
+
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.setSettingsForKey).toHaveBeenCalledWith('places_explorer', expect.objectContaining({ enabled: false }))
+    );
+  });
+
   it('does not warn about a Gazetteer of their own', async () => {
     await show({ enabled: true, source: 'gazetteer', gazetteerUrl: 'http://gazetteer:8080' });
 
@@ -316,6 +339,26 @@ describe('Destination explorer settings', () => {
     await userEvent.clear(address);
     await userEvent.type(address, `${publicGazetteer}/`);
     expect(screen.getByText(warning)).toBeInTheDocument();
+  });
+});
+
+describe('Require verified email', () => {
+  const reason = 'Set up email below to use this.';
+  const show = (smtp: object) => {
+    vi.mocked(api.getSmtpSettings).mockResolvedValue(smtp as never);
+    renderSetting(<RequireVerifiedEmail userModel={{ authRule: '' } as never} refetch={vi.fn()} />);
+  };
+
+  it('says why it cannot be turned on without a mail server', async () => {
+    show({ enabled: false });
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.getByRole('switch')).toBeDisabled();
+  });
+
+  it('can be turned on with one', async () => {
+    show({ enabled: true });
+    await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    expect(screen.queryByText(reason)).toBeNull();
   });
 });
 
