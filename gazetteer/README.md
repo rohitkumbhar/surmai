@@ -22,8 +22,9 @@ OpenStreetMap  ── once, then weekly changes ──▶  Gazetteer  ── a f
    96 GB                                          217 MB                                   data.db
 ```
 
-**You may not need one.** Surmai works without it: the explorer is off by default, and can use Overpass instead. One
-Gazetteer can serve any number of Surmai servers.
+**You may not need one.** The explorer is off by default, and there is a public Gazetteer of the whole world at
+[gazetteer.surmai.app](https://gazetteer.surmai.app), which Surmai suggests. Run your own if nobody else should see
+[where your trips go](../docs/explorer.md#what-leaves-your-server). One Gazetteer can serve any number of Surmai servers.
 
 ## Running it
 
@@ -206,7 +207,7 @@ areas work too, but look at [what they cost](#what-it-costs-to-run) first: `plan
 
 Then, in Surmai:
 
-1. Sign in as the administrator and open **Site Settings → Destination explorer**.
+1. Sign in as the administrator and open **Site Settings → Maps & explorer**.
 2. Choose **Gazetteer** and enter its address: `http://gazetteer:8080` for the `surmai_dev_server` of the same file, or
    `http://localhost:9091` for one started with `pnpm dev`.
 3. Turn the explorer on and save.

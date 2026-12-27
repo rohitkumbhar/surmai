@@ -8,19 +8,21 @@ exploring does not wait for another service, and one that is down is not noticed
 
 ## Turning it on
 
-1. Start a [Gazetteer](../gazetteer/README.md) for the countries your people travel to, or for the whole world.
-2. Sign in as the administrator and open **Site Settings → Destination explorer**.
-3. Choose **Gazetteer** and enter its address, such as `http://gazetteer:8080`.
-4. Turn the explorer on and save. The page shows how many places have arrived.
+1. Sign in as the administrator and open **Site Settings → Maps & explorer**.
+2. Choose where the places come from. **Gazetteer** at `https://gazetteer.surmai.app` is filled in: it has the whole world
+   and is run by Surmai's author, who can then see [where your trips go](#what-leaves-your-server). To keep that to
+   yourself, start [a Gazetteer of your own](../gazetteer/README.md) and enter its address, such as
+   `http://gazetteer:8080`.
+3. Turn the explorer on and save. The page shows how many places have arrived.
 
 People see it the next time they open Surmai: a destination opened on a trip's **Map** tab then lists things to do around
 it. The rest of the map is there with or without the explorer.
 
-| Setting                  | Default  |                                                                                                                 |
-| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------- |
-| Where places come from   | Overpass | A Gazetteer, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server                          |
-| Around a destination     | 50 km    | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time |
-| What people can look for | all      | Attractions, culture, parks and nature, food and drink                                                          |
+| Setting                  | Default   |                                                                                                                                    |
+| ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server |
+| Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                    |
+| What people can look for | all       | Attractions, culture, parks and nature, food and drink                                                                             |
 
 ### With Overpass
 
@@ -41,9 +43,14 @@ not to use it. A Gazetteer is the better choice.
 ## What leaves your server
 
 Your server asks the Gazetteer for the squares around the destinations, each about 55 km high. It does not say for whom or
-for which trip. With a Gazetteer of your own nothing leaves your network, except that Gazetteer downloads OpenStreetMap's
-files. An Overpass server sees the same squares.
+for which trip, nor when. Nothing is asked while the explorer is off.
 
-Browsers only talk to Surmai.
+- **gazetteer.surmai.app** sees those squares and the address of your server, and with them which parts of the world your
+  people travel to.
+- **An Overpass server** sees the same.
+- **With a Gazetteer of your own** nothing leaves your network, except that Gazetteer downloads OpenStreetMap's files.
+
+Browsers never talk to any of them, only to Surmai. The images of the map itself are another matter: browsers load those
+from the tile server that is set on the same page.
 
 The places are from OpenStreetMap contributors, and the explorer says so.

@@ -33,11 +33,6 @@ export const FlightIntegration = () => (
 export const MapIntegration = () => (
   <ThirdParty>
     <MapTilesSettingsCard />
-  </ThirdParty>
-);
-
-export const ExplorerIntegration = () => (
-  <ThirdParty>
     <PlacesExplorerSettingsCard />
   </ThirdParty>
 );

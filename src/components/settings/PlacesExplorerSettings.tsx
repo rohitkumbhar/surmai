@@ -23,6 +23,8 @@ import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/not
 
 const settingsKey = 'places_explorer';
 
+/** The public one, run by Surmai's author. Suggested, and not used until an administrator turns the explorer on. */
+const DEFAULT_GAZETTEER_URL = 'https://gazetteer.surmai.app';
 const DEFAULT_OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 const DEFAULT_RADIUS_KM = 50;
 /** As in backend/settings/places_explorer.go */
@@ -56,10 +58,26 @@ const isHttpUrl = (value: string) => {
   }
 };
 
+const isPublicGazetteer = (value: string) =>
+  isHttpUrl(value.trim()) && new URL(value.trim()).host === new URL(DEFAULT_GAZETTEER_URL).host;
+
+/**
+ * The source that is in use or was chosen, and otherwise Gazetteer. Settings
+ * from before there was a choice mean Overpass if the explorer is on, or if
+ * someone entered a server of their own.
+ */
+const sourceFrom = (settings?: Settings | null): Values['source'] => {
+  if (settings?.source) {
+    return settings.source;
+  }
+  const ownOverpass = !!settings?.overpassUrl && settings.overpassUrl !== DEFAULT_OVERPASS_URL;
+  return settings?.enabled || ownOverpass ? 'overpass' : 'gazetteer';
+};
+
 const valuesFrom = (settings?: Settings | null): Values => ({
   enabled: !!settings?.enabled,
-  source: settings?.source === 'gazetteer' ? 'gazetteer' : 'overpass',
-  gazetteerUrl: settings?.gazetteerUrl || '',
+  source: sourceFrom(settings),
+  gazetteerUrl: settings?.gazetteerUrl || DEFAULT_GAZETTEER_URL,
   overpassUrl: settings?.overpassUrl || DEFAULT_OVERPASS_URL,
   radiusKm: String(settings?.radiusKm || DEFAULT_RADIUS_KM),
   categories: CATEGORIES.map((category) => category.value as string).filter(
@@ -200,16 +218,33 @@ export const PlacesExplorerSettingsCard = () => {
           </div>
 
           {fromGazetteer ? (
-            <TextInput
-              label={t('places_explorer_gazetteer_url', 'Gazetteer address')}
-              description={t(
-                'places_explorer_gazetteer_url_desc',
-                'Gazetteer runs next to Surmai and makes the files, for example at http://gazetteer:8080'
+            <>
+              {isPublicGazetteer(form.values.gazetteerUrl) && (
+                <Alert
+                  variant="light"
+                  color="orange"
+                  icon={<IconShieldLock size={18} />}
+                  title={t('places_explorer_public_gazetteer', 'This shares where your trips go')}
+                >
+                  {t(
+                    'places_explorer_public_gazetteer_desc',
+                    "{{host}} is run by Surmai's author. While the explorer is on, it sees the address of this server and which parts of the map its trips go to, in squares of about 55 km. It is not told who travels or when, and browsers do not contact it. To keep this to yourself, run a Gazetteer of your own.",
+                    { host: new URL(DEFAULT_GAZETTEER_URL).host }
+                  )}
+                </Alert>
               )}
-              placeholder="http://gazetteer:8080"
-              required
-              {...form.getInputProps('gazetteerUrl')}
-            />
+              <TextInput
+                label={t('places_explorer_gazetteer_url', 'Gazetteer address')}
+                description={t(
+                  'places_explorer_gazetteer_url_desc',
+                  'The public one is {{url}} and has the whole world. One of your own can run next to Surmai, for example at http://gazetteer:8080',
+                  { url: DEFAULT_GAZETTEER_URL }
+                )}
+                placeholder={DEFAULT_GAZETTEER_URL}
+                required
+                {...form.getInputProps('gazetteerUrl')}
+              />
+            </>
           ) : (
             <>
               <Alert variant="light" color="yellow" icon={<IconShieldLock />}>

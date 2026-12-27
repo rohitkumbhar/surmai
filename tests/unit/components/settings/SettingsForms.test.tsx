@@ -12,6 +12,7 @@ import type { ReactElement } from 'react';
 vi.mock('@src/lib/api', () => ({
   getSettingsForKey: vi.fn(),
   setSettingsForKey: vi.fn(),
+  getPlacesExplorerStatus: vi.fn().mockResolvedValue(null),
   sendTestPrompt: vi.fn(),
   testImapConnectivity: vi.fn(),
   triggerImportBookingsJob: vi.fn(),
@@ -29,17 +30,12 @@ vi.mock('react-i18next', () => ({
 }));
 
 const api = await import('@src/lib/api');
-const { FlightInfoProviderSettings } = await import(
-  '@src/components/settings/FlightInfoProviderSettings.tsx'
-);
-const { OpenAIEndpointConfiguration } = await import(
-  '@src/components/settings/OpenAIEndpointConfiguration.tsx'
-);
-const { ImportBookingsConfiguration } = await import(
-  '@src/components/settings/ImportBookingsConfiguration.tsx'
-);
+const { FlightInfoProviderSettings } = await import('@src/components/settings/FlightInfoProviderSettings.tsx');
+const { OpenAIEndpointConfiguration } = await import('@src/components/settings/OpenAIEndpointConfiguration.tsx');
+const { ImportBookingsConfiguration } = await import('@src/components/settings/ImportBookingsConfiguration.tsx');
 const { NewUserSignups } = await import('@src/components/settings/NewUserSignups.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
+const { PlacesExplorerSettingsCard } = await import('@src/components/settings/PlacesExplorerSettings.tsx');
 
 const renderSetting = (ui: ReactElement) =>
   render(
@@ -222,8 +218,10 @@ describe('Map tile settings', () => {
   const warning = 'No tile server chosen yet';
   const openStreetMap = { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: 'OpenStreetMap' };
   const stored = (tiles: object) =>
-    vi.mocked(api.getSettingsForKey).mockImplementation((async (key: string) =>
-      key === 'map_tiles' ? tiles : { enabled: false, overpassUrl: '' }) as never);
+    vi
+      .mocked(api.getSettingsForKey)
+      .mockImplementation((async (key: string) =>
+        key === 'map_tiles' ? tiles : { enabled: false, overpassUrl: '' }) as never);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -254,6 +252,70 @@ describe('Map tile settings', () => {
 
     await screen.findByLabelText(/Tile URL template/);
     expect(screen.queryByText(warning)).toBeNull();
+  });
+});
+
+describe('Destination explorer settings', () => {
+  const publicGazetteer = 'https://gazetteer.surmai.app';
+  const overpass = 'https://overpass-api.de/api/interpreter';
+  const warning = 'This shares where your trips go';
+  const show = async (stored: object | undefined) => {
+    vi.mocked(api.getSettingsForKey).mockResolvedValue(stored as never);
+    renderSetting(<PlacesExplorerSettingsCard />);
+    await screen.findByRole('switch');
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.setSettingsForKey).mockResolvedValue(undefined as never);
+  });
+
+  // The second is what a new server stores
+  it.each([
+    ['nothing is stored', undefined],
+    ['nobody chose anything', { enabled: false, overpassUrl: overpass }],
+  ])('suggests the public Gazetteer when %s, switched off and with a warning', async (_, stored) => {
+    await show(stored);
+
+    expect(await screen.findByDisplayValue(publicGazetteer)).toBeInTheDocument();
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    expect(api.setSettingsForKey).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.setSettingsForKey).toHaveBeenCalledWith(
+        'places_explorer',
+        expect.objectContaining({ enabled: true, source: 'gazetteer', gazetteerUrl: publicGazetteer })
+      )
+    );
+  });
+
+  it.each([
+    ['it is in use from before there was a choice', { enabled: true, overpassUrl: overpass }, overpass],
+    [
+      'it is a server of their own',
+      { enabled: false, overpassUrl: 'https://o.example.org/api' },
+      'https://o.example.org/api',
+    ],
+    ['it was chosen', { enabled: false, source: 'overpass', overpassUrl: overpass }, overpass],
+  ])('stays with Overpass when %s', async (_, stored, address) => {
+    await show(stored);
+
+    expect(await screen.findByDisplayValue(address)).toBeInTheDocument();
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
+  it('does not warn about a Gazetteer of their own', async () => {
+    await show({ enabled: true, source: 'gazetteer', gazetteerUrl: 'http://gazetteer:8080' });
+
+    const address = await screen.findByDisplayValue('http://gazetteer:8080');
+    expect(screen.queryByText(warning)).toBeNull();
+
+    await userEvent.clear(address);
+    await userEvent.type(address, `${publicGazetteer}/`);
+    expect(screen.getByText(warning)).toBeInTheDocument();
   });
 });
 

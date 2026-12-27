@@ -1,6 +1,5 @@
 import {
   IconBell,
-  IconCompass,
   IconDatabase,
   IconEPassport,
   IconKey,
@@ -21,11 +20,7 @@ import { Datasets } from '@src/components/settings/Datasets.tsx';
 import { ImmichSettingsCard } from '@src/components/settings/ImmichSettings.tsx';
 import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { PushNotificationSettings } from '@src/components/settings/PushNotificationSettings.tsx';
-import {
-  ExplorerIntegration,
-  FlightIntegration,
-  MapIntegration,
-} from '@src/components/settings/ThirdPartyIntegrations.tsx';
+import { FlightIntegration, MapIntegration } from '@src/components/settings/ThirdPartyIntegrations.tsx';
 import { TravellerAdmin } from '@src/components/settings/TravellerAdmin.tsx';
 import { UserList } from '@src/components/settings/UserList.tsx';
 
@@ -106,19 +101,13 @@ export const settingsSections: SettingsSection[] = [
   },
   {
     id: 'maps',
+    formerly: ['explorer'],
     group: 'integrations',
     icon: IconMap,
-    label: (t) => t('map_settings', 'Maps'),
-    description: (t) => t('maps_section_desc', 'The server that map images come from'),
+    label: (t) => t('maps_explorer_section', 'Maps & explorer'),
+    description: (t) =>
+      t('maps_explorer_section_desc', 'Where map images and the things to do around a destination come from'),
     component: MapIntegration,
-  },
-  {
-    id: 'explorer',
-    group: 'integrations',
-    icon: IconCompass,
-    label: (t) => t('places_explorer', 'Destination explorer'),
-    description: (t) => t('places_explorer_section_desc', 'Things to do around a destination'),
-    component: ExplorerIntegration,
   },
   {
     id: 'photos',

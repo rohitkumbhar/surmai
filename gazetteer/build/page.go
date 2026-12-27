@@ -98,7 +98,7 @@ dd { margin: 0; overflow-wrap: anywhere }
 <h1>Gazetteer</h1>
 <p>Points of interest for the destination explorer of
 <a href="https://github.com/rohitkumbhar/surmai">Surmai</a>, one file for each square of the map.
-To use it, enter this address in Surmai under Site Settings → Destination explorer.</p>
+To use it, enter this address in Surmai under Site Settings → Maps &amp; explorer.</p>
 <dl>
 {{- with .State}}
 {{- if not .Data.IsZero}}

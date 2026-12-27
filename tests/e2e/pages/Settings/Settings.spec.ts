@@ -223,7 +223,10 @@ test.describe('Settings', () => {
       destinations: [{ id: 'pl-paris', name: 'Paris', latitude: '48.8566', longitude: '2.3522' }],
     });
     await signInAsSuperuser(page, user);
+    // The explorer had a section of its own, and links to it open the one it shares with the maps
     await page.goto('/settings#explorer');
+    await expect(page.getByRole('heading', { name: 'Maps & explorer', exact: true })).toBeVisible();
+    await expect(page.getByTestId('map-settings')).toBeVisible();
     await expect(page.getByLabel('Gazetteer address')).toHaveValue(`${mockServices}/gazetteer`);
     const status = page.getByTestId('places-explorer-status');
     await expect(status).toContainText(/[1-9]\d* places around the destinations/);
@@ -231,7 +234,7 @@ test.describe('Settings', () => {
 
     // An address is needed for the source that is chosen, and only for that one
     await page.getByLabel('Gazetteer address').fill('gazetteer');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByTestId('places-explorer-settings').getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Use an http(s) address')).toBeVisible();
     expect(await api.readSetting('places_explorer')).toMatchObject({ gazetteerUrl: `${mockServices}/gazetteer` });
   });
@@ -290,7 +293,7 @@ test.describe('Settings', () => {
     });
     await signInAsSuperuser(page, user);
     await page.goto('/settings');
-    await expect(page.getByRole('link', { name: 'Destination explorer' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Maps & explorer' })).toBeVisible();
   });
 
   // The mail settings live in PocketBase's own settings rather than a record,
