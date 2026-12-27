@@ -70,6 +70,24 @@ jobs:
       uses: docker/metadata-action@v5
       with:
         images: ghcr.io/rohitkumbhar/surmai-gazetteer
+        # The usual ones, and latest for main too: Gazetteer does not wait for a
+        # release of Surmai
+        tags: |
+          type=ref,event=branch
+          type=ref,event=tag
+          type=ref,event=pr
+          type=raw,value=latest,enable={{is_default_branch}}
+        # The rest is taken from the repository, whose title and description are
+        # those of Surmai
+        labels: |
+          org.opencontainers.image.title=Gazetteer
+          org.opencontainers.image.description=Makes small files of points of interest out of OpenStreetMap, for Surmai's destination explorer
+        annotations: |
+          org.opencontainers.image.title=Gazetteer
+          org.opencontainers.image.description=Makes small files of points of interest out of OpenStreetMap, for Surmai's destination explorer
+      env:
+        # For an image of several platforms, the registry reads the index
+        DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
     - name: Login to the Container registry
       uses: docker/login-action@v3
       with:
@@ -89,3 +107,4 @@ jobs:
         push: ${{ github.event_name != 'pull_request' }}
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
+        annotations: ${{ steps.meta.outputs.annotations }}
