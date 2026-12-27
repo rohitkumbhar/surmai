@@ -44,6 +44,9 @@ setup('seed the test backend', async ({ request, baseURL }) => {
     overpassUrl: `${mockServices}/overpass/api/interpreter`,
   });
 
+  // Photo albums may come from the mock server, once a test puts one there
+  await api.writeSetting('immich', { mode: 'listed', servers: [{ url: mockServices, internalUrl: '' }] });
+
   // On for every test, sending to the mock server only. Nothing is sent until a
   // test turns notifications on for a device.
   await api.writeSetting('push_notifications', { enabled: true, extraServices: [mockServices] });

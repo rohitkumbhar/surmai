@@ -205,3 +205,15 @@ export {
   type ExplorePoint,
   type ExploreSearch,
 } from '@src/lib/api/pocketbase/explore.ts';
+
+export {
+  listTripAlbums,
+  listTripsWithAlbums,
+  checkAlbumLink,
+  addTripAlbum,
+  removeTripAlbum,
+  listTripPhotos,
+  fetchTripPhoto,
+  checkImmichServer,
+  type ImmichServerCheck,
+} from '@src/lib/api/pocketbase/photos.ts';

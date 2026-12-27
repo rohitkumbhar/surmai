@@ -8,6 +8,7 @@ import {
   IconPackageExport,
   IconPencil,
   IconPhoto,
+  IconPhotoHeart,
   IconTrash,
   IconUsers,
 } from '@tabler/icons-react';
@@ -24,6 +25,7 @@ import {
   openCoverImage,
   openEditTrip,
   openExportTrip,
+  openPhotoAlbums,
   saveForOffline,
 } from '@src/components/trip/basic/tripActions.ts';
 import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
@@ -40,7 +42,7 @@ const icon = { width: rem(16), height: rem(16) };
 export const TripActions = ({ trip, refetch }: { trip: Trip; refetch: () => void }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { isMobile, offline } = useSurmaiContext();
+  const { isMobile, offline, photosEnabled } = useSurmaiContext();
   const { user } = useCurrentUser();
   const context = { trip, t, isMobile, refetch };
   const canEdit = !!trip.canUpdate && !offline;
@@ -160,6 +162,15 @@ export const TripActions = ({ trip, refetch }: { trip: Trip; refetch: () => void
           >
             {t('trip_cover_image', 'Cover Image')}
           </Menu.Item>
+          {photosEnabled && (
+            <Menu.Item
+              disabled={!canEdit}
+              onClick={() => openPhotoAlbums(context)}
+              leftSection={<IconPhotoHeart style={icon} stroke={1.5} />}
+            >
+              {t('photo_album', 'Photo album')}
+            </Menu.Item>
+          )}
           <Menu.Item
             disabled={offline}
             onClick={() => saveForOffline(context)}

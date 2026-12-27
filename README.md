@@ -34,12 +34,14 @@ built around three goals:
 - **Travel Board:** look back at where you have been
 - **Languages:** use Surmai in several languages, translated by the community
 
-Three more features are optional, and off until an administrator sets them up:
+Four more features are optional, and off until an administrator sets them up:
 
 - **[Booking import](https://surmai.app/documentation/configuration/importing-booking-from-email):** forward a
   confirmation email, and an AI model picked by the administrator turns it into a booking
 - **[Notifications](docs/notifications.md) on phones and computers:** hear about gate changes and delays,
   invitations, imported bookings and announcements while Surmai is closed
+- **[Trip photos](docs/photos.md):** see the photos of a trip on the days they were taken, from an album on your
+  [Immich](https://immich.app) server
 - **[AI assistants](docs/MCP.md):** let an assistant such as Claude read your trips through a built-in MCP server
 
 ## Screenshots

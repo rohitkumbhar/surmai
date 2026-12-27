@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { InvitationForm } from '@src/components/invitations/InvitationForm.tsx';
+import { AlbumsNote } from '@src/components/trip/photos/AlbumNotes.tsx';
 import { sendCollaborationInvitation } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
@@ -67,6 +68,7 @@ export const Collaborators = ({
           </Text>
         </Alert>
       )}
+      <AlbumsNote trip={trip} />
       <InvitationForm
         onCancel={() => {
           context.closeModal(id);

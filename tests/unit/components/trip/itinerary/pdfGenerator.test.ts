@@ -271,6 +271,24 @@ describe('how each kind of entry is laid out', () => {
     expect(block).not.toContain('Ada Lovelace');
   });
 
+  it('says "All day" between the first and the last day of a journey', () => {
+    const train = {
+      id: 'tr-9',
+      type: 'train',
+      origin: 'Seattle',
+      destination: 'Chicago',
+      departureTime: '2026-07-04T16:55:00',
+      arrivalTime: '2026-07-06T08:33:00',
+    } as unknown as Transportation;
+
+    downloadItinerary(trip, [train], [], [], undefined, travellers);
+
+    const [first, between, last] = days().map(({ block }) => block);
+    expect(first).not.toContain('All day');
+    expect(between).toContain('All day');
+    expect(last).not.toContain('All day');
+  });
+
   it('says which night of a stay it is on the nights in between', () => {
     downloadItinerary(trip, [], [hotel], [], undefined, travellers);
 
