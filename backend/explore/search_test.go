@@ -52,7 +52,7 @@ func TestNormalizeRejects(t *testing.T) {
 		{"no categories", func(s *Search) { s.Categories = nil }, ErrCategories},
 		{"unknown category", func(s *Search) { s.Categories = []string{"nightclubs"} }, ErrCategories},
 		{"too many categories", func(s *Search) {
-			s.Categories = []string{"outdoors", "outdoors", "outdoors", "outdoors", "outdoors"}
+			s.Categories = slices.Repeat([]string{"outdoors"}, len(Categories)+len(merged)+1)
 		}, ErrCategories},
 		{"unknown kind", func(s *Search) { s.Kinds = []string{"operas"} }, ErrKinds},
 		{"a kind of another category", func(s *Search) { s.Kinds = []string{"museums"} }, ErrKinds},

@@ -54,6 +54,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 			return R.LoadDataset(e, surmai.TimezoneFinder)
 		})
 		adminRoutes.GET("/places-explorer", R.PlacesExplorerStatus)
+		adminRoutes.POST("/places-explorer/refresh", R.RefreshPlacesExplorer)
 		adminRoutes.GET("/travellers", R.ListTravellers)
 		adminRoutes.POST("/travellers/merge/preview", R.PreviewTravellerMerge)
 		adminRoutes.POST("/travellers/merge", R.MergeTravellers)
@@ -104,6 +105,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/sync", R.SyncTrip).
 			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 		tripRoutes.POST("/explore-places", R.ExplorePlaces)
+		tripRoutes.POST("/search-places", R.SearchPlaces)
 		// Albums are listed and removed through their collection
 		tripRoutes.POST("/albums/check", R.CheckTripAlbum)
 		tripRoutes.POST("/albums", R.AddTripAlbum)

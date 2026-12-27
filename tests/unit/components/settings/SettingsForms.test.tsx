@@ -2,6 +2,8 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +17,7 @@ vi.mock('@src/lib/api', () => ({
   getSmtpSettings: vi.fn(),
   setEmailVerificationRequired: vi.fn(),
   getPlacesExplorerStatus: vi.fn().mockResolvedValue(null),
+  refreshPlacesExplorer: vi.fn(),
   sendTestPrompt: vi.fn(),
   testImapConnectivity: vi.fn(),
   triggerImportBookingsJob: vi.fn(),
@@ -28,10 +31,11 @@ vi.mock('@src/lib/notifications.tsx', () => ({
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (_: string, fallback: string) => fallback }),
+  useTranslation: () => ({ t: (_: string, fallback: string) => fallback, i18n: { language: 'en-US' } }),
 }));
 
 const api = await import('@src/lib/api');
+const notifications = await import('@src/lib/notifications.tsx');
 const { FlightInfoProviderSettings } = await import('@src/components/settings/FlightInfoProviderSettings.tsx');
 const { OpenAIEndpointConfiguration } = await import('@src/components/settings/OpenAIEndpointConfiguration.tsx');
 const { ImportBookingsConfiguration } = await import('@src/components/settings/ImportBookingsConfiguration.tsx');
@@ -39,6 +43,9 @@ const { NewUserSignups } = await import('@src/components/settings/NewUserSignups
 const { RequireVerifiedEmail } = await import('@src/components/settings/RequireVerifiedEmail.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 const { PlacesExplorerSettingsCard } = await import('@src/components/settings/PlacesExplorerSettings.tsx');
+
+// As in main.tsx
+dayjs.extend(relativeTime);
 
 const renderSetting = (ui: ReactElement) =>
   render(
@@ -328,6 +335,46 @@ describe('Destination explorer settings', () => {
     await waitFor(() =>
       expect(api.setSettingsForKey).toHaveBeenCalledWith('places_explorer', expect.objectContaining({ enabled: false }))
     );
+  });
+
+  describe('the places on the server', () => {
+    const gazetteer = { enabled: true, source: 'gazetteer', gazetteerUrl: 'http://gazetteer:8080' };
+    const status = { squares: 11, waiting: 0, places: 4, bytes: 840, checked: '2026-06-01T12:00:00Z' };
+
+    it('can be refreshed, and says what is on its way', async () => {
+      vi.mocked(api.getPlacesExplorerStatus).mockResolvedValue(status);
+      vi.mocked(api.refreshPlacesExplorer).mockResolvedValue({ ...status, waiting: 11 });
+      await show(gazetteer);
+      expect(await screen.findByText('Everything has arrived')).toBeInTheDocument();
+      expect(screen.getByText('Last asked for new places:', { exact: false })).toHaveTextContent(/ago$/);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh places' }));
+      expect(await screen.findByText('{{count}} map squares on their way')).toBeInTheDocument();
+      expect(api.refreshPlacesExplorer).toHaveBeenCalledOnce();
+      expect(api.setSettingsForKey).not.toHaveBeenCalled();
+    });
+
+    it('says when a refresh fails', async () => {
+      vi.mocked(api.getPlacesExplorerStatus).mockResolvedValue({ ...status, error: 'answered 503' });
+      vi.mocked(api.refreshPlacesExplorer).mockRejectedValue(new Error('no'));
+      await show(gazetteer);
+      expect(await screen.findByText('answered 503')).toBeInTheDocument();
+      expect(screen.queryByText('Everything has arrived')).toBeNull();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh places' }));
+      await waitFor(() =>
+        expect(notifications.showErrorNotification).toHaveBeenCalledWith(
+          expect.objectContaining({ message: 'Could not refresh the places' })
+        )
+      );
+    });
+
+    it('cannot be refreshed from an Overpass server', async () => {
+      vi.mocked(api.getPlacesExplorerStatus).mockResolvedValue(status);
+      await show({ enabled: true, source: 'overpass', overpassUrl: overpass });
+      expect(await screen.findByText('Everything has arrived')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Refresh places' })).toBeNull();
+    });
   });
 
   it('does not warn about a Gazetteer of their own', async () => {

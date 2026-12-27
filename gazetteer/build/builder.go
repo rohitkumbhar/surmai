@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -86,7 +87,7 @@ func (b *Builder) readState() state {
 }
 
 func (b *Builder) made() string {
-	return strings.Join(b.Areas, ",") + " " + strings.Join(osm.NewSet(b.ExtraTags...).List(), ",")
+	return strings.Join(b.Areas, ",") + " " + strings.Join(osm.NewSet(b.ExtraTags...).List(), ",") + " " + strconv.Itoa(osm.Edition)
 }
 
 // Due tells how long it is until the next run is due.

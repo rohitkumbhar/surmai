@@ -3,6 +3,7 @@ import i18n from 'i18next';
 import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
 
+import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import {
   buildActivitiesIndex,
@@ -190,7 +191,7 @@ const rowsFor = (
             ? t('check_out_from', 'Check-Out from {{name }}', { name: lodging.name?.trim() })
             : t('stay_at', 'Stay at {{ name }}', { name: lodging.name?.trim() }),
         meta: [
-          lodging.address,
+          whereToFind(lodging).label,
           checkIn && nights > 0 ? t('trip_nights', '{{count}} nights', { count: nights }) : '',
           !checkIn && !checkOut && nights > 0
             ? t('itinerary_night_of', 'Night {{night}} of {{nights}}', { night, nights })
@@ -217,7 +218,7 @@ const rowsFor = (
       title: activity.name,
       meta: [
         activity.metadata?.isDraft ? t('activity_draft', 'Draft') : '',
-        activity.address,
+        whereToFind(activity).label,
         endsToday && activity.endDate
           ? t('itinerary_until', 'until {{time}}', { time: formatTime(activity.endDate, user) })
           : '',

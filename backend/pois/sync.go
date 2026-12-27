@@ -200,6 +200,15 @@ func (s *Store) failed(err error, now time.Time) error {
 	return err
 }
 
+func (s *Store) noteIndexError(err error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.indexError = ""
+	if err != nil {
+		s.indexError = err.Error()
+	}
+}
+
 func (s *Store) answered() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -355,48 +364,61 @@ type Result struct {
 // ErrTooMany is returned to a user who has more fetched than anyone looks at.
 var ErrTooMany = errors.New("too many new areas in an hour")
 
+// known gives the source as last seen, or nil. Its index tells whether something
+// newer is there. Reading it again is left to the runs, so that nobody who
+// searches waits for the source.
+func (s *Store) known(config settings.PlacesExplorer) source {
+	if config.Source != settings.GazetteerSource {
+		return s.source(config)
+	}
+	g := s.source(config).(*gazetteer)
+	if g.index = s.storedIndex(s.indexNote(), g.address); g.index == nil {
+		return nil
+	}
+	return g
+}
+
+// wantAround has the squares around a point fetched that are not there yet. It
+// tells whether some are still on their way, and whether the source has nothing
+// on the one in the middle.
+func (s *Store) wantAround(from source, userId string, lat, lon, km float64, now time.Time) (preparing, uncovered bool, err error) {
+	center := squares.At(lat, lon)
+	missing := false
+	for _, square := range squares.Within(lat, lon, km) {
+		found, err := lookUp(s.app.DB(), square)
+		if err != nil {
+			return false, false, err
+		}
+		if found == nil && cache.Count("explore-squares-"+userId, time.Hour) > SquaresPerHour {
+			return false, false, ErrTooMany
+		}
+		if err := want(s.app.DB(), from, square, 0, now); err != nil {
+			return false, false, err
+		}
+		if found == nil || found.State == "waiting" || found.Due > 0 {
+			missing = true
+		}
+		preparing = preparing || found == nil || found.State == "waiting"
+		uncovered = uncovered || (square == center && found != nil && found.State == "uncovered")
+	}
+	if missing && s.started.Load() {
+		go s.wake()
+	}
+	return preparing, uncovered, nil
+}
+
 // Search finds places, and has the squares fetched that are not there yet.
 func Search(app core.App, userId string, search explore.Search, now time.Time) (*Result, error) {
 	store, err := For(app)
 	if err != nil {
 		return nil, err
 	}
-	config := settings.FetchPlacesExplorer(app)
-
-	// The index as last read tells whether something newer is there. Reading it
-	// again is left to the runs, so a search never waits for the source.
-	var from source
-	if config.Source == settings.GazetteerSource {
-		g := store.source(config).(*gazetteer)
-		if g.index = store.storedIndex(store.indexNote(), g.address); g.index != nil {
-			from = g
-		}
-	} else {
-		from = store.source(config)
-	}
-
+	from := store.known(settings.FetchPlacesExplorer(app))
 	result := &Result{}
-	center := squares.At(search.Latitude, search.Longitude)
-	missing := false
-	for _, square := range squares.Within(search.Latitude, search.Longitude, float64(search.Radius)/1000) {
-		found, err := lookUp(store.app.DB(), square)
-		if err != nil {
-			return nil, err
-		}
-		if found == nil && cache.Count("explore-squares-"+userId, time.Hour) > SquaresPerHour {
-			return nil, ErrTooMany
-		}
-		if err := want(store.app.DB(), from, square, 0, now); err != nil {
-			return nil, err
-		}
-		if found == nil || found.State == "waiting" || found.Due > 0 {
-			missing = true
-		}
-		result.Preparing = result.Preparing || found == nil || found.State == "waiting"
-		result.Uncovered = result.Uncovered || (square == center && found != nil && found.State == "uncovered")
-	}
-	if missing && store.started.Load() {
-		go store.wake()
+	result.Preparing, result.Uncovered, err =
+		store.wantAround(from, userId, search.Latitude, search.Longitude, float64(search.Radius)/1000, now)
+	if err != nil {
+		return nil, err
 	}
 	if result.Preparing {
 		store.mutex.Lock()
@@ -408,9 +430,23 @@ func Search(app core.App, userId string, search explore.Search, now time.Time) (
 	return result, err
 }
 
+// Refresh has the Gazetteer asked for news now, and everything that is kept
+// fetched again, even what did not change there. What is there stays in use
+// until the new places have arrived.
+func Refresh(app core.App, now time.Time) error {
+	_, err := app.DB().NewQuery("UPDATE explorer_squares SET due = {:now}, attempts = 0").
+		Bind(dbx.Params{"now": now.Unix()}).Execute()
+	if err != nil {
+		return err
+	}
+	lookAgain(app, true)
+	return nil
+}
+
 // Status is what administrators see of all this.
 type Status struct {
 	Squares int `json:"squares"`
+	// Waiting are the squares that are still to be fetched, or fetched again.
 	Waiting int `json:"waiting"`
 	Places  int `json:"places"`
 	// Bytes is about how much of the database they take up.
@@ -418,7 +454,11 @@ type Status struct {
 	// Updated is the date of the data of a Gazetteer, and Areas what it covers.
 	Updated string   `json:"updated,omitempty"`
 	Areas   []string `json:"areas,omitempty"`
-	Error   string   `json:"error,omitempty"`
+	// Checked is when a Gazetteer last said what it has, and Fetched when places
+	// last arrived.
+	Checked string `json:"checked,omitempty"`
+	Fetched string `json:"fetched,omitempty"`
+	Error   string `json:"error,omitempty"`
 }
 
 // GetStatus tells how far the places are.
@@ -428,9 +468,14 @@ func GetStatus(app core.App) (*Status, error) {
 		return nil, err
 	}
 	status := &Status{}
-	err = store.app.DB().NewQuery("SELECT count(*), coalesce(sum(state = 'waiting'), 0) FROM explorer_squares").Row(&status.Squares, &status.Waiting)
+	var fetched int64
+	err = store.app.DB().NewQuery("SELECT count(*), coalesce(sum(due > 0), 0), coalesce(max(fetched), 0) FROM explorer_squares").
+		Row(&status.Squares, &status.Waiting, &fetched)
 	if err != nil {
 		return nil, err
+	}
+	if fetched > 0 {
+		status.Fetched = time.Unix(fetched, 0).UTC().Format(time.RFC3339)
 	}
 	if err := store.app.DB().NewQuery("SELECT count(*) FROM explorer_pois").Row(&status.Places); err != nil {
 		return nil, err
@@ -438,13 +483,21 @@ func GetStatus(app core.App) (*Status, error) {
 	status.Bytes = int64(status.Places) * bytesPerPlace
 
 	config := settings.FetchPlacesExplorer(app)
-	if config.Source == settings.GazetteerSource {
-		if index := store.storedIndex(store.indexNote(), strings.TrimRight(config.GazetteerUrl, "/")); index != nil {
+	fromGazetteer := config.Source == settings.GazetteerSource
+	if fromGazetteer {
+		note := store.indexNote()
+		if index := store.storedIndex(note, strings.TrimRight(config.GazetteerUrl, "/")); index != nil {
 			status.Updated, status.Areas = index.Updated, index.Areas
+			if !note.Answered.IsZero() {
+				status.Checked = note.Answered.UTC().Format(time.RFC3339)
+			}
 		}
 	}
 	store.mutex.Lock()
 	status.Error = store.lastError
+	if status.Error == "" && fromGazetteer {
+		status.Error = store.indexError
+	}
 	store.mutex.Unlock()
 	return status, nil
 }

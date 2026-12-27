@@ -42,12 +42,12 @@ export const ItineraryRow = ({
   </div>
 );
 
-/** An address that opens in the person's maps app. */
-export const MapsLink = ({ address }: { address?: string }) => {
+/** An address that opens in the person's maps app, which may be asked for something more exact. */
+export const MapsLink = ({ address, query = address }: { address?: string; query?: string }) => {
   const { user } = useCurrentUser();
-  if (!address) return null;
+  if (!address || !query) return null;
   return (
-    <Anchor href={getMapsLink(user, address)} target="_blank" rel="noopener noreferrer" size="xs" fw={600}>
+    <Anchor href={getMapsLink(user, query)} target="_blank" rel="noopener noreferrer" size="xs" fw={600}>
       {address}
     </Anchor>
   );

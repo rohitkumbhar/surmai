@@ -2,7 +2,7 @@
 
 Gazetteer makes small files of points of interest out of [OpenStreetMap](https://www.openstreetmap.org/) and serves
 them. Surmai's destination explorer has its places from there: the museums, parks and restaurants it shows around the
-destinations of a trip. (A gazetteer is an index of places.)
+destinations of a trip, and the hotels and stations people find by name. (A gazetteer is an index of places.)
 
 It is a program of its own, with its own image. It needs no database, no account and no access to Surmai. How to connect
 the two, and what administrators can set in Surmai, is in [docs/explorer.md](../docs/explorer.md).
@@ -58,7 +58,8 @@ how recent the map data is, when the files were made, and how many there are.
 
 `gazetteer build` makes the files once and ends, and `gazetteer serve` only serves what is there.
 
-Changing the areas or the tags makes new files at the next start.
+Changing the areas or the tags makes new files at the next start. So does a version of Gazetteer that keeps more of each
+place.
 
 ## What it costs to run
 
@@ -165,8 +166,12 @@ inside them, also the empty ones, and `partial` those that cross their border. W
 ```
 
 - `fame` goes by how many languages the name is written in, from 0 to about 8. It says what to show first.
-  Somewhere to eat or drink only has one with an entry of its own in Wikipedia or Wikidata, because the branches of a
-  chain have names in many languages too.
+  Somewhere to eat, drink or sleep only has one with an entry of its own in Wikipedia or Wikidata, because the branches of
+  a chain have names in many languages too.
+- `names` has the names in Czech, German, Spanish, French, Japanese and Portuguese, the languages of Surmai. One that is
+  left out is the same as `nameEn`, or as `name` if there is none.
+- `cuisine`, `vegetarian`, `vegan`, `wheelchair`, `fee` and `charge` are there where somebody noted them. No field means
+  that nobody did.
 - Fields that are empty are left out. Readers have to ignore fields and tags they do not know.
 - The fingerprint is the first 12 characters of the SHA-256 of `pois`, exactly as it is written in the file. The date is
   not part of it, so a square that did not change keeps its file.

@@ -1,4 +1,4 @@
-import { IconBinoculars, IconCheck, IconToolsKitchen2, IconTree } from '@tabler/icons-react';
+import { IconBed, IconBinoculars, IconCheck, IconToolsKitchen2, IconTree } from '@tabler/icons-react';
 
 import { buildDotIcon } from '@src/components/maps/markerIcons.ts';
 
@@ -13,6 +13,8 @@ export type CategoryInfo = {
   label: string;
   color: string;
   icon: Icon;
+  /** Not shown until somebody turns it on */
+  startsOff?: boolean;
   /** What the category can be narrowed to. Keep in step with backend/explore. */
   kinds: { value: string; labelKey: string; label: string }[];
 };
@@ -70,6 +72,22 @@ export const CATEGORIES: CategoryInfo[] = [
       kind('bars', 'Bars & pubs'),
       kind('markets', 'Markets'),
       kind('fast_food', 'Fast food'),
+    ],
+  },
+  {
+    value: 'stays',
+    labelKey: 'explorer_category_stays',
+    label: 'Places to stay',
+    // As the lodgings of the trip
+    color: '#7048e8',
+    icon: IconBed,
+    startsOff: true,
+    kinds: [
+      kind('hotels', 'Hotels'),
+      kind('hostels', 'Hostels'),
+      kind('guest_houses', 'Guest houses'),
+      kind('motels', 'Motels'),
+      kind('apartments', 'Holiday apartments'),
     ],
   },
 ];

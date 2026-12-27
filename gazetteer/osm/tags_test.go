@@ -1,6 +1,7 @@
 package osm
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,8 @@ func TestPoi(t *testing.T) {
 			"historic=castle tourism=attraction tourism=museum"},
 		{"no name", map[string]string{"tourism": "museum"}, ""},
 		{"something else", map[string]string{"name": "Bakery", "shop": "bakery"}, ""},
+		{"a hotel", map[string]string{"name": "Ritz", "tourism": "hotel"}, "tourism=hotel"},
+		{"a station", map[string]string{"name": "Termini", "railway": "station"}, "railway=station"},
 		{"an extra tag", map[string]string{"name": "Brewery", "craft": "brewery"}, "craft=brewery"},
 		{"a parish church", map[string]string{"name": "St Paul", "amenity": "place_of_worship"}, ""},
 		{"a famous church", map[string]string{"name": "Notre-Dame", "amenity": "place_of_worship", "wikidata": "Q2981"}, "amenity=place_of_worship"},
@@ -54,6 +57,44 @@ func TestPoiDetails(t *testing.T) {
 	}
 }
 
+func TestPoiKeepsWhatHelpsToChoose(t *testing.T) {
+	eat, _ := NewSet().Poi("node/1", 1, 2, map[string]string{
+		"name": "Trattoria", "amenity": "restaurant", "cuisine": "Pizza; italian;pizza;<b>;fine dining;a;pasta;fish",
+		"diet:vegetarian": "yes", "diet:vegan": "limited", "wheelchair": "designated", "fee": "no",
+	})
+	if strings.Join(eat.Cuisine, " ") != "pizza italian fine_dining pasta" || eat.Vegetarian != "yes" || eat.Vegan != "" ||
+		eat.Wheelchair != "yes" || eat.Fee != "" {
+		t.Errorf("poi = %+v", eat)
+	}
+	see, _ := NewSet().Poi("node/1", 1, 2, map[string]string{
+		"name": "Museo", "tourism": "museum", "cuisine": "pizza", "wheelchair": "maybe", "fee": "yes", "charge": " 12  EUR ",
+	})
+	if see.Cuisine != nil || see.Wheelchair != "" || see.Fee != "yes" || see.Charge != "12 EUR" {
+		t.Errorf("poi = %+v", see)
+	}
+}
+
+func TestPoiKeepsNamesThatAreNotTheOneShownWithoutThem(t *testing.T) {
+	cases := []struct {
+		name string
+		tags map[string]string
+		want map[string]string
+	}{
+		{"other names", map[string]string{"name": "Colosseo", "name:en": "Colosseum", "name:de": "Kolosseum", "name:pt": "Coliseu", "name:nl": "Colosseum"},
+			map[string]string{"de": "Kolosseum", "pt": "Coliseu"}},
+		{"the English one", map[string]string{"name": "Colosseo", "name:en": "Colosseum", "name:de": "Colosseum"}, nil},
+		{"the local one, where English is another", map[string]string{"name": "Brandenburger Tor", "name:en": "Brandenburg Gate", "name:de": "Brandenburger Tor"},
+			map[string]string{"de": "Brandenburger Tor"}},
+		{"the local one", map[string]string{"name": "Zwinger", "name:de": "Zwinger", "name:fr": " "}, nil},
+	}
+	for _, c := range cases {
+		c.tags["tourism"] = "attraction"
+		if poi, _ := NewSet().Poi("node/1", 1, 2, c.tags); !maps.Equal(poi.Names, c.want) {
+			t.Errorf("%s = %v, want %v", c.name, poi.Names, c.want)
+		}
+	}
+}
+
 func TestFameGrowsWithTheLanguages(t *testing.T) {
 	languages := func(count int) map[string]string {
 		tags := map[string]string{"name": "X", "tourism": "museum"}
@@ -77,7 +118,7 @@ func TestFameGrowsWithTheLanguages(t *testing.T) {
 	}
 }
 
-func TestSomewhereToEatNeedsAnEntryOfItsOwn(t *testing.T) {
+func TestSomewhereToEatOrSleepNeedsAnEntryOfItsOwn(t *testing.T) {
 	cases := []struct {
 		name string
 		tags map[string]string
@@ -86,6 +127,8 @@ func TestSomewhereToEatNeedsAnEntryOfItsOwn(t *testing.T) {
 		{"names in many languages", map[string]string{"amenity": "restaurant"}, false},
 		{"a branch of a chain", map[string]string{"amenity": "cafe", "brand": "Starbucks", "wikidata": "Q37158"}, false},
 		{"a famous one", map[string]string{"amenity": "cafe", "wikidata": "Q1026211"}, true},
+		{"a hotel", map[string]string{"tourism": "hotel"}, false},
+		{"a famous hotel", map[string]string{"tourism": "hotel", "wikidata": "Q1026211"}, true},
 		{"a café in a sight", map[string]string{"amenity": "cafe", "tourism": "attraction"}, true},
 	}
 	for _, c := range cases {

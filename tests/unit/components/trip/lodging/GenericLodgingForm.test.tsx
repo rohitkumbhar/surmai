@@ -9,7 +9,11 @@ import type { ReactElement } from 'react';
 vi.mock('@src/lib/api', () => ({
   saveLodging: vi.fn(),
   searchPlaces: vi.fn(),
+  suggestPlaces: vi.fn(),
 }));
+
+const settings = { placesExplorerEnabled: false };
+vi.mock('@src/app/useSurmaiContext.ts', () => ({ useSurmaiContext: () => settings }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }),
@@ -93,9 +97,7 @@ describe('GenericLodgingForm', () => {
         lodging={{ ...hotel, expenseId: 'exp-2' } as unknown as Lodging}
         onSuccess={vi.fn()}
         onCancel={vi.fn()}
-        expenseMap={
-          new Map([['exp-2', { id: 'exp-2', cost: { value: 940, currency: 'EUR' } } as unknown as Expense]])
-        }
+        expenseMap={new Map([['exp-2', { id: 'exp-2', cost: { value: 940, currency: 'EUR' } } as unknown as Expense]])}
       />
     );
 
@@ -131,4 +133,83 @@ describe('GenericLodgingForm', () => {
     expect(payload().entityData).toMatchObject({ type: 'rental' });
   });
 
+  describe('with places to suggest', () => {
+    const paris = { id: 'pl-1', name: 'Paris' };
+    const regina = {
+      id: 'way/1',
+      name: 'Hôtel Regina',
+      kind: 'hotel',
+      latitude: 48.864,
+      longitude: 2.3323,
+      address: '2 Place des Pyramides, Paris',
+      destinationId: 'pl-1',
+    };
+    const location = {
+      id: 'way/1',
+      name: 'Hôtel Regina',
+      latitude: 48.864,
+      longitude: 2.3323,
+      address: '2 Place des Pyramides, Paris',
+    };
+    const nameField = () => screen.getByRole('textbox', { name: /^Name/ });
+    const addressField = () => screen.getByRole('textbox', { name: /^Address/ });
+    const show = (lodging: Partial<Lodging>) =>
+      renderForm(
+        <GenericLodgingForm
+          trip={{ ...trip, destinations: [paris] } as unknown as Trip}
+          type={'hotel'}
+          lodging={lodging as Lodging}
+          onSuccess={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      );
+
+    beforeEach(() => {
+      settings.placesExplorerEnabled = true;
+      vi.mocked(api.suggestPlaces).mockResolvedValue({ places: [regina] });
+      return () => {
+        settings.placesExplorerEnabled = false;
+      };
+    });
+
+    it('fills in the address and destination of a hotel picked by its name', async () => {
+      show({ startDate: hotel.startDate, endDate: hotel.endDate });
+      await userEvent.type(nameField(), 'regi');
+      await userEvent.click(await screen.findByText('Hôtel Regina'));
+
+      expect(api.suggestPlaces).toHaveBeenCalledExactlyOnceWith(
+        'trip-1',
+        expect.objectContaining({ text: 'regi', stays: true })
+      );
+      expect(nameField()).toHaveValue('Hôtel Regina');
+      expect(addressField()).toHaveValue('2 Place des Pyramides, Paris');
+      await save();
+      await waitFor(() => expect(api.saveLodging).toHaveBeenCalledTimes(1));
+      expect(payload().entityData).toMatchObject({
+        name: 'Hôtel Regina',
+        address: '2 Place des Pyramides, Paris',
+        metadata: { place: paris, location },
+      });
+    });
+
+    it('replaces the address of the hotel that was there', async () => {
+      show(hotel);
+      await userEvent.clear(nameField());
+      await userEvent.type(nameField(), 'regi');
+      await userEvent.click(await screen.findByText('Hôtel Regina'));
+      expect(addressField()).toHaveValue('2 Place des Pyramides, Paris');
+      await save();
+      await waitFor(() => expect(api.saveLodging).toHaveBeenCalledTimes(1));
+      expect(payload().entityData.metadata).toMatchObject({ location });
+    });
+
+    it('leaves the address alone when only a name is typed', async () => {
+      show(hotel);
+      await userEvent.type(nameField(), ' annex');
+      await screen.findByText('Hôtel Regina');
+      await save();
+      await waitFor(() => expect(api.saveLodging).toHaveBeenCalledTimes(1));
+      expect(payload().entityData).toMatchObject({ name: 'Hotel Bristol annex', address: '1 Rue de la Paix' });
+    });
+  });
 });

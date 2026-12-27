@@ -1,7 +1,7 @@
 # Destination explorer
 
-The explorer shows things to do around the destinations of a trip on its map, and adds them to the trip. It is **off** by
-default.
+The explorer shows things to do around the destinations of a trip on its map, and adds them to the trip. With it on, Surmai
+also suggests [places by name](#finding-an-address) where people type an address. It is **off** by default.
 
 Surmai keeps the places itself. It fetches those around the destinations of current and upcoming trips ahead of time, so
 exploring does not wait for another service, and one that is down is not noticed.
@@ -19,11 +19,42 @@ exploring does not wait for another service, and one that is down is not noticed
 People see it the next time they open Surmai: a destination opened on a trip's **Map** tab then lists things to do around
 it. The rest of the map is there with or without the explorer.
 
-| Setting                  | Default   |                                                                                                                                    |
-| ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server |
-| Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                    |
-| What people can look for | all       | Sights and culture, parks and nature, food and drink. Libraries and cinemas only show when chosen or searched by name              |
+| Setting                  | Default   |                                                                                                                                       |
+| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Where places come from   | Gazetteer | `https://gazetteer.surmai.app`, a Gazetteer of your own, or an [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server    |
+| Around a destination     | 50 km     | How far to fetch ahead of time: 10, 25 or 50 km. People can look further, and then wait a moment the first time                       |
+| What people can look for | all       | Sights and culture, parks and nature, food and drink, places to stay. Libraries and cinemas only show when chosen or searched by name |
+
+### What it says about a place
+
+Besides the name, address, opening hours and website, a place can have its cuisine, vegetarian and vegan food, what it costs
+to get in, and whether people in a wheelchair can. OpenStreetMap has these where somebody noted them, so often they are
+missing. Names are shown in the language of the app as well, and found by it: `Eiffelturm` finds the Tour Eiffel.
+
+There are no reviews, photos or prices of meals. That is what maps apps are for.
+
+### Places to stay
+
+**Places to stay** is off on the map until somebody turns it on. Adding one opens the form for a lodging with its name,
+address and destination filled in, and the nights too when the trip has only one destination. Surmai does not know prices,
+ratings or free rooms.
+
+### Finding an address
+
+The address of a lodging or an activity can be found by name: type a few letters of a hotel, a station, a sight or a
+restaurant near one of the trip's destinations, and pick it. Surmai fills in the address, and puts the pin where the place
+is rather than in the middle of the city. This is also for where a tour picks people up. Anything else can be typed as before.
+
+- For a lodging, only places to stay are suggested: hotels, hostels, guest houses, motels and holiday apartments. It can also
+  be found by typing its name in the Name field, and picking it there replaces the address too.
+- For an activity, everything Surmai keeps is suggested. Cities are not: they are the destinations of the trip.
+- The names are looked up in what Surmai keeps, so what people type stays on your server.
+- Accents do not matter: `hotel` finds `Hôtel`.
+- OpenStreetMap has no street for many places, and then only the city is filled in. The pin is right all the same, and the
+  form says which place it goes to. Links to a maps app look for the place by its name.
+- The place belongs to the address. When the address is changed, the pin goes back to the destination.
+- Streets and house numbers cannot be looked up.
+- A Gazetteer from before hotels and stations were added has none, until it has been updated and has made its files again.
 
 ### With Overpass
 
@@ -38,13 +69,16 @@ not to use it. A Gazetteer is the better choice.
   Paris has 45,000 of them and takes 10 MB, and all of Iceland takes a little over 1 MB.
 - Surmai asks the Gazetteer whether there is anything new once a day, when it starts, and when the settings are saved. It
   fetches only the squares that changed. The old places stay in use until the new ones have arrived.
+- **Refresh places** on the settings page asks right away, and fetches everything again even if it did not change. This
+  helps when Gazetteer was updated before Surmai: files with hotels that an older Surmai fetched count as up to date, but it
+  left the hotels out. Only a Gazetteer can be asked, not an Overpass server.
 - Places that no trip needs and nobody looks at are deleted after 30 days. Activities that were added to a trip stay.
 - When the source does not answer, Surmai tries again after a while, at least every hour.
 
 ### Looking at the data
 
-**Site Settings → Maps & explorer** says how many places there are and how many squares are on their way. The places
-themselves are not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be
+**Site Settings → Maps & explorer** says how many places there are, how many squares are on their way, when Surmai last
+asked for new places and last received some, and what went wrong if the source does not answer. The places themselves are not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be
 hundreds of thousands and they are searched by position.
 
 | Table                | What it holds                                                            |

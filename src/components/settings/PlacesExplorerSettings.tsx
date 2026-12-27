@@ -11,17 +11,19 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconDeviceFloppy, IconShieldLock } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { IconDeviceFloppy, IconRefresh, IconShieldLock } from '@tabler/icons-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SettingCard } from '@src/components/settings/SettingCard.tsx';
 import { CATEGORIES } from '@src/components/trip/activities/explorer/categories.ts';
-import { getPlacesExplorerStatus, getSettingsForKey, setSettingsForKey } from '@src/lib/api';
+import { getPlacesExplorerStatus, getSettingsForKey, refreshPlacesExplorer, setSettingsForKey } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
 const settingsKey = 'places_explorer';
+const statusKey = ['getPlacesExplorerStatus'];
 
 /** The public one, run by Surmai's author. Suggested, and not used until an administrator turns the explorer on. */
 const DEFAULT_GAZETTEER_URL = 'https://gazetteer.surmai.app';
@@ -85,34 +87,96 @@ const valuesFrom = (settings?: Settings | null): Values => ({
   ),
 });
 
-/** How many places there are, and whether their source answers. Looks again while some are on their way. */
-const Status = () => {
+/**
+ * How many places there are, how old they are, and whether their source
+ * answers. Looks again while some are on their way.
+ */
+const Status = ({ canRefresh }: { canRefresh: boolean }) => {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
   const { data: status } = useQuery({
-    queryKey: ['getPlacesExplorerStatus'],
+    queryKey: statusKey,
     queryFn: getPlacesExplorerStatus,
     refetchInterval: ({ state }) => (state.data?.waiting ? 3000 : 30_000),
+  });
+  const refresh = useMutation({
+    mutationFn: async () => {
+      // An answer from before would say that nothing is on its way
+      await queryClient.cancelQueries({ queryKey: statusKey });
+      return refreshPlacesExplorer();
+    },
+    onSuccess: (current) => queryClient.setQueryData(statusKey, current),
+    onError: (error) =>
+      showErrorNotification({
+        title: t('failed', 'Failed'),
+        message: t('places_explorer_refresh_failed', 'Could not refresh the places'),
+        error,
+      }),
   });
   if (!status) {
     return null;
   }
+
+  const ago = (time: string) => (
+    <time dateTime={time} title={new Date(time).toLocaleString(i18n.language)}>
+      {dayjs(time).fromNow()}
+    </time>
+  );
   return (
-    <Stack gap={4} mt="md" data-testid="places-explorer-status">
+    <Stack gap="xs" mt="lg" data-testid="places-explorer-status">
+      <Group justify="space-between">
+        <Text size="sm" fw={600}>
+          {t('places_explorer_kept', 'Places on this server')}
+        </Text>
+        {canRefresh && (
+          <Button
+            variant="default"
+            size="xs"
+            leftSection={<IconRefresh size={14} />}
+            loading={refresh.isPending}
+            onClick={() => refresh.mutate()}
+          >
+            {t('places_explorer_refresh', 'Refresh places')}
+          </Button>
+        )}
+      </Group>
       <Text size="sm">
         {t('places_explorer_status', '{{places}} places around the destinations of your trips, {{size}} MB', {
           places: status.places.toLocaleString(i18n.language),
           size: Math.max(0.1, status.bytes / 1_000_000).toLocaleString(i18n.language, { maximumFractionDigits: 1 }),
         })}
-        {status.waiting > 0 && ' · '}
-        {status.waiting > 0 &&
-          t('places_explorer_waiting', '{{count}} map squares on their way', { count: status.waiting })}
       </Text>
-      {status.updated && (
+      <Text size="sm" role="status">
+        {status.waiting > 0
+          ? t('places_explorer_waiting', '{{count}} map squares on their way', { count: status.waiting })
+          : status.squares > 0 && !status.error && t('places_explorer_up_to_date', 'Everything has arrived')}
+      </Text>
+      <Text size="xs" c="dimmed" component="div">
+        {status.checked && (
+          <div>
+            {t('places_explorer_checked', 'Last asked for new places:')} {ago(status.checked)}
+          </div>
+        )}
+        {status.fetched && (
+          <div>
+            {t('places_explorer_fetched', 'Last places received:')} {ago(status.fetched)}
+          </div>
+        )}
+        {status.updated && (
+          <div>
+            {t('places_explorer_updated', 'Made on {{date}} from: {{areas}}', {
+              date: new Date(status.updated).toLocaleDateString(i18n.language),
+              areas: status.areas?.join(', '),
+            })}
+          </div>
+        )}
+      </Text>
+      {canRefresh && (
         <Text size="xs" c="dimmed">
-          {t('places_explorer_updated', 'Made on {{date}} from: {{areas}}', {
-            date: new Date(status.updated).toLocaleDateString(i18n.language),
-            areas: status.areas?.join(', '),
-          })}
+          {t(
+            'places_explorer_refresh_desc',
+            'Surmai asks for new places once a day and fetches what changed. Refreshing fetches everything again now. People can go on using the places meanwhile.'
+          )}
         </Text>
       )}
       {status.error && (
@@ -290,7 +354,7 @@ export const PlacesExplorerSettingsCard = () => {
             </Group>
           </Checkbox.Group>
         </Stack>
-        {explorer?.enabled && <Status />}
+        {explorer?.enabled && <Status canRefresh={sourceFrom(explorer) === 'gazetteer'} />}
       </SettingCard>
     </form>
   );

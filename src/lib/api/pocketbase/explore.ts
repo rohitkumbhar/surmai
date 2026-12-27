@@ -18,6 +18,17 @@ export type ExplorePlace = {
   openingHours?: string;
   /** Grows with how well-known it is */
   fame?: number;
+  /** In other languages, by their two letters, where nameEn or name is not what it is called there */
+  names?: Record<string, string>;
+  /** The rest is there where somebody noted it on OpenStreetMap */
+  cuisine?: string[];
+  /** Some of the food, or all of it */
+  vegetarian?: 'yes' | 'only';
+  vegan?: 'yes' | 'only';
+  wheelchair?: 'yes' | 'limited' | 'no';
+  /** Whether it costs something to get in, and how much */
+  fee?: 'yes' | 'no' | 'donation';
+  charge?: string;
 };
 
 /** Around one of the trip's destinations, or around a point */
@@ -57,16 +68,56 @@ export const explorePlaces = async (tripId: string, search: ExploreSearch): Prom
   return { ...response, places: response.places || [] };
 };
 
+/** A hotel, station, sight or other place whose name fits what was typed */
+export type PlaceSuggestion = {
+  /** The OpenStreetMap element, such as node/123 */
+  id: string;
+  name: string;
+  nameEn?: string;
+  /** The tag value that says what it is, such as hotel */
+  kind: string;
+  latitude: number;
+  longitude: number;
+  address?: string;
+  /** The trip's destination it is nearest to */
+  destinationId: string;
+};
+
+/** Suggests places by name near the trip's destinations, among those the server keeps. */
+export const suggestPlaces = async (
+  tripId: string,
+  search: { text: string; destinationId?: string; stays?: boolean }
+): Promise<{ places: PlaceSuggestion[]; preparing?: boolean }> => {
+  const response = await pb.send<{ places: PlaceSuggestion[]; preparing?: boolean }>(
+    `/api/surmai/trip/${tripId}/search-places`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(search),
+    }
+  );
+  return { ...response, places: response.places || [] };
+};
+
 export type PlacesExplorerStatus = {
   squares: number;
+  /** Squares of the map still to be fetched, or fetched again */
   waiting: number;
   places: number;
   bytes: number;
   updated?: string;
   areas?: string[];
+  /** When a Gazetteer last said what it has */
+  checked?: string;
+  /** When places last arrived */
+  fetched?: string;
   error?: string;
 };
 
 /** For administrators: how many places the server has, and whether its source answers */
 export const getPlacesExplorerStatus = () =>
   pbAdmin.send<PlacesExplorerStatus>('/api/surmai/settings/places-explorer', { method: 'GET' });
+
+/** For administrators: has all places fetched from the Gazetteer again */
+export const refreshPlacesExplorer = () =>
+  pbAdmin.send<PlacesExplorerStatus>('/api/surmai/settings/places-explorer/refresh', { method: 'POST' });

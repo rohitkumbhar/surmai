@@ -2,6 +2,8 @@
    bottom of the map on a phone. */
 .frame {
   position: relative;
+  /* What lies over the map stays under dialogs */
+  isolation: isolate;
   overflow: hidden;
   margin-top: var(--mantine-spacing-sm);
   /* What is above it: the header, the trip's name and the tabs */

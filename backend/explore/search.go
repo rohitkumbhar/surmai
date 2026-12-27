@@ -89,19 +89,34 @@ var Categories = []Category{
 		{Key: "fast_food", Tags: []string{"amenity=fast_food"}},
 		{Key: "markets", Tags: []string{"amenity=marketplace"}},
 	}},
+	{Key: StaysCategory, Kinds: []Kind{
+		{Key: "hotels", Tags: []string{"tourism=hotel"}},
+		{Key: "hostels", Tags: []string{"tourism=hostel"}},
+		{Key: "guest_houses", Tags: []string{"tourism=guest_house"}},
+		{Key: "motels", Tags: []string{"tourism=motel"}},
+		{Key: "apartments", Tags: []string{"tourism=apartment"}},
+	}},
 }
+
+// StaysCategory are the places to sleep. They are added to a trip as a lodging,
+// and also found by name where people say where they sleep: see Question.
+const StaysCategory = "stays"
 
 // merged are categories there used to be, and the ones their places are in now.
 // Apps that were opened before an update still ask for them.
 var merged = map[string]string{"culture": "attractions"}
 
-// Tags are the tags of all categories, always in the same order.
+// Stations are nothing to do, so the explorer does not show them. They are found
+// by name, where people say where they meet: see Question.
+var Stations = []string{"railway=station", "railway=halt", "amenity=bus_station", "amenity=ferry_terminal"}
+
+// Tags are the tags of everything that is kept, always in the same order.
 func Tags() []string {
 	var tags []string
 	for _, category := range Categories {
 		tags = append(tags, category.Tags()...)
 	}
-	return tags
+	return append(tags, Stations...)
 }
 
 // CategoryKeys lists the keys of Categories.
@@ -240,4 +255,18 @@ type Place struct {
 	OpeningHours string  `json:"openingHours,omitempty"`
 	// Fame grows with how well-known it is.
 	Fame int `json:"fame,omitempty"`
+	Details
+}
+
+// Details are what somebody noted about a place, if anybody did. See squares.Poi
+// for what the values mean.
+type Details struct {
+	// Names are the ones in other languages, by their two letters.
+	Names      map[string]string `json:"names,omitempty"`
+	Cuisine    []string          `json:"cuisine,omitempty"`
+	Vegetarian string            `json:"vegetarian,omitempty"`
+	Vegan      string            `json:"vegan,omitempty"`
+	Wheelchair string            `json:"wheelchair,omitempty"`
+	Fee        string            `json:"fee,omitempty"`
+	Charge     string            `json:"charge,omitempty"`
 }

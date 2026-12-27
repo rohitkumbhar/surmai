@@ -9,11 +9,13 @@ import type { Place, Trip } from '@src/types/trips';
 
 const explorePlaces = vi.fn();
 const listActivities = vi.fn();
+const listLodgings = vi.fn();
 const saveActivity = vi.fn();
 
 vi.mock('@src/lib/api', () => ({
   explorePlaces: (...args: unknown[]) => explorePlaces(...args),
   listActivities: (...args: unknown[]) => listActivities(...args),
+  listLodgings: (...args: unknown[]) => listLodgings(...args),
   saveActivity: (...args: unknown[]) => saveActivity(...args),
 }));
 
@@ -28,6 +30,8 @@ const {
   distanceInMeters,
   explorableDestinations,
   humanizeKind,
+  lodgingFromPlace,
+  otherName,
   MAX_RADIUS,
   MIN_RADIUS,
 } = await import('@src/components/trip/activities/explorer/explorerHelpers');
@@ -68,6 +72,23 @@ const trattoria: ExplorePlace = {
   longitude: 12.5,
 };
 
+const hotel: ExplorePlace = {
+  id: 'way/3',
+  name: 'Hotel Forum',
+  category: 'stays',
+  kind: 'hotel',
+  latitude: 41.893,
+  longitude: 12.488,
+  address: 'Via Tor de Conti 25, Roma',
+};
+const hotelLocation = {
+  id: 'way/3',
+  name: 'Hotel Forum',
+  latitude: 41.893,
+  longitude: 12.488,
+  address: 'Via Tor de Conti 25, Roma',
+};
+
 describe('explorer helpers', () => {
   it('measures distances on the earth', () => {
     // one degree of latitude is about 111 km
@@ -99,6 +120,15 @@ describe('explorer helpers', () => {
     expect(humanizeKind('')).toBe('');
   });
 
+  it('gives the name in the language of the app, unless it is the local one', () => {
+    const place = { ...colosseum, name: 'Colosseo', nameEn: 'Colosseum', names: { de: 'Kolosseum' } };
+    expect(otherName(place, 'de-DE')).toBe('Kolosseum');
+    expect(otherName(place, 'fr-FR')).toBe('Colosseum');
+    expect(otherName(trattoria, 'de-DE')).toBeUndefined();
+    const gate = { ...place, name: 'Brandenburger Tor', nameEn: 'Brandenburg Gate' };
+    expect(otherName({ ...gate, names: { de: gate.name } }, 'de-DE')).toBeUndefined();
+  });
+
   it('saves a place as a draft activity that shows on the trip map', () => {
     expect(activityFromPlace(colosseum, '2026-06-03T15:00:00', 'Unknown')).toEqual({
       name: 'Colosseum',
@@ -116,6 +146,29 @@ describe('explorer helpers', () => {
       },
     });
     expect(activityFromPlace(trattoria, trip.startDate, 'Unknown').address).toBe('Unknown');
+  });
+
+  it('starts a lodging from a place to stay, for all nights of a trip to one destination', () => {
+    expect(lodgingFromPlace(hotel, trip, rome)).toEqual({
+      type: 'hotel',
+      name: 'Hotel Forum',
+      address: 'Via Tor de Conti 25, Roma',
+      startDate: undefined,
+      endDate: undefined,
+      link: '',
+      metadata: { place: rome, location: hotelLocation },
+    });
+    // As the app has them: the first and the last moment of a day in this browser
+    const [startDate, endDate] = [new Date(2026, 5, 1), new Date(2026, 5, 5, 23, 59, 59)].map((d) => d.toISOString());
+    const onlyRome = { ...trip, startDate, endDate, destinations: [rome] };
+    const flat = { ...hotel, kind: 'apartment', address: undefined };
+    expect(lodgingFromPlace(flat, onlyRome, rome)).toMatchObject({
+      type: 'vacation_rental',
+      address: 'Rome',
+      startDate: '2026-06-01T15:00:00',
+      endDate: '2026-06-05T11:00:00',
+    });
+    expect(lodgingFromPlace(hotel, { ...onlyRome, endDate: startDate }, rome).endDate).toBeUndefined();
   });
 });
 
@@ -166,9 +219,10 @@ describe('useExplorerState', () => {
   beforeEach(() => {
     explorePlaces.mockReset().mockImplementation(async (_tripId: string, search: { categories: string[] }) => {
       const category = search.categories[0];
-      return { places: [colosseum, trattoria].filter((place) => place.category === category) };
+      return { places: [colosseum, trattoria, hotel].filter((place) => place.category === category) };
     });
     listActivities.mockReset().mockResolvedValue([]);
+    listLodgings.mockReset().mockResolvedValue([]);
     saveActivity.mockReset().mockResolvedValue({});
     showSaveErrorNotification.mockReset();
   });
@@ -296,6 +350,35 @@ describe('useExplorerState', () => {
     await waitFor(() => expect(result.current.addedIds.has('way/1')).toBe(true));
     // The map shows the activity's own pin for it
     expect(result.current.plannedAs.get('way/1')).toBe('a1');
+  });
+
+  it('looks for places to stay when asked, and has their nights filled in before they are saved', async () => {
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
+    await waitFor(() => expect(result.current.places).toHaveLength(2));
+    expect(result.current.categories).not.toContain('stays');
+
+    act(() => result.current.toggleCategory('stays'));
+    await waitFor(() => expect(result.current.places).toContainEqual(hotel));
+    await act(() => result.current.addPlace(hotel));
+    expect(result.current.newStay).toEqual(hotel);
+    expect(saveActivity).not.toHaveBeenCalled();
+    expect(result.current.addedIds.has('way/3')).toBe(false);
+
+    act(() => result.current.closeNewStay());
+    expect(result.current.newStay).toBeNull();
+  });
+
+  it('knows the lodgings of the trip, as long as they are at the same address', async () => {
+    const lodging = { id: 'l1', address: hotelLocation.address, metadata: { location: hotelLocation } };
+    listLodgings.mockResolvedValue([
+      lodging,
+      { id: 'l2', address: 'Elsewhere', metadata: { location: { ...hotelLocation, id: 'way/4' } } },
+    ]);
+    const { result } = renderHook(() => useExplorerState(trip, rome), { wrapper: withQueryClient() });
+
+    await waitFor(() => expect(result.current.plannedAs.get('way/3')).toBe('l1'));
+    expect(result.current.addedIds.has('way/3')).toBe(true);
+    expect(result.current.addedIds.has('way/4')).toBe(false);
   });
 
   it('reports a place that could not be saved', async () => {

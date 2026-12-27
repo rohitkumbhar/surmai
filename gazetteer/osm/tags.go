@@ -4,10 +4,15 @@ package osm
 import (
 	"gazetteer/squares"
 	"math/bits"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 )
+
+// Edition counts what is kept of a thing. Raise it when Poi keeps more, or
+// something else, so that Gazetteer makes its files again at the next start.
+const Edition = 2
 
 // Tags are the kinds of things that are kept. The list is generous: a kind that
 // is in the files can be offered by Surmai later without making them again.
@@ -23,6 +28,9 @@ var Tags = []string{
 	"amenity=theatre", "amenity=cinema", "amenity=arts_centre", "amenity=library", "amenity=planetarium",
 	"amenity=marketplace", "amenity=place_of_worship",
 	"amenity=restaurant", "amenity=cafe", "amenity=bar", "amenity=pub", "amenity=fast_food", "amenity=ice_cream",
+	// Not things to do, but where people sleep, and where they meet
+	"tourism=hotel", "tourism=hostel", "tourism=guest_house", "tourism=motel", "tourism=apartment",
+	"railway=station", "railway=halt", "amenity=bus_station", "amenity=ferry_terminal",
 }
 
 // Some kinds are mostly things nobody travels for: every parish church, and
@@ -41,6 +49,15 @@ var toEat = map[string]bool{
 	"amenity=restaurant": true, "amenity=cafe": true, "amenity=bar": true, "amenity=pub": true,
 	"amenity=fast_food": true, "amenity=ice_cream": true,
 }
+
+// Places to sleep, for which the languages say as little.
+var toSleep = map[string]bool{
+	"tourism=hotel": true, "tourism=hostel": true, "tourism=guest_house": true, "tourism=motel": true, "tourism=apartment": true,
+}
+
+// Languages are the ones names are kept in, besides the local one and English:
+// those of Surmai.
+var Languages = []string{"cs", "de", "es", "fr", "ja", "pt"}
 
 // Set is a set of tags to look for.
 type Set map[string]bool
@@ -76,8 +93,11 @@ func (set Set) ByKey() map[string][]string {
 
 // Longer than any real value. Anyone can write these.
 const (
-	maxName  = 200
-	maxField = 500
+	maxName   = 200
+	maxField  = 500
+	maxCharge = 100
+
+	maxCuisines = 4
 )
 
 // Poi makes a point of interest of an OpenStreetMap element from its tags. It
@@ -114,21 +134,77 @@ func (set Set) Poi(id string, lat, lon float64, tags map[string]string) (squares
 		Hours:   clean(tags["opening_hours"], maxField),
 		Phone:   clean(first(tags["phone"], tags["contact:phone"]), maxField),
 		Website: website(first(tags["website"], tags["contact:website"])),
+
+		Wheelchair: oneOf(tags["wheelchair"], "yes", "limited", "no"),
+	}
+	if tags["wheelchair"] == "designated" {
+		poi.Wheelchair = "yes"
+	}
+	if slices.ContainsFunc(kinds, func(kind string) bool { return toEat[kind] }) {
+		poi.Cuisine = cuisine(tags["cuisine"])
+		poi.Vegetarian = oneOf(tags["diet:vegetarian"], "yes", "only")
+		poi.Vegan = oneOf(tags["diet:vegan"], "yes", "only")
+	} else {
+		poi.Fee = oneOf(tags["fee"], "yes", "no", "donation")
+		if poi.Fee != "no" {
+			poi.Charge = clean(tags["charge"], maxCharge)
+		}
 	}
 	if english := clean(tags["name:en"], maxName); !strings.EqualFold(english, name) {
 		poi.NameEn = english
 	}
+	poi.Names = names(tags, first(poi.NameEn, poi.Name))
 	return poi, true
 }
+
+// names are the ones in Languages that are not what is shown without them.
+func names(tags map[string]string, otherwise string) map[string]string {
+	var found map[string]string
+	for _, language := range Languages {
+		name := clean(tags["name:"+language], maxName)
+		if name == "" || strings.EqualFold(name, otherwise) {
+			continue
+		}
+		if found == nil {
+			found = map[string]string{}
+		}
+		found[language] = name
+	}
+	return found
+}
+
+func oneOf(value string, known ...string) string {
+	if slices.Contains(known, value) {
+		return value
+	}
+	return ""
+}
+
+// cuisine reads a list such as "pizza;italian". The first ones say the most.
+func cuisine(value string) []string {
+	var found []string
+	for _, kind := range strings.Split(value, ";") {
+		kind = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(kind)), " ", "_")
+		if aCuisine.MatchString(kind) && !slices.Contains(found, kind) {
+			found = append(found, kind)
+		}
+		if len(found) == maxCuisines {
+			break
+		}
+	}
+	return found
+}
+
+var aCuisine = regexp.MustCompile(`^[a-z][a-z_-]{1,30}$`)
 
 // fame is how well-known something is, going by how many languages somebody
 // wrote its name in: the Eiffel Tower has about a hundred, and a museum only
 // its neighbours know has none. It grows with each doubling, so one more
-// translation rarely changes it. Somewhere to eat needs an entry of its own in
-// Wikipedia or Wikidata, not only its brand.
+// translation rarely changes it. Somewhere to eat or sleep needs an entry of its
+// own in Wikipedia or Wikidata, not only its brand.
 func fame(tags map[string]string, kinds []string, known bool) int {
-	onlyToEat := !slices.ContainsFunc(kinds, func(kind string) bool { return !toEat[kind] })
-	if onlyToEat && (!known || tags["brand"] != "" || tags["brand:wikidata"] != "") {
+	ordinary := !slices.ContainsFunc(kinds, func(kind string) bool { return !toEat[kind] && !toSleep[kind] })
+	if ordinary && (!known || tags["brand"] != "" || tags["brand:wikidata"] != "") {
 		return 0
 	}
 	languages := 0
@@ -148,7 +224,7 @@ func fame(tags map[string]string, kinds []string, known bool) int {
 func UsedKeys() []string {
 	return []string{
 		"name", "name:*", "wikidata", "wikipedia", "brand", "brand:wikidata", "memorial", "addr:housenumber", "addr:street", "addr:city",
-		"opening_hours", "phone", "contact:phone", "website", "contact:website",
+		"wheelchair", "cuisine", "diet:vegetarian", "diet:vegan", "fee", "charge", "opening_hours", "phone", "contact:phone", "website", "contact:website",
 	}
 }
 

@@ -1,5 +1,6 @@
-import { ActionIcon, Button, LoadingOverlay, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, LoadingOverlay, Modal, Tooltip } from '@mantine/core';
 import { IconCurrentLocation, IconMaximize, IconMinimize, IconSearch } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapContainer, ZoomControl } from 'react-leaflet';
@@ -8,8 +9,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { SurmaiTileLayer } from '@src/components/maps/SurmaiTileLayer.tsx';
+import { lodgingFromPlace } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
 import { POIMarkers } from '@src/components/trip/activities/explorer/POIMarkers.tsx';
 import { useExplorerState } from '@src/components/trip/activities/explorer/useExplorerState.ts';
+import { GenericLodgingForm } from '@src/components/trip/lodging/GenericLodgingForm.tsx';
 import { MyLocationMarker } from '@src/components/trip/map/MyLocationMarker.tsx';
 import { StopMarkers, TripEntryLayers } from '@src/components/trip/map/TripEntryLayers.tsx';
 import classes from '@src/components/trip/map/TripMap.module.css';
@@ -23,17 +26,23 @@ import { showErrorNotification } from '@src/lib/notifications.tsx';
 import type { LatLng } from '@src/components/trip/map/tripMapData.ts';
 import type { TripStop } from '@src/components/trip/map/tripStops.ts';
 import type { LocationProblem } from '@src/components/trip/map/useMyLocation.ts';
-import type { Trip } from '@src/types/trips.ts';
+import type { TravellerProfile, Trip } from '@src/types/trips.ts';
 
 const WHOLE_TRIP = 'all';
+
+const newLodging = (...from: Parameters<typeof lodgingFromPlace>) => {
+  const lodging = lodgingFromPlace(...from);
+  return { lodging, type: lodging.type };
+};
 
 /**
  * The trip on a map. As a whole it shows the route and the destinations. One
  * destination shows what is planned there and, where the explorer is on, things
  * to do around it that can be added to the trip.
  */
-export const TripMap = ({ trip }: { trip: Trip }) => {
+export const TripMap = ({ trip, tripTravellers }: { trip: Trip; tripTravellers?: TravellerProfile[] }) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { mapData, loading } = useTripMapData(trip.id);
   const { placesExplorerEnabled, offline, isMobile } = useSurmaiContext();
   const canExplore = !!placesExplorerEnabled && !!trip.canUpdate && !offline;
@@ -124,6 +133,27 @@ export const TripMap = ({ trip }: { trip: Trip }) => {
       data-selected={selection ? true : undefined}
     >
       <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ blur: 2 }} />
+
+      <Modal
+        opened={!!explorer.newStay}
+        fullScreen={isMobile}
+        size="xl"
+        title={t('add_lodging', 'Add Lodging')}
+        onClose={explorer.closeNewStay}
+      >
+        {explorer.newStay && open && (
+          <GenericLodgingForm
+            trip={trip}
+            {...newLodging(explorer.newStay, trip, open.destination)}
+            tripTravellers={tripTravellers}
+            onSuccess={() => {
+              void queryClient.invalidateQueries({ queryKey: ['listLodgings', trip.id] });
+              explorer.closeNewStay();
+            }}
+            onCancel={explorer.closeNewStay}
+          />
+        )}
+      </Modal>
 
       {canExplore && open && explorer.viewMoved && (
         <div className={classes.searchHere}>

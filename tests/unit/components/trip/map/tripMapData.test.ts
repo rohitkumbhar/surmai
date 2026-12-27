@@ -158,6 +158,23 @@ describe('buildTripMapData', () => {
     ]);
   });
 
+  it('pins an entry where its address is, for as long as it has that address', () => {
+    const paris = { name: 'Paris', latitude: '48.8566', longitude: '2.3522' };
+    const location = { id: 'way/1', name: 'Hôtel Regina', latitude: 48.864, longitude: 2.3323, address: 'Hôtel Regina, Paris' };
+    const data = buildTripMapData({
+      lodgings: [aLodging({ address: 'Hôtel Regina, Paris ', metadata: { place: paris, location } })],
+      activities: [
+        anActivity({ address: 'Somewhere else', metadata: { place: paris, location } }),
+        anActivity({ id: 'ac2', address: 'Hôtel Regina, Paris', metadata: { location } }),
+      ],
+    });
+    expect(data.markers.map((m) => [m.id, m.position, m.placeName])).toEqual([
+      ['lo1', [48.864, 2.3323], 'Hôtel Regina'],
+      ['ac1', [48.8566, 2.3522], 'Paris'],
+      ['ac2', [48.864, 2.3323], 'Hôtel Regina'],
+    ]);
+  });
+
   it('handles nothing loaded yet', () => {
     expect(buildTripMapData({})).toEqual({ markers: [], routes: [], unplaced: [] });
   });

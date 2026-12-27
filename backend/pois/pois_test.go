@@ -8,6 +8,7 @@ import (
 	"gazetteer/squares"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -193,6 +194,51 @@ func TestPlacesAreThereBeforeAnyoneExplores(t *testing.T) {
 	}
 }
 
+func TestDetailsAndOtherNames(t *testing.T) {
+	g := newGazetteer(t)
+	flore := cafe
+	flore.Cuisine, flore.Vegetarian, flore.Wheelchair = []string{"french", "coffee_shop"}, "yes", "limited"
+	tower := squares.Poi{Id: "way/5", Name: "Tour Eiffel", NameEn: "Eiffel Tower", Lat: 48.8584, Lon: 2.2945, Fee: "yes", Charge: "36 EUR",
+		Tags: []string{"tourism=attraction"}, Names: map[string]string{"de": "Eiffelturm", "ja": "エッフェル塔"}}
+	g.publish(t, "one", flore, tower, smallMuseum)
+	f := withGazetteer(t, g)
+	f.trip(t, now, "48.8566", "2.3522")
+	f.run(t, now)
+
+	found := map[string]explore.Details{}
+	for _, place := range f.search(t, now, paris("attractions", "food_drink")).Places {
+		found[place.Id] = place.Details
+	}
+	want := map[string]explore.Details{
+		"node/3": {Cuisine: []string{"french", "coffee_shop"}, Vegetarian: "yes", Wheelchair: "limited"},
+		"way/5":  {Fee: "yes", Charge: "36 EUR", Names: tower.Names},
+		"node/2": {},
+	}
+	if !reflect.DeepEqual(found, want) {
+		t.Errorf("details = %+v, want %+v", found, want)
+	}
+	for _, name := range []string{"eiffelturm", "エッフェル塔", "eiffel tower", "tour eiffel"} {
+		named := paris("attractions")
+		named.Name = name
+		if got := ids(f.search(t, now, named)); got != "way/5" {
+			t.Errorf("%s = %q", name, got)
+		}
+	}
+
+	// An update of Surmai compares names in another way, and forgets none
+	for _, statement := range []string{"UPDATE explorer_pois SET fold = name", "UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'"} {
+		if _, err := f.app.DB().NewQuery(statement).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.app.Store().Remove(pois.StoreKey)
+	named := paris("attractions")
+	named.Name = "eiffelturm"
+	if got := ids(f.search(t, now, named)); got != "way/5" {
+		t.Errorf("after an update = %q", got)
+	}
+}
+
 func TestSearchCanBeNarrowed(t *testing.T) {
 	g := newGazetteer(t)
 	park := squares.Poi{Id: "relation/9", Name: "Parc national", Lat: 48.86, Lon: 2.35, Tags: []string{"boundary=national_park", "leisure=nature_reserve"}}
@@ -256,7 +302,7 @@ func TestPlacesAreSortedAgainAfterAnUpdate(t *testing.T) {
 	g.takeAsked()
 
 	for _, statement := range []string{
-		"UPDATE explorer_pois SET kinds = 0",
+		"UPDATE explorer_pois SET kinds = 0, fold = 'before'",
 		"UPDATE explorer_meta SET value = 'before' WHERE key = 'kinds'",
 	} {
 		result, err := f.app.DB().NewQuery(statement).Execute()
@@ -272,6 +318,11 @@ func TestPlacesAreSortedAgainAfterAnUpdate(t *testing.T) {
 
 	if got := ids(f.search(t, now, paris("attractions", "food_drink"))); got != "relation/1 node/3" {
 		t.Errorf("found %q", got)
+	}
+	named := paris("food_drink")
+	named.Name = "cafe de"
+	if got := ids(f.search(t, now, named)); got != "node/3" {
+		t.Errorf("found %q by name", got)
 	}
 	if asked := g.takeAsked(); len(asked) != 0 {
 		t.Errorf("asked for %v, want nothing fetched again", asked)
@@ -382,6 +433,78 @@ func TestSourceThatDoesNotAnswer(t *testing.T) {
 	f.run(t, now.Add(48*time.Hour))
 	if got := f.search(t, now.Add(48*time.Hour), paris("attractions")); got.Preparing || len(got.Places) != 1 {
 		t.Errorf("result = %+v, want the places from before", got)
+	}
+}
+
+func TestRefresh(t *testing.T) {
+	g := newGazetteer(t)
+	hotel := squares.Poi{Id: "way/9", Name: "Hôtel Regina", Lat: 48.864, Lon: 2.3323, Tags: []string{"tourism=hotel"}}
+	g.publish(t, "one", louvre, hotel)
+	f := withGazetteer(t, g)
+	f.trip(t, now.Add(240*time.Hour), "48.8566", "2.3522")
+	f.run(t, now)
+
+	// As when a Surmai that knew no hotels had fetched the same files
+	for _, statement := range []string{
+		"DELETE FROM explorer_pois_area WHERE id IN (SELECT id FROM explorer_pois WHERE osm = 'way/9')",
+		"DELETE FROM explorer_pois WHERE osm = 'way/9'",
+	} {
+		if _, err := f.app.DB().NewQuery(statement).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.run(t, now.Add(25*time.Hour))
+	status, _ := pois.GetStatus(f.app)
+	if status.Places != 1 || status.Waiting != 0 || status.Checked != "2026-06-02T13:00:00Z" || status.Fetched != "2026-06-01T12:00:00Z" {
+		t.Errorf("status = %+v, want it checked a day later with nothing new", status)
+	}
+
+	later := now.Add(26 * time.Hour)
+	if err := pois.Refresh(f.app, later); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := pois.GetStatus(f.app); status.Waiting != 11 || status.Places != 1 {
+		t.Errorf("status = %+v, want all squares on their way and the places still there", status)
+	}
+	if got := f.search(t, later, paris("attractions")); got.Preparing || len(got.Places) != 1 {
+		t.Errorf("result = %+v, want the places in use meanwhile", got)
+	}
+	f.run(t, later)
+	status, _ = pois.GetStatus(f.app)
+	if status.Places != 2 || status.Waiting != 0 || status.Checked != "2026-06-02T14:00:00Z" || status.Fetched != "2026-06-02T14:00:00Z" {
+		t.Errorf("status = %+v, want everything fetched again", status)
+	}
+
+	// A Gazetteer that is down is reported, and costs no places
+	g.setBroken(true)
+	if err := pois.Refresh(f.app, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := pois.Run(f.app, at(later)); err == nil {
+		t.Error("a run without an answer reported no error")
+	}
+	if status, _ := pois.GetStatus(f.app); status.Places != 2 || !strings.Contains(status.Error, "503") || status.Checked != "2026-06-02T14:00:00Z" {
+		t.Errorf("status = %+v, want the reason and the places from before", status)
+	}
+}
+
+func TestStatusTellsThatTheIndexCannotBeRead(t *testing.T) {
+	g := newGazetteer(t)
+	g.publish(t, "one", louvre)
+	f := withGazetteer(t, g)
+	f.trip(t, now.Add(240*time.Hour), "48.8566", "2.3522")
+	f.run(t, now)
+
+	// Nothing has to be fetched, so only the index is asked for
+	g.setBroken(true)
+	f.run(t, now.Add(25*time.Hour))
+	if status, _ := pois.GetStatus(f.app); !strings.Contains(status.Error, "503") || status.Checked != "2026-06-01T12:00:00Z" {
+		t.Errorf("status = %+v, want the reason and the last time it answered", status)
+	}
+	g.setBroken(false)
+	f.run(t, now.Add(27*time.Hour))
+	if status, _ := pois.GetStatus(f.app); status.Error != "" || status.Checked != "2026-06-02T15:00:00Z" {
+		t.Errorf("status = %+v, want it to have recovered", status)
 	}
 }
 
@@ -573,7 +696,7 @@ func TestOverpassStillWorks(t *testing.T) {
 		t.Errorf("found %q, want the one place in the square", got)
 	}
 	if len(queries) != 1 || !strings.Contains(queries[0], "[bbox:48.5,2.0,49.0,2.5]") ||
-		!strings.Contains(queries[0], `nwr["name"]["tourism"~"^(aquarium|attraction|gallery|museum|theme_park|viewpoint|zoo)$"]`) {
+		!strings.Contains(queries[0], `nwr["name"]["tourism"~"^(apartment|aquarium|attraction|gallery|guest_house|hostel|hotel|motel|museum|theme_park|viewpoint|zoo)$"]`) {
 		t.Errorf("queries = %v", queries)
 	}
 
@@ -588,5 +711,15 @@ func TestOverpassStillWorks(t *testing.T) {
 	f.run(t, now.Add(31*24*time.Hour))
 	if !slices.ContainsFunc(queries, func(q string) bool { return strings.Contains(q, "[bbox:48.5,2.0,") }) {
 		t.Error("did not ask again after a month")
+	}
+
+	// Unless an update of Surmai asks for something else
+	if _, err := f.app.DB().NewQuery("UPDATE explorer_squares SET version = 'overpass-before'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	queries = nil
+	f.run(t, now.Add(33*24*time.Hour))
+	if !slices.ContainsFunc(queries, func(q string) bool { return strings.Contains(q, "[bbox:48.5,2.0,") }) {
+		t.Error("did not ask again after an update")
 	}
 }

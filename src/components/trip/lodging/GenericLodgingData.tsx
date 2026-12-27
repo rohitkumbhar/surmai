@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
@@ -43,6 +44,9 @@ export const GenericLodgingData = ({
   // @ts-expect-error Icon type
   const TypeIcon = typeIcons[lodging.type] || IconHome;
   const { user } = useCurrentUser();
+  const where = whereToFind(lodging);
+  // The address may be no more than the city
+  const city = lodging.metadata?.place?.name === lodging.address ? undefined : lodging.metadata?.place?.name;
 
   const attachments = tripAttachments?.filter((attachment) => {
     return lodging.attachmentReferences?.includes(attachment.id);
@@ -64,18 +68,12 @@ export const GenericLodgingData = ({
       meta={
         <>
           {lodging.address && (
-            <Anchor
-              href={getMapsLink(user, lodging.address)}
-              target="_blank"
-              rel="noopener noreferrer"
-              size="xs"
-              fw={600}
-            >
-              {lodging.address}
+            <Anchor href={getMapsLink(user, where.query)} target="_blank" rel="noopener noreferrer" size="xs" fw={600}>
+              {where.label}
             </Anchor>
           )}
-          {lodging.address && lodging.metadata?.place?.name && ' · '}
-          {lodging.metadata?.place?.name}
+          {lodging.address && city && ' · '}
+          {city}
         </>
       }
       when={formatSpan(lodging.startDate, lodging.endDate, user).when}

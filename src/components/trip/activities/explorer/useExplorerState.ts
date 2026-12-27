@@ -3,13 +3,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
+import { locationAt } from '@src/components/places/placeAddress.ts';
 import { CATEGORIES } from '@src/components/trip/activities/explorer/categories.ts';
-import { activityFromPlace, DEFAULT_RADIUS } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
-import { explorePlaces, listActivities, saveActivity } from '@src/lib/api';
+import { activityFromPlace, DEFAULT_RADIUS, isStay } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
+import { explorePlaces, listActivities, listLodgings, saveActivity } from '@src/lib/api';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 
 import type { ExploreArea, ExplorePlace, ExploreResult } from '@src/lib/api';
-import type { Activity, Place, Trip } from '@src/types/trips.ts';
+import type { Activity, Lodging, Place, Trip } from '@src/types/trips.ts';
 
 /** The place picked in the list, which the map then moves to, or on the map itself */
 export type Selection = { place: ExplorePlace; from: 'list' | 'map' };
@@ -40,7 +41,9 @@ export const useExplorerState = (
   const [area, setArea] = useState<ExploreArea | null>(around(destinationId));
   // The area the map shows after the user moved it, until they search it
   const [viewArea, setViewArea] = useState<ExploreArea | null>(null);
-  const [categories, setCategories] = useState<string[]>(CATEGORIES.map((category) => category.value));
+  const [categories, setCategories] = useState<string[]>(
+    CATEGORIES.filter((category) => !category.startsOff).map((category) => category.value)
+  );
   // Narrows the categories they belong to; none means all of a category
   const [kinds, setKinds] = useState<string[]>([]);
   const [nameInput, setNameInput] = useState('');
@@ -48,6 +51,8 @@ export const useExplorerState = (
   const [savingId, setSavingId] = useState<string | null>(null);
   const [addedHere, setAddedHere] = useState<Set<string>>(new Set());
   const [selection, setSelection] = useState<Selection | null>(null);
+  // A place to stay that is being added, which needs its nights first
+  const [newStay, setNewStay] = useState<ExplorePlace | null>(null);
 
   // Another destination starts a new search
   const [searchedId, setSearchedId] = useState(destinationId);
@@ -58,6 +63,7 @@ export const useExplorerState = (
     setName('');
     setNameInput('');
     setSelection(null);
+    setNewStay(null);
   }
 
   const offered = CATEGORIES.filter((category) => !placesExplorerHidden?.includes(category.value));
@@ -99,26 +105,29 @@ export const useExplorerState = (
     queryFn: () => listActivities(trip.id),
     enabled: !!area,
   });
-  const addedIds = useMemo(() => {
-    const ids = new Set(addedHere);
-    activities?.forEach((activity) => {
-      if (activity.metadata?.osmId) {
-        ids.add(String(activity.metadata.osmId));
+  const { data: lodgings } = useQuery<Lodging[]>({
+    queryKey: ['listLodgings', trip.id],
+    queryFn: () => listLodgings(trip.id),
+    enabled: !!area,
+  });
+
+  // The entry each of those is in the trip, whose own pin then stands for the place
+  const plannedAs = useMemo(() => {
+    const entries = new Map<string, string>();
+    activities?.forEach(({ id, metadata }) => {
+      if (metadata?.osmId) {
+        entries.set(String(metadata.osmId), id);
       }
     });
-    return ids;
-  }, [activities, addedHere]);
-
-  // The activity each of those is in the trip, whose own pin then stands for the place
-  const plannedAs = useMemo(
-    () =>
-      new Map(
-        (activities || [])
-          .filter((activity) => activity.metadata?.osmId)
-          .map((activity) => [String(activity.metadata!.osmId), activity.id])
-      ),
-    [activities]
-  );
+    lodgings?.forEach(({ id, address, metadata }) => {
+      const location = locationAt(address, metadata?.location);
+      if (location) {
+        entries.set(location.id, id);
+      }
+    });
+    return entries;
+  }, [activities, lodgings]);
+  const addedIds = useMemo(() => new Set([...addedHere, ...plannedAs.keys()]), [plannedAs, addedHere]);
 
   const toggleCategory = (key: string) => {
     setCategories((current) => (current.includes(key) ? current.filter((c) => c !== key) : [...current, key]));
@@ -153,6 +162,10 @@ export const useExplorerState = (
   };
 
   const addPlace = async (place: ExplorePlace) => {
+    if (isStay(place)) {
+      setNewStay(place);
+      return;
+    }
     setSavingId(place.id);
     try {
       await saveActivity(
@@ -197,6 +210,8 @@ export const useExplorerState = (
     plannedAs,
     savingId,
     addPlace,
+    newStay,
+    closeNewStay: () => setNewStay(null),
     // Gone when a search no longer finds it
     selection: selection && seen.has(selection.place.id) ? selection : null,
     select: (place: ExplorePlace, from: Selection['from']) => setSelection({ place, from }),

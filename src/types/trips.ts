@@ -20,6 +20,16 @@ export type Place = Entity & {
   timezone?: string;
 };
 
+/** Where exactly an entry is, kept in its metadata with the address it goes with */
+export type EntryLocation = {
+  /** The OpenStreetMap element, such as node/123 */
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  address: string;
+};
+
 export type Trip = Entity & {
   ownerId: string;
   name: string;
@@ -269,6 +279,7 @@ export type LodgingFormSchema = {
   endDate?: string;
   confirmationCode?: string;
   place?: Place;
+  location?: EntryLocation;
   link?: string;
   travellers?: string[];
   notes?: string;
@@ -309,6 +320,7 @@ export type ActivityFormSchema = {
   startDate?: string;
   endDate?: string;
   place?: Place;
+  location?: EntryLocation;
   link?: string;
   travellers?: string[];
 };

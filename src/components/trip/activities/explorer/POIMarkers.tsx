@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Marker, useMap } from 'react-leaflet';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
-import { categoryInfo, placeMarkerIcon } from '@src/components/trip/activities/explorer/categories.ts';
-import { humanizeKind } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
+import { placeMarkerIcon } from '@src/components/trip/activities/explorer/categories.ts';
+import { otherName } from '@src/components/trip/activities/explorer/explorerHelpers.ts';
 import { crowdedOut } from '@src/components/trip/activities/explorer/mapView.ts';
+import { PlaceDetails, PlaceKind } from '@src/components/trip/activities/explorer/PlaceDetails.tsx';
 import { MapPopup } from '@src/components/trip/map/MapPopup.tsx';
 import { useOpenPopup } from '@src/components/trip/map/useOpenPopup.ts';
 import { useZoom } from '@src/components/trip/map/useZoom.ts';
@@ -33,7 +34,7 @@ export const POIMarkers = ({
   onSelect: (place: ExplorePlace, from: Selection['from']) => void;
   onDeselect: (id: string) => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isMobile } = useSurmaiContext();
   const map = useMap();
   const markers = useRef(new Map<string, LeafletMarker>());
@@ -56,7 +57,7 @@ export const POIMarkers = ({
       {places.map((place) => {
         const isAdded = addedIds.has(place.id);
         const isSelected = selection?.place.id === place.id;
-        const info = categoryInfo(place.category);
+        const also = otherName(place, i18n.language);
         return (
           <Marker
             key={place.id}
@@ -83,13 +84,13 @@ export const POIMarkers = ({
                   <Text fw={700} size="sm" lh={1.3} pr={isMobile ? 12 : 0} component="div">
                     {place.name}
                   </Text>
-                  {place.nameEn && (
+                  {also && (
                     <Text size="xs" component="div">
-                      {place.nameEn}
+                      {also}
                     </Text>
                   )}
                   <Text size="xs" c="dimmed" component="div">
-                    {humanizeKind(place.kind) || t(info.labelKey, info.label)}
+                    <PlaceKind place={place} />
                   </Text>
                 </div>
                 {place.address && (
@@ -97,6 +98,7 @@ export const POIMarkers = ({
                     {place.address}
                   </Text>
                 )}
+                <PlaceDetails place={place} />
                 {place.openingHours && (
                   <Text size="xs" c="dimmed" lineClamp={isMobile ? 2 : undefined} component="div">
                     {place.openingHours}
