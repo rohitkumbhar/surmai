@@ -65,42 +65,47 @@ not to use it. A Gazetteer is the better choice.
 
 ## How places are kept
 
-- They are in `data.db` with everything else, so a restored backup has them. A place takes about 200 bytes: 50 km around
-  Paris has 45,000 of them and takes 10 MB, and all of Iceland takes a little over 1 MB.
+- They are in a file of their own, `explorer.db`, beside `data.db`. A place takes about 200 bytes: 50 km around Paris has
+  45,000 of them and takes 10 MB, and all of Iceland takes a little over 1 MB.
+- **They are not in backups**, neither those of PocketBase nor what Litestream replicates, since they can be fetched again
+  at any time. After a backup is restored to a new server, they arrive within minutes. The lodgings and activities of trips
+  do not depend on them.
 - Surmai asks the Gazetteer whether there is anything new once a day, when it starts, and when the settings are saved. It
   fetches only the squares that changed. The old places stay in use until the new ones have arrived.
-- **Refresh places** on the settings page asks right away, and fetches everything again even if it did not change. This
-  helps when Gazetteer was updated before Surmai: files with hotels that an older Surmai fetched count as up to date, but it
-  left the hotels out. Only a Gazetteer can be asked, not an Overpass server.
+- **Refresh places** on the settings page asks right away, and fetches everything again even if it did not change. Only a
+  Gazetteer can be asked, not an Overpass server.
+- A version of Surmai that keeps other kinds of places, or more about them, starts with an empty file and fetches
+  everything again. So does one that finds the file damaged. With an Overpass server this can take hours.
 - Places that no trip needs and nobody looks at are deleted after 30 days. Activities that were added to a trip stay.
 - When the source does not answer, Surmai tries again after a while, at least every hour.
 
 ### Looking at the data
 
 **Site Settings → Maps & explorer** says how many places there are, how many squares are on their way, when Surmai last
-asked for new places and last received some, and what went wrong if the source does not answer. The places themselves are not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be
-hundreds of thousands and they are searched by position.
+asked for new places and last received some, and what went wrong if the source does not answer. The places themselves are
+not in the PocketBase dashboard: they are in plain SQLite tables, not collections, because there can be hundreds of
+thousands and they are searched by position.
 
-| Table                | What it holds                                                            |
-| -------------------- | ------------------------------------------------------------------------ |
-| `explorer_pois`      | the places: name, position, tags, address, website, opening hours        |
-| `explorer_pois_area` | the index of their positions                                             |
-| `explorer_squares`   | the squares of the map: `ready`, `waiting`, or `uncovered` by the source |
-| `explorer_meta`      | the index of the Gazetteer, and when it was last looked at               |
+| Table       | What it holds                                                            |
+| ----------- | ------------------------------------------------------------------------ |
+| `pois`      | the places: name, position, tags, address, website, opening hours        |
+| `pois_area` | the index of their positions                                             |
+| `squares`   | the squares of the map: `ready`, `waiting`, or `uncovered` by the source |
+| `meta`      | the index of the Gazetteer, and when it was last looked at               |
 
-To look at them, copy the database out of the container, here `surmai_server`, and open the copy with `sqlite3`. The
-newest changes are in the `-wal` file, so take both. It is only there while Surmai runs:
+To look at them, copy the file out of the container, here `surmai_server`, and open the copy with `sqlite3`. The newest
+changes are in the `-wal` file, so take both. It is only there while Surmai runs:
 
 ```sh
-mkdir surmai-db
-docker cp surmai_server:/pb_data/data.db surmai-db/
-docker cp surmai_server:/pb_data/data.db-wal surmai-db/
+mkdir surmai-places
+docker cp surmai_server:/pb_data/explorer.db surmai-places/
+docker cp surmai_server:/pb_data/explorer.db-wal surmai-places/
 
-sqlite3 surmai-db/data.db "SELECT state, count(*) FROM explorer_squares GROUP BY state"
-sqlite3 surmai-db/data.db "SELECT name, tags FROM explorer_pois ORDER BY fame DESC LIMIT 20"
+sqlite3 surmai-places/explorer.db "SELECT state, count(*) FROM squares GROUP BY state"
+sqlite3 surmai-places/explorer.db "SELECT name, tags FROM pois ORDER BY fame DESC LIMIT 20"
 ```
 
-The copy has everything else in it too, such as accounts and trips, so delete it when you are done.
+To start over, stop Surmai and delete the file. It has nothing that cannot be fetched again.
 
 ## What leaves your server
 

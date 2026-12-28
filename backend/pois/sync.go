@@ -36,10 +36,6 @@ const (
 	SquaresPerHour = 300
 
 	longestPause = time.Hour
-
-	// bytesPerPlace is what a place takes up with its indexes, measured on
-	// real ones. Counting would read all of them.
-	bytesPerPlace = 210
 )
 
 // overpassGap is left between questions to an Overpass server. Public ones
@@ -48,14 +44,29 @@ var overpassGap = 2 * time.Second
 
 // Start lets runs begin by themselves: when a trip or the settings change, when
 // somebody explores a place that is not there yet, and every minute for what is
-// left.
+// left. When the places cannot be opened yet, that is tried again each minute:
+// giving up would leave people waiting for places until the next restart.
 func Start(app core.App) error {
+	app.Store().Set(startedKey, true)
+	err := app.Cron().Add("PlacesExplorerJob", "* * * * *", func() {
+		store, err := For(app)
+		if err != nil {
+			app.Logger().Error("Could not prepare the places of the explorer", "error", err)
+			return
+		}
+		store.wake()
+	})
+	if err != nil {
+		return err
+	}
 	store, err := For(app)
 	if err != nil {
 		return err
 	}
 	store.started.Store(true)
-	return app.Cron().Add("PlacesExplorerJob", "* * * * *", store.wake)
+	// After an update the file may be empty
+	go store.wake()
+	return nil
 }
 
 func tripChanged(e *core.RecordEvent) error {
@@ -132,7 +143,7 @@ func (s *Store) run(ctx context.Context, clock func() time.Time) error {
 	for {
 		now := clock()
 		var name, version string
-		err := s.app.DB().NewQuery("SELECT name, version FROM explorer_squares WHERE due > 0 AND due <= {:now} ORDER BY rank, due LIMIT 1").
+		err := s.db.NewQuery("SELECT name, version FROM squares WHERE due > 0 AND due <= {:now} ORDER BY rank, due LIMIT 1").
 			Bind(dbx.Params{"now": now.Unix()}).Row(&name, &version)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -156,7 +167,7 @@ func (s *Store) run(ctx context.Context, clock func() time.Time) error {
 			// The index is older than the files. Read it again before the next try.
 			note := s.indexNote()
 			note.Checked = time.Time{}
-			if err := s.saveIndexNote(s.app.DB(), note); err != nil {
+			if err := s.saveIndexNote(s.db, note); err != nil {
 				return err
 			}
 		}
@@ -179,7 +190,7 @@ func (s *Store) run(ctx context.Context, clock func() time.Time) error {
 // putOff has the square wait longer each time, so one that always fails does
 // not hold up the others.
 func (s *Store) putOff(name string, now time.Time) error {
-	_, err := s.app.DB().NewQuery(`UPDATE explorer_squares SET attempts = attempts + 1,
+	_, err := s.db.NewQuery(`UPDATE squares SET attempts = attempts + 1,
 		due = {:now} + min(3600, 10 << min(attempts, 9)) WHERE name = {:name}`).
 		Bind(dbx.Params{"now": now.Unix(), "name": name}).Execute()
 	return err
@@ -220,7 +231,7 @@ func (s *Store) answered() {
 // source changed, and once a day.
 func (s *Store) plan(from source, radius int, changed bool, now time.Time) error {
 	var planned int64
-	if stored, err := getMeta(s.app.DB(), "planned"); err != nil {
+	if stored, err := getMeta(s.db, "planned"); err != nil {
 		return err
 	} else if stored != nil {
 		planned, _ = strconv.ParseInt(string(stored), 10, 64)
@@ -234,8 +245,10 @@ func (s *Store) plan(from source, radius int, changed bool, now time.Time) error
 		s.replan.Store(true)
 		return err
 	}
-	return s.app.RunInTransaction(func(txApp core.App) error {
-		tx := txApp.DB()
+	err = s.db.Transactional(func(tx *dbx.Tx) error {
+		if err := setMeta(tx, "planned", strconv.AppendInt(nil, now.Unix(), 10)); err != nil {
+			return err
+		}
 		for square, rank := range needed {
 			if err := want(tx, from, square, rank, now); err != nil {
 				return err
@@ -243,16 +256,21 @@ func (s *Store) plan(from source, radius int, changed bool, now time.Time) error
 		}
 		old := dbx.Params{"old": now.Add(-keepUnused).Unix()}
 		for _, statement := range []string{
-			"DELETE FROM explorer_pois_area WHERE id IN (SELECT p.id FROM explorer_pois p JOIN explorer_squares q ON q.name = p.square WHERE q.used < {:old})",
-			"DELETE FROM explorer_pois WHERE square IN (SELECT name FROM explorer_squares WHERE used < {:old})",
-			"DELETE FROM explorer_squares WHERE used < {:old}",
+			"DELETE FROM pois_area WHERE id IN (SELECT p.id FROM pois p JOIN squares q ON q.name = p.square WHERE q.used < {:old})",
+			"DELETE FROM pois WHERE square IN (SELECT name FROM squares WHERE used < {:old})",
+			"DELETE FROM squares WHERE used < {:old}",
 		} {
 			if _, err := tx.NewQuery(statement).Bind(old).Execute(); err != nil {
 				return err
 			}
 		}
-		return setMeta(tx, "planned", strconv.AppendInt(nil, now.Unix(), 10))
+		return nil
 	})
+	if err != nil {
+		// The next run has to do it, and not the one tomorrow
+		s.replan.Store(true)
+	}
+	return err
 }
 
 // needed lists the squares around the destinations of trips that are not over,
@@ -305,7 +323,7 @@ type stored struct {
 
 func lookUp(db dbx.Builder, square squares.Square) (*stored, error) {
 	var found stored
-	err := db.NewQuery("SELECT state, version, due, rank, fetched, attempts, used FROM explorer_squares WHERE name = {:name}").
+	err := db.NewQuery("SELECT state, version, due, rank, fetched, attempts, used FROM squares WHERE name = {:name}").
 		Bind(dbx.Params{"name": square.Name()}).One(&found)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -321,7 +339,7 @@ func want(db dbx.Builder, from source, square squares.Square, rank int, now time
 		return err
 	}
 	if found == nil {
-		_, err := db.NewQuery("INSERT INTO explorer_squares (name, due, rank, used) VALUES ({:name}, {:now}, {:rank}, {:now})").
+		_, err := db.NewQuery("INSERT INTO squares (name, due, rank, used) VALUES ({:name}, {:now}, {:rank}, {:now})").
 			Bind(dbx.Params{"name": square.Name(), "now": now.Unix(), "rank": rank}).Execute()
 		return err
 	}
@@ -344,7 +362,7 @@ func want(db dbx.Builder, from source, square squares.Square, rank int, now time
 	if due == found.Due && int64(rank) >= found.Rank && now.Unix()-found.Used < 24*3600 {
 		return nil
 	}
-	_, err = db.NewQuery("UPDATE explorer_squares SET due = {:due}, rank = min(rank, {:rank}), used = {:now} WHERE name = {:name}").
+	_, err = db.NewQuery("UPDATE squares SET due = {:due}, rank = min(rank, {:rank}), used = {:now} WHERE name = {:name}").
 		Bind(dbx.Params{"due": due, "rank": rank, "now": now.Unix(), "name": square.Name()}).Execute()
 	return err
 }
@@ -385,14 +403,14 @@ func (s *Store) wantAround(from source, userId string, lat, lon, km float64, now
 	center := squares.At(lat, lon)
 	missing := false
 	for _, square := range squares.Within(lat, lon, km) {
-		found, err := lookUp(s.app.DB(), square)
+		found, err := lookUp(s.db, square)
 		if err != nil {
 			return false, false, err
 		}
 		if found == nil && cache.Count("explore-squares-"+userId, time.Hour) > SquaresPerHour {
 			return false, false, ErrTooMany
 		}
-		if err := want(s.app.DB(), from, square, 0, now); err != nil {
+		if err := want(s.db, from, square, 0, now); err != nil {
 			return false, false, err
 		}
 		if found == nil || found.State == "waiting" || found.Due > 0 {
@@ -434,7 +452,11 @@ func Search(app core.App, userId string, search explore.Search, now time.Time) (
 // fetched again, even what did not change there. What is there stays in use
 // until the new places have arrived.
 func Refresh(app core.App, now time.Time) error {
-	_, err := app.DB().NewQuery("UPDATE explorer_squares SET due = {:now}, attempts = 0").
+	store, err := For(app)
+	if err != nil {
+		return err
+	}
+	_, err = store.db.NewQuery("UPDATE squares SET due = {:now}, attempts = 0").
 		Bind(dbx.Params{"now": now.Unix()}).Execute()
 	if err != nil {
 		return err
@@ -449,7 +471,7 @@ type Status struct {
 	// Waiting are the squares that are still to be fetched, or fetched again.
 	Waiting int `json:"waiting"`
 	Places  int `json:"places"`
-	// Bytes is about how much of the database they take up.
+	// Bytes is how large the file with them is.
 	Bytes int64 `json:"bytes"`
 	// Updated is the date of the data of a Gazetteer, and Areas what it covers.
 	Updated string   `json:"updated,omitempty"`
@@ -469,7 +491,7 @@ func GetStatus(app core.App) (*Status, error) {
 	}
 	status := &Status{}
 	var fetched int64
-	err = store.app.DB().NewQuery("SELECT count(*), coalesce(sum(due > 0), 0), coalesce(max(fetched), 0) FROM explorer_squares").
+	err = store.db.NewQuery("SELECT count(*), coalesce(sum(due > 0), 0), coalesce(max(fetched), 0) FROM squares").
 		Row(&status.Squares, &status.Waiting, &fetched)
 	if err != nil {
 		return nil, err
@@ -477,10 +499,13 @@ func GetStatus(app core.App) (*Status, error) {
 	if fetched > 0 {
 		status.Fetched = time.Unix(fetched, 0).UTC().Format(time.RFC3339)
 	}
-	if err := store.app.DB().NewQuery("SELECT count(*) FROM explorer_pois").Row(&status.Places); err != nil {
+	if err := store.db.NewQuery("SELECT count(*) FROM pois").Row(&status.Places); err != nil {
 		return nil, err
 	}
-	status.Bytes = int64(status.Places) * bytesPerPlace
+	err = store.db.NewQuery("SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()").Row(&status.Bytes)
+	if err != nil {
+		return nil, err
+	}
 
 	config := settings.FetchPlacesExplorer(app)
 	fromGazetteer := config.Source == settings.GazetteerSource

@@ -133,9 +133,9 @@ func (s *Store) named(question explore.Question, words []string, destination exp
 	for _, side := range circleAround(destination.Latitude, destination.Longitude, km).sides() {
 		var found []match
 		// Names that begin with it, then those in which a word does, then the others
-		err := s.app.DB().NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.lat, p.lon, p.kinds, p.fame, ` + distance + ` AS far,
+		err := s.db.NewQuery(`SELECT p.osm, p.name, p.nameEn, p.address, p.lat, p.lon, p.kinds, p.fame, ` + distance + ` AS far,
 			CASE WHEN instr(p.fold, {:first}) = 1 THEN 0 WHEN instr(p.fold, ' ' || {:first}) > 0 THEN 1 ELSE 2 END AS place
-			FROM explorer_pois_area a JOIN explorer_pois p ON p.id = a.id
+			FROM pois_area a JOIN pois p ON p.id = a.id
 			WHERE ` + inCircle + ` AND p.kinds & {:kinds} != 0` + having.String() + `
 			ORDER BY place, p.fame DESC, far
 			LIMIT {:limit}`).Bind(params).Bind(side).All(&found)
