@@ -24,7 +24,7 @@ import { YearStrip } from '@src/components/home/YearStrip.tsx';
 import { Header } from '@src/components/nav/Header.tsx';
 import { ImportTripAction } from '@src/components/trip/ImportTripAction.tsx';
 import { nextEvent, tripTodos } from '@src/lib/agenda.ts';
-import { getMyTravellerProfile, listInvitations, listTripTravellerProfiles } from '@src/lib/api';
+import { getMyTravellerProfile, listInvitations, tripTravellersQuery } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { useTripPhaseLabel } from '@src/lib/hooks/useTripPhaseLabel.ts';
 import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
@@ -97,8 +97,7 @@ export const MyTrips = () => {
   const nextTripLoaded =
     !!nextTripEntries?.transportations && !!nextTripEntries.lodgings && !!nextTripEntries.activities;
   const { data: nextTripTravellers } = useQuery<TravellerProfile[]>({
-    queryKey: ['listTripTravellerProfiles', nextTrip?.id],
-    queryFn: () => listTripTravellerProfiles(nextTrip?.travellers || []),
+    ...tripTravellersQuery(nextTrip?.id, nextTrip?.travellers),
     enabled: !!nextTrip && (nextTrip.travellers?.length || 0) > 0,
   });
 

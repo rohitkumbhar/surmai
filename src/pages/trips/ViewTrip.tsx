@@ -26,7 +26,7 @@ import {
   listExpenses,
   listLodgings,
   listTransportations,
-  listTripTravellerProfiles,
+  tripTravellersQuery,
 } from '@src/lib/api';
 import { usePageTitle } from '@src/lib/hooks/usePageTitle.ts';
 import { useShortcuts } from '@src/lib/hooks/useShortcuts.ts';
@@ -110,8 +110,7 @@ export const ViewTrip = () => {
   }, [expenses, currency]);
 
   const { data: tripTravellers = [] } = useQuery<TravellerProfile[]>({
-    queryKey: ['listTripTravellerProfiles', tripId],
-    queryFn: () => listTripTravellerProfiles(trip?.travellers || []),
+    ...tripTravellersQuery(tripId, trip?.travellers),
     enabled: !!trip,
   });
 

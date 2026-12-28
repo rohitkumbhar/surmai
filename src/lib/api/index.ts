@@ -172,6 +172,7 @@ export {
   upsertMyTravellerProfile,
   listTravellerProfiles,
   listTripTravellerProfiles,
+  tripTravellersQuery,
   updateTravellerProfile,
   deleteTravellerProfile,
   removeTravellerManager,
