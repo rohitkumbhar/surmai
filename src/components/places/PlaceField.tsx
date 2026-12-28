@@ -39,6 +39,8 @@ export type PlaceFieldProps = {
   label: string;
   description: string;
   error?: ReactNode;
+  /** Whether the field has to be filled in. It does unless said otherwise. */
+  required?: boolean;
 };
 
 /**
@@ -60,6 +62,7 @@ export const PlaceField = ({
   label,
   description,
   error,
+  required = true,
 }: PlaceFieldProps & {
   /** Whether to suggest nothing but places to sleep */
   stays?: boolean;
@@ -143,7 +146,7 @@ export const PlaceField = ({
           label={label}
           description={description}
           placeholder={canSuggest ? searchPlaceholder : placeholder}
-          required
+          required={required}
           error={error}
           value={value}
           onChange={(event) => {
