@@ -68,9 +68,24 @@ export const isAtStop = (stops: TripStop[], marker: TripMapMarker): boolean =>
   stops.some((stop) => distanceTo(stop, marker.position) <= (marker.role === 'place' ? NEAR : NEAR_AIRPORT));
 
 /**
+ * When there is first something planned at each stop, as far as that agrees
+ * with their order. A city that is visited twice has the same plans both times,
+ * so the second visit needs something after the stop before it.
+ */
+const reachedAt = (stops: TripStop[]): (string | undefined)[] => {
+  let since = '';
+  return stops.map(({ entries }) => {
+    const reached = entries.find((entry) => entry.startTime && entry.startTime > since)?.startTime;
+    since = reached || since;
+    return reached;
+  });
+};
+
+/**
  * The journeys and destinations in the order they are traveled. Destinations
  * keep the order they have in the trip, and the journey that arrives at one goes
- * before it.
+ * before it. Where nothing arrives, as on a road trip, what is planned there says
+ * whether a journey comes later.
  */
 export const buildRoute = (stops: TripStop[], markers: TripMapMarker[]): RouteItem[] => {
   const journeys = new Map<string, { entry: TripMapEntry; from?: LatLng; to?: LatLng }>();
@@ -88,24 +103,47 @@ export const buildRoute = (stops: TripStop[], markers: TripMapMarker[]): RouteIt
     }
   };
   const isNear = (stop: TripStop, position?: LatLng) => !!position && distanceTo(stop, position) <= NEAR_AIRPORT;
+  const isAtAny = (position?: LatLng) => stops.some((stop) => isNear(stop, position));
+  const reached = reachedAt(stops);
 
   const inOrder = [...journeys.values()].sort((a, b) =>
     (a.entry.startTime || '').localeCompare(b.entry.startTime || '')
   );
-  for (const { entry, from, to } of inOrder) {
+  inOrder.forEach(({ entry, from, to }, position) => {
+    const isLater = (index: number) => !!reached[index] && reached[index] >= (entry.startTime || '');
     // A ride within a city does not arrive there
     const arrivesAt = stops.findIndex((stop, index) => index >= next && isNear(stop, to) && !isNear(stop, from));
+    // An airport can be nearer to a later stop than to the one people go to first
+    const firstLater = stops.findIndex((_, index) => index >= next && index < arrivesAt && isLater(index));
     if (arrivesAt >= 0) {
-      goOnTo(arrivesAt);
-    } else if (stops[next] && isNear(stops[next], from)) {
-      // It leaves from a destination nothing was booked to get to
-      goOnTo(next + 1);
+      goOnTo(firstLater >= 0 ? firstLater : arrivesAt);
+    } else {
+      const later = inOrder.slice(position + 1);
+      const leaves = !!from && !!to && isAtAny(from) && !isAtAny(to);
+      const isWayHome = leaves && !later.some((journey) => isAtAny(journey.from) || isAtAny(journey.to));
+      // The stops that were reached some other way before this journey
+      let visited = next;
+      for (let index = next; index < stops.length; index++) {
+        const stop = stops[index];
+        if (isLater(index) || later.some((journey) => isNear(stop, journey.to))) {
+          break;
+        }
+        // Nothing is planned at some, and those at the other end come after it
+        if (reached[index] || (isWayHome && distanceTo(stop, from) <= distanceTo(stop, to))) {
+          visited = index + 1;
+        }
+      }
+      goOnTo(visited);
+      if (stops[next] && isNear(stops[next], from)) {
+        // It leaves from a destination nothing was booked to get to
+        goOnTo(next + 1);
+      }
     }
     route.push({ type: 'journey', journey: entry });
-    if (arrivesAt >= 0) {
+    if (arrivesAt >= 0 && firstLater < 0) {
       goOnTo(arrivesAt + 1);
     }
-  }
+  });
   goOnTo(stops.length);
   return route;
 };

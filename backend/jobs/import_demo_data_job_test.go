@@ -177,6 +177,36 @@ func TestImportDemoDataKeepsTripsAroundToday(t *testing.T) {
 			}
 		}
 	}
+	// The two past trips have a journal, by the demo user and by a friend. Its
+	// notes are on days of the trip, and none is about a day to come.
+	journals := map[string]int{}
+	authors := map[string]bool{}
+	demoUser, err := app.FindAuthRecordByEmail("users", "demo@surmai.app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes, err := app.FindAllRecords("trip_journal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range notes {
+		trip, err := app.FindRecordById("trips", note.GetString("trip"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		day := note.GetDateTime("day").Time()
+		if day.Before(trip.GetDateTime("startDay").Time()) || day.After(trip.GetDateTime("endDay").Time()) || !day.Before(today) {
+			t.Errorf("a note on %q is about %s", trip.GetString("name"), day)
+		}
+		journals[trip.GetString("name")]++
+		authors[note.GetString("authorName")] = true
+		if mine := note.GetString("author") == demoUser.Id; mine != (note.GetString("authorName") == demoUser.GetString("name")) {
+			t.Errorf("the note by %q belongs to %q", note.GetString("authorName"), note.GetString("author"))
+		}
+	}
+	if len(journals) != 2 || len(authors) != 2 {
+		t.Errorf("journals = %v by %v, want two trips and two authors", journals, authors)
+	}
 	if past != 2 || upcoming != 2 {
 		t.Errorf("got %d past and %d upcoming trips, want 2 and 2", past, upcoming)
 	}

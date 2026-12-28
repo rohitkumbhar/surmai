@@ -215,9 +215,34 @@ func (job *ImportDemoDataJob) importDemoTrip(path string, ownerId string, starts
 		return
 	}
 
+	if err := signJournalNotes(pbApp, tripId, ownerId); err != nil {
+		logger.Error("Could not sign the demo trip's journal", "path", path, "error", err)
+	}
+
 	if err := shiftTripDates(pbApp, tripId, startsInDays, now); err != nil {
 		logger.Error("Could not move the demo trip's dates", "path", path, "error", err)
 	}
+}
+
+// signJournalNotes makes the notes written in the demo user's name theirs, as if
+// they had written them here. An import leaves notes without an account.
+func signJournalNotes(app core.App, tripId string, userId string) error {
+	user, err := app.FindRecordById("users", userId)
+	if err != nil {
+		return err
+	}
+	notes, err := app.FindAllRecords("trip_journal",
+		dbx.HashExp{"trip": tripId, "authorName": user.GetString("name")})
+	if err != nil {
+		return err
+	}
+	for _, note := range notes {
+		note.Set("author", userId)
+		if err := app.Save(note); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // shiftTripDates moves a trip and everything on it by whole days, so that it

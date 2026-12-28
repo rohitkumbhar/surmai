@@ -124,6 +124,110 @@ describe('buildRoute', () => {
     ).toEqual(['in', 'Paris', 'taxi', 'down', 'Lyon', 'up', 'Paris']);
   });
 
+  describe('on a road trip', () => {
+    const KEF: LatLng = [63.985, -22.6056];
+    const VIK: LatLng = [63.4186, -19.006];
+    const HOFN: LatLng = [64.2539, -15.2121];
+    const iceland = [place('Reykjavík', [64.1355, -21.8954]), place('Vík', VIK), place('Höfn', HOFN)];
+    const flights = [
+      ...journey('out', '2027-05-07T16:10', JFK, KEF),
+      ...journey('home', '2027-05-16T16:40', KEF, JFK),
+    ];
+
+    it('puts the flight home after the stops people stay at', () => {
+      const stays = [
+        stay('cabin', VIK, '2027-05-09T15:00', '2027-05-11T11:00'),
+        stay('guesthouse', HOFN, '2027-05-11T15:00', '2027-05-12T11:00'),
+      ];
+      expect(routeOf(iceland, [...flights, ...stays])).toEqual(['out', 'Reykjavík', 'Vík', 'Höfn', 'home']);
+    });
+
+    it('puts the way home last before anything is planned, also with a connection', () => {
+      const LHR: LatLng = [51.47, -0.4543];
+      expect(routeOf(iceland, flights)).toEqual(['out', 'Reykjavík', 'Vík', 'Höfn', 'home']);
+      expect(
+        routeOf(iceland, [
+          ...journey('out', '2027-05-07', JFK, KEF),
+          ...journey('first', '2027-05-16', KEF, LHR),
+          ...journey('second', '2027-05-17', LHR, JFK),
+        ])
+      ).toEqual(['out', 'Reykjavík', 'Vík', 'Höfn', 'first', 'second']);
+    });
+
+    it('goes to the first stop from an airport that is nearer to the second', () => {
+      const KIX: LatLng = [34.4347, 135.244];
+      const kyoto: LatLng = [35.0211, 135.7538];
+      const nara: LatLng = [34.6851, 135.8049];
+      expect(
+        routeOf(
+          [place('Kyoto', kyoto), place('Nara', nara)],
+          [
+            ...journey('out', '2027-05-01T13:35', JFK, KIX),
+            ...journey('home', '2027-05-09T18:20', KIX, JFK),
+            stay('ryokan', kyoto, '2027-05-02T15:00', '2027-05-08T11:00'),
+            marker('deer', nara, { startTime: '2027-05-06T10:00' }),
+          ]
+        )
+      ).toEqual(['out', 'Kyoto', 'Nara', 'home']);
+    });
+
+    it('leaves what comes after a journey behind it', () => {
+      // Stayed at later
+      expect(
+        routeOf(
+          [paris, lisbon],
+          [
+            ...journey('in', '2027-05-01', JFK, CDG),
+            ...journey('to Madrid', '2027-05-08', CDG, [40.4719, -3.5626]),
+            stay('hotel', LISBON, '2027-05-10', '2027-05-12'),
+          ]
+        )
+      ).toEqual(['in', 'Paris', 'to Madrid', 'Lisbon']);
+      // Nothing planned, and near where the flight home lands
+      expect(routeOf([...iceland, place('Boston', [42.36, -71.06])], flights)).toEqual([
+        'out',
+        'Reykjavík',
+        'Vík',
+        'Höfn',
+        'home',
+        'Boston',
+      ]);
+    });
+
+    it('does not take the first stay in a city for the second visit', () => {
+      const GENEVA: LatLng = [46.2381, 6.109];
+      const stays = [
+        stay('marais', PARIS, '2027-05-01', '2027-05-03'),
+        stay('presquile', LYON, '2027-05-03', '2027-05-07'),
+      ];
+      expect(
+        routeOf(
+          [paris, lyon, paris],
+          [
+            ...journey('in', '2027-05-01', JFK, CDG),
+            ...journey('there', '2027-05-04', LYON, GENEVA),
+            ...journey('back', '2027-05-05', GENEVA, LYON),
+            ...journey('home', '2027-05-09', CDG, JFK),
+            ...stays,
+          ]
+        )
+      ).toEqual(['in', 'Paris', 'Lyon', 'there', 'back', 'Paris', 'home']);
+    });
+
+    it('waits for the journey that gets there, also with a hotel from the night before', () => {
+      expect(
+        routeOf(
+          [paris],
+          [
+            ...journey('one', '2027-05-04T01:00', JFK, [51.47, -0.4543]),
+            ...journey('two', '2027-05-04T09:00', [51.47, -0.4543], CDG),
+            stay('hotel', PARIS, '2027-05-03T15:00', '2027-05-06T11:00'),
+          ]
+        )
+      ).toEqual(['one', 'two', 'Paris']);
+    });
+  });
+
   it('lists destinations without journeys, and journeys without a known end', () => {
     expect(routeOf([paris, lisbon], [])).toEqual(['Paris', 'Lisbon']);
     expect(routeOf([], journey('flight', '2027-05-01', JFK))).toEqual(['flight']);
