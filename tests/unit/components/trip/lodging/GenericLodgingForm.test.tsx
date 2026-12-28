@@ -180,7 +180,7 @@ describe('GenericLodgingForm', () => {
 
       expect(api.suggestPlaces).toHaveBeenCalledExactlyOnceWith(
         'trip-1',
-        expect.objectContaining({ text: 'regi', stays: true })
+        expect.objectContaining({ text: 'regi', only: 'stays' })
       );
       expect(nameField()).toHaveValue('Hôtel Regina');
       expect(addressField()).toHaveValue('2 Place des Pyramides, Paris');

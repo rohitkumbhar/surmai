@@ -7,7 +7,7 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import classes from '@src/components/places/PlaceField.module.css';
 import { suggestPlaces } from '@src/lib/api';
 
-import type { PlaceSuggestion } from '@src/lib/api';
+import type { PlacesOnly, PlaceSuggestion } from '@src/lib/api';
 import type { Place, Trip } from '@src/types/trips.ts';
 import type { ReactNode } from 'react';
 
@@ -41,6 +41,9 @@ export type PlaceFieldProps = {
   error?: ReactNode;
   /** Whether the field has to be filled in. It does unless said otherwise. */
   required?: boolean;
+  /** Suggests nothing but places to sleep, or nothing but stations */
+  only?: PlacesOnly;
+  'data-testid'?: string;
 };
 
 /**
@@ -51,7 +54,7 @@ export type PlaceFieldProps = {
 export const PlaceField = ({
   trip,
   destinationId,
-  stays = false,
+  only,
   textOf,
   defaultValue,
   onChange,
@@ -63,9 +66,8 @@ export const PlaceField = ({
   description,
   error,
   required = true,
+  'data-testid': testId,
 }: PlaceFieldProps & {
-  /** Whether to suggest nothing but places to sleep */
-  stays?: boolean;
   /** What to write in the field for a place that is picked */
   textOf: (picked: Picked) => string;
   /** After onChange with the text of the place */
@@ -98,7 +100,7 @@ export const PlaceField = ({
     let timer: ReturnType<typeof setTimeout>;
     const ask = async () => {
       try {
-        const found = await suggestPlaces(trip.id, { text: typed, destinationId, stays });
+        const found = await suggestPlaces(trip.id, { text: typed, destinationId, only });
         if (stopped) {
           return;
         }
@@ -122,7 +124,7 @@ export const PlaceField = ({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [canSuggest, typed, trip.id, destinationId, stays, openDropdown, resetSelectedOption]);
+  }, [canSuggest, typed, trip.id, destinationId, only, openDropdown, resetSelectedOption]);
 
   const destinationOf = (place: PlaceSuggestion) => trip.destinations?.find((d) => d.id === place.destinationId);
 
@@ -143,6 +145,7 @@ export const PlaceField = ({
       <Combobox.Target>
         <TextInput
           name={name}
+          data-testid={testId}
           label={label}
           description={description}
           placeholder={canSuggest ? searchPlaceholder : placeholder}

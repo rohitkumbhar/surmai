@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { AddressField } from '@src/components/places/AddressField.tsx';
+import { locationAt } from '@src/components/places/placeAddress.ts';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
@@ -21,6 +23,7 @@ import type { SaveEntityPayload } from '@src/lib/api';
 import type {
   Attachment,
   Expense,
+  Place,
   Transportation,
   TransportationFormSchema,
   TravellerProfile,
@@ -67,6 +70,8 @@ export const GenericTransportationModeForm = ({
       currencyCode: expense?.cost?.currency || user?.currencyCode || 'USD',
       originAddress: transportation?.metadata?.originAddress || '',
       destinationAddress: transportation?.metadata?.destinationAddress || '',
+      originLocation: transportation?.metadata?.originLocation,
+      destinationLocation: transportation?.metadata?.destinationLocation,
       link: transportation?.link,
       travellers: transportation?.travellers || [],
       bookedBy: transportation?.bookedBy,
@@ -120,6 +125,8 @@ export const GenericTransportationModeForm = ({
             destination: values.destination,
             originAddress: values.originAddress,
             destinationAddress: values.destinationAddress,
+            originLocation: locationAt(values.originAddress, values.originLocation),
+            destinationLocation: locationAt(values.destinationAddress, values.destinationLocation),
             notes: values.notes?.trim(),
           },
         },
@@ -132,6 +139,40 @@ export const GenericTransportationModeForm = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  // Where a train, bus or ferry leaves or arrives can be found by name. A car goes from any address.
+  const addressField = (end: 'origin' | 'destination', description: string) => {
+    const name = `${end}Address` as const;
+    const props = { name, label: t('address', 'Address'), description, 'data-testid': name };
+    if (transportationType === 'car') {
+      return (
+        <TextInput
+          {...props}
+          placeholder={t('station_address_placeholder', 'Station, stop or port')}
+          required
+          key={form.key(name)}
+          {...form.getInputProps(name)}
+        />
+      );
+    }
+    return (
+      <AddressField
+        {...props}
+        trip={trip}
+        only="stations"
+        destinationId={(form.getValues()[end] as unknown as Place | undefined)?.id}
+        location={form.getValues()[`${end}Location`]}
+        key={form.key(name)}
+        {...form.getInputProps(name)}
+        onPick={({ location, destination }) => {
+          form.setFieldValue(`${end}Location`, location);
+          if (!form.getValues()[end] && destination) {
+            form.setFieldValue(end, destination as never);
+          }
+        }}
+      />
+    );
   };
 
   return (
@@ -149,16 +190,7 @@ export const GenericTransportationModeForm = ({
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <TextInput
-            name={'originAddress'}
-            label={t('address', 'Address')}
-            data-testid={'originAddress'}
-            description={t('origin_address', 'Address of the car port, bus station etc.')}
-            placeholder={t('station_address_placeholder', 'Station, stop or port')}
-            required
-            key={form.key('originAddress')}
-            {...form.getInputProps('originAddress')}
-          />
+          {addressField('origin', t('origin_address', 'Address of the car port, bus station etc.'))}
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 6 }}>
@@ -174,16 +206,7 @@ export const GenericTransportationModeForm = ({
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <TextInput
-            name={'destinationAddress'}
-            label={t('address', 'Address')}
-            data-testid={'destinationAddress'}
-            description={t('destination_address', 'Address of the car port, bus station etc.')}
-            placeholder={t('station_address_placeholder', 'Station, stop or port')}
-            required
-            key={form.key('destinationAddress')}
-            {...form.getInputProps('destinationAddress')}
-          />
+          {addressField('destination', t('destination_address', 'Address of the car port, bus station etc.'))}
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <DateTimePicker

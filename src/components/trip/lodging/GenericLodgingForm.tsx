@@ -131,7 +131,7 @@ export const GenericLodgingForm = ({
           <PlaceField
             trip={trip}
             destinationId={form.getValues().place?.id}
-            stays
+            only="stays"
             name={'name'}
             label={t('lodging_name', 'Name')}
             description={t('lodging_name_desc', 'Name of the hotel, residence etc')}
@@ -166,7 +166,7 @@ export const GenericLodgingForm = ({
             trip={trip}
             destinationId={form.getValues().place?.id}
             location={form.getValues().location}
-            stays
+            only="stays"
             label={t('lodging_address', 'Address')}
             description={t('lodging_address_desc', 'Address of the hotel, residence etc')}
             key={form.key('address')}

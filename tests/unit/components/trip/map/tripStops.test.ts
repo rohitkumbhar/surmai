@@ -78,6 +78,18 @@ describe('buildTripStops', () => {
   });
 });
 
+describe('stations', () => {
+  it('belong to their city like its airport, so the route goes the same way', () => {
+    const gareDeLyon: LatLng = [48.8443, 2.3737];
+    const partDieu: LatLng = [45.7606, 4.8599];
+    const markers = [
+      ...journey('train', '2027-05-03T10:00:00', gareDeLyon, partDieu),
+      ...journey('flight', '2027-05-05T10:00:00', LYON, LISBON),
+    ];
+    expect(routeOf([paris, lyon, lisbon], markers)).toEqual(['Paris', 'train', 'Lyon', 'flight', 'Lisbon']);
+  });
+});
+
 describe('buildRoute', () => {
   it('puts the journey that arrives at a destination before it', () => {
     expect(

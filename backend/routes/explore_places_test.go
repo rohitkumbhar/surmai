@@ -290,6 +290,10 @@ func TestSearchPlacesByName(t *testing.T) {
 	if got := strings.TrimSpace(testutil.Body(t, f.client.Request(http.MethodPost, url, `{"text":""}`, f.owner))); got != `{"places":[],"preparing":false}` {
 		t.Errorf("answer to nothing = %s", got)
 	}
+	// The same hotel is no station
+	if got := strings.TrimSpace(testutil.Body(t, f.client.Request(http.MethodPost, url, `{"text":"hotel reg","stations":true}`, f.owner))); got != `{"places":[],"preparing":false}` {
+		t.Errorf("stations = %s, want none", got)
+	}
 	if code := f.client.Request(http.MethodPost, url, `{"text":5}`, f.owner).Code; code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", code)
 	}

@@ -217,6 +217,7 @@ export {
   type ExplorePoint,
   type ExploreResult,
   type PlacesExplorerStatus,
+  type PlacesOnly,
   type PlaceSuggestion,
   type ExploreSearch,
 } from '@src/lib/api/pocketbase/explore.ts';

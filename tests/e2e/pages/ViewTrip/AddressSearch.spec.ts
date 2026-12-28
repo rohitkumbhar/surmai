@@ -76,6 +76,45 @@ test.describe('Finding an address by name', () => {
     await expect(page.getByRole('textbox', { name: 'Destination' })).toHaveValue('Paris');
   });
 
+  test('finds the station a train leaves from, and puts its pin there', async ({ page, user, createTrip, signIn }) => {
+    const lyon = { id: 'pl-lyon', name: 'Lyon', countryName: 'France', latitude: '45.764', longitude: '4.8357' };
+    const trip = await createTrip({ name: 'A train to Lyon', ...dates, destinations: [paris, lyon] });
+    await signIn(page, user);
+    const viewTripPage = new ViewTripPage(page);
+    await viewTripPage.goto(trip.id);
+    await viewTripPage.openAccordionSection('Transportation');
+    await viewTripPage.addButton('Train').click();
+
+    // Only stations: the hotel and the museum are not where a train leaves
+    const from = page.getByTestId('originAddress');
+    await from.pressSequentially('louvre');
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await from.fill('');
+    await from.pressSequentially('gare de');
+    await page.getByRole('option', { name: 'Gare de Lyon' }).click();
+    await expect(from).toHaveValue('Gare de Lyon, Paris');
+    await expect(page.getByRole('textbox', { name: 'From' })).toHaveValue('Paris');
+
+    await page.getByRole('textbox', { name: 'To' }).click();
+    await page.getByRole('option', { name: /^Lyon/ }).click();
+    await page.getByTestId('destinationAddress').fill('Part-Dieu');
+    await viewTripPage.selectDatePickerValue('departure-time', arrival);
+    await viewTripPage.selectDatePickerValue('arrival-time', arrival);
+    await page.getByRole('textbox', { name: 'Provider' }).fill('SNCF');
+    const saved = page.waitForResponse((response) => response.url().endsWith('/save-transportation'));
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const { origin, metadata } = await (await saved).json();
+    expect(origin).toBe('Paris');
+    expect(metadata).toMatchObject({
+      origin: { id: 'pl-paris' },
+      originAddress: 'Gare de Lyon, Paris',
+      originLocation: { id: 'node/1006', name: 'Gare de Lyon', latitude: 48.8443, longitude: 2.3737 },
+      destinationAddress: 'Part-Dieu',
+    });
+    expect(metadata.destinationLocation).toBeUndefined();
+    await expect(page.getByRole('article')).toContainText('Gare de Lyon, Paris → Part-Dieu');
+  });
+
   test('fills in where a tour starts, and keeps its name', async ({ page, user, createTrip, signIn }) => {
     const trip = await createTrip({
       name: 'A tour from Paris',
