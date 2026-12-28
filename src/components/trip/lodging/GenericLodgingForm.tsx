@@ -10,6 +10,7 @@ import { addressFor, locationAt, locationOf } from '@src/components/places/place
 import { PlaceField } from '@src/components/places/PlaceField.tsx';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
+import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { DateTimePicker } from '@src/components/util/DateFields.tsx';
@@ -65,6 +66,8 @@ export const GenericLodgingForm = ({
       place: lodging?.metadata?.place || '',
       location: lodging?.metadata?.location,
       travellers: lodging?.travellers || [],
+      bookedBy: lodging?.bookedBy,
+      paidBy: expense?.paidBy,
       notes: lodging?.metadata?.notes || '',
     },
   });
@@ -90,6 +93,7 @@ export const GenericLodgingForm = ({
               cost: { value: values.cost as number, currency: values.currencyCode as string },
               occurredOn: fakeAsUtcString(values.startDate),
               category: 'lodging',
+              paidBy: values.paidBy || '',
             }
           : undefined,
         entityData: {
@@ -101,6 +105,7 @@ export const GenericLodgingForm = ({
           confirmationCode: values.confirmationCode,
           link: values.link,
           travellers: values.travellers || [],
+          bookedBy: values.bookedBy || '',
           cost: { value: values.cost, currency: values.currencyCode },
           metadata: {
             place: values.place,
@@ -233,6 +238,12 @@ export const GenericLodgingForm = ({
             key={form.key('confirmationCode')}
             {...form.getInputProps('confirmationCode')}
           />
+          <PersonSelect
+            label={t('booked_by', 'Booked by')}
+            tripTravellers={tripTravellers}
+            key={form.key('bookedBy')}
+            {...form.getInputProps('bookedBy')}
+          />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <CurrencyInput
@@ -243,6 +254,15 @@ export const GenericLodgingForm = ({
             label={t('lodging_cost', 'Cost')}
             maxWidth={260}
             description={t('lodging_cost_desc', 'Charges for this accommodation')}
+            payer={
+              <PersonSelect
+                label={t('paid_by', 'Paid by')}
+                tripTravellers={tripTravellers}
+                open
+                key={form.key('paidBy')}
+                {...form.getInputProps('paidBy')}
+              />
+            }
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>

@@ -101,6 +101,7 @@ describe('GenericActivityForm', () => {
       cost: { value: 32, currency: 'EUR' },
       occurredOn: '2026-07-05T10:00:00Z',
       category: 'activities',
+      paidBy: '',
     });
     expect(payload().existingExpenseId).toBe('exp-7');
   });

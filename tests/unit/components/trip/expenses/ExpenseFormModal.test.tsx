@@ -93,8 +93,22 @@ describe('ExpenseFormModal', () => {
       category: undefined,
       attachmentReferences: [],
       splits: undefined,
+      paidBy: '',
     });
     expect(api.updateExpense).not.toHaveBeenCalled();
+  });
+
+  it('saves who paid, without splitting the cost', async () => {
+    open({ tripTravellers: travellers });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Dinner');
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Amount'), '42');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Paid by' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Alan Turing', hidden: true }));
+    await save();
+
+    await waitFor(() => expect(api.createExpense).toHaveBeenCalledTimes(1));
+    expect(api.createExpense).toHaveBeenCalledWith(expect.objectContaining({ paidBy: 'tp-2', splits: undefined }));
   });
 
   it('does not submit without a name and an amount', async () => {
@@ -141,6 +155,7 @@ describe('ExpenseFormModal', () => {
       category: 'lodging',
       attachmentReferences: ['att-1'],
       splits: undefined,
+      paidBy: '',
     }, 'trip-1');
     expect(api.createExpense).not.toHaveBeenCalled();
   });

@@ -116,6 +116,7 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		"notes":                "Booked early",
 		"attachmentReferences": []string{attachment.Id},
 		"splits":               []map[string]any{{"travellerId": profile.Id, "amount": 420.0}},
+		"paidBy":               profile.Id,
 	})
 
 	testutil.CreateRecord(t, app, "transportations", map[string]any{
@@ -131,6 +132,7 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		"expenseId":            expense.Id,
 		"attachmentReferences": []string{attachment.Id},
 		"travellers":           []string{profile.Id},
+		"bookedBy":             profile.Id,
 	})
 
 	testutil.CreateRecord(t, app, "lodgings", map[string]any{
@@ -143,6 +145,7 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		"confirmationCode": "ABC123",
 		"cost":             map[string]any{"value": 800.0, "currency": "EUR"},
 		"travellers":       []string{profile.Id},
+		"bookedBy":         profile.Id,
 	})
 
 	louvre := testutil.CreateRecord(t, app, "activities", map[string]any{
@@ -153,6 +156,7 @@ func seedFullTrip(t testing.TB, app core.App, owner *core.Record) *core.Record {
 		"endDate":     "2026-06-02 12:00:00.000Z",
 		"trip":        trip.Id,
 		"travellers":  []string{profile.Id},
+		"bookedBy":    profile.Id,
 	})
 
 	// created out of order, so that only the position can put them right
@@ -433,6 +437,16 @@ func TestImportIntoAnotherInstance(t *testing.T) {
 		if got := records[0].GetStringSlice("travellers"); len(got) != 1 || got[0] != profile.Id {
 			t.Errorf("%s travellers = %v, want [%s]", collection, got, profile.Id)
 		}
+	}
+
+	// so must who booked and who paid
+	for _, collection := range []string{"transportations", "lodgings", "activities"} {
+		if got := findByTrip(t, target, collection, newTripId)[0].GetString("bookedBy"); got != profile.Id {
+			t.Errorf("%s are booked by %q, want %s", collection, got, profile.Id)
+		}
+	}
+	if got := findByTrip(t, target, "trip_expenses", newTripId)[0].GetString("paidBy"); got != profile.Id {
+		t.Errorf("the expense is paid by %q, want %s", got, profile.Id)
 	}
 
 	// and so must the expense splits

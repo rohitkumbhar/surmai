@@ -109,6 +109,7 @@ describe('GenericLodgingForm', () => {
       cost: { value: 940, currency: 'EUR' },
       occurredOn: '2026-07-04T15:00:00Z',
       category: 'lodging',
+      paidBy: '',
     });
     expect(payload().existingExpenseId).toBe('exp-2');
   });

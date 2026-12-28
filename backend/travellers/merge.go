@@ -119,7 +119,7 @@ func planMerge(app core.App, keepId string, removeIds []string) (*merge, error) 
 	}
 	m.plan.Trips = m.references.tripItems()
 	m.plan.Bookings = m.references.bookings()
-	m.plan.Expenses = len(m.references.expenses)
+	m.plan.Expenses = m.references.expenseCount()
 	for _, entry := range m.references.expenses {
 		if shares, _ := redirectShares(entry.shares, m.into()); len(shares) < len(entry.shares) {
 			m.plan.CombinedShares++

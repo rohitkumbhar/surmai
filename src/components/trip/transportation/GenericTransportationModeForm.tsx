@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
+import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { DateTimePicker } from '@src/components/util/DateFields.tsx';
@@ -68,6 +69,8 @@ export const GenericTransportationModeForm = ({
       destinationAddress: transportation?.metadata?.destinationAddress || '',
       link: transportation?.link,
       travellers: transportation?.travellers || [],
+      bookedBy: transportation?.bookedBy,
+      paidBy: expense?.paidBy,
       notes: transportation?.metadata?.notes || '',
     },
     validate: {},
@@ -97,6 +100,7 @@ export const GenericTransportationModeForm = ({
               cost: { value: values.cost as number, currency: values.currencyCode as string },
               occurredOn: fakeAsUtcString(values.departureTime),
               category: 'transportation',
+              paidBy: values.paidBy || '',
             }
           : undefined,
         entityData: {
@@ -108,6 +112,7 @@ export const GenericTransportationModeForm = ({
           arrivalTime: fakeAsUtcString(values.arrivalTime),
           link: values.link,
           travellers: values.travellers || [],
+          bookedBy: values.bookedBy || '',
           metadata: {
             provider: values.provider,
             reservation: values.reservation,
@@ -248,6 +253,12 @@ export const GenericTransportationModeForm = ({
             placeholder={t('reservation_placeholder', 'Ticket or booking code')}
             {...form.getInputProps('reservation')}
           />
+          <PersonSelect
+            label={t('booked_by', 'Booked by')}
+            tripTravellers={tripTravellers}
+            key={form.key('bookedBy')}
+            {...form.getInputProps('bookedBy')}
+          />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           {' '}
@@ -268,6 +279,15 @@ export const GenericTransportationModeForm = ({
             currencyCodeProps={form.getInputProps('currencyCode')}
             label={t('transportation_cost', 'Cost')}
             description={t('transportation_cost_desc', 'Charges for this transportation')}
+            payer={
+              <PersonSelect
+                label={t('paid_by', 'Paid by')}
+                tripTravellers={tripTravellers}
+                open
+                key={form.key('paidBy')}
+                {...form.getInputProps('paidBy')}
+              />
+            }
           />
         </Grid.Col>
         <Grid.Col span={12}>

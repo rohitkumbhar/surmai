@@ -89,6 +89,8 @@ export type Expense = Entity & {
   category?: string;
   attachmentReferences?: string[];
   splits?: ExpenseSplit[];
+  /** The traveler who paid, which says nothing of who shares the cost */
+  paidBy?: string;
 };
 
 export type ListKind = 'todo' | 'packing' | 'idea';
@@ -140,6 +142,7 @@ export type ExpenseFormSchema = {
   category: string | null;
   splitEnabled: boolean;
   splits: ExpenseSplit[];
+  paidBy: string | null;
 };
 
 export type Transportation = Entity & {
@@ -158,6 +161,8 @@ export type Transportation = Entity & {
   attachmentReferences?: string[];
   expenseId?: string;
   travellers?: string[];
+  /** The traveler whose name the booking is in */
+  bookedBy?: string;
 };
 
 export type CreateTransportation = {
@@ -187,6 +192,8 @@ export type CarRentalFormSchema = {
   link?: string;
   place?: Place;
   travellers?: string[];
+  bookedBy?: string | null;
+  paidBy?: string | null;
   notes?: string;
 };
 
@@ -205,6 +212,8 @@ export type TransportationFormSchema = {
   assignedSeats?: string;
   link?: string;
   travellers?: string[];
+  bookedBy?: string | null;
+  paidBy?: string | null;
   notes?: string;
 };
 
@@ -232,6 +241,8 @@ export type ParkingFormSchema = {
   link?: string;
   place?: Place;
   travellers?: string[];
+  bookedBy?: string | null;
+  paidBy?: string | null;
   notes?: string;
 };
 
@@ -265,6 +276,8 @@ export type Lodging = {
   expenseId?: string;
   link?: string;
   travellers?: string[];
+  /** The traveler whose name the booking is in */
+  bookedBy?: string;
 };
 
 export type CreateLodging = Omit<Lodging, 'id'>;
@@ -282,6 +295,8 @@ export type LodgingFormSchema = {
   location?: EntryLocation;
   link?: string;
   travellers?: string[];
+  bookedBy?: string | null;
+  paidBy?: string | null;
   notes?: string;
 };
 
@@ -306,6 +321,8 @@ export interface Activity extends RecordModel {
   attachmentReferences?: string[];
   expenseId?: string;
   travellers?: string[];
+  /** The traveler whose name the booking is in */
+  bookedBy?: string;
   metadata?: { [key: string]: any };
 }
 
@@ -323,6 +340,8 @@ export type ActivityFormSchema = {
   location?: EntryLocation;
   link?: string;
   travellers?: string[];
+  bookedBy?: string | null;
+  paidBy?: string | null;
 };
 
 export interface Airport extends Omit<RecordModel, 'collectionName,collectionId'> {

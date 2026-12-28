@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
+import { BookingPeople } from '@src/components/trip/BookingPeople.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { CarRentalForm } from '@src/components/trip/transportation/CarRentalForm.tsx';
@@ -62,6 +63,7 @@ export const CarRentalData = ({
       details={
         <>
           <TravellerBadges travellerIds={rental.travellers} tripTravellers={tripTravellers} />
+          <BookingPeople bookedBy={rental.bookedBy} paidBy={expense?.paidBy} tripTravellers={tripTravellers} />
           {transportationAttachments && (
             <Attachments
               onDelete={(attachmentId) => deleteTransportationAttachment(rental.id, attachmentId).then(() => refetch())}

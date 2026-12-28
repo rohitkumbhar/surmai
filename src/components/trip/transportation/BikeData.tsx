@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
+import { BookingPeople } from '@src/components/trip/BookingPeople.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { BikeForm } from '@src/components/trip/transportation/BikeForm.tsx';
@@ -96,6 +97,7 @@ export const BikeData = ({
       details={
         <>
           <TravellerBadges travellerIds={transportation.travellers} tripTravellers={tripTravellers} />
+          <BookingPeople bookedBy={transportation.bookedBy} paidBy={expense?.paidBy} tripTravellers={tripTravellers} />
           {transportationAttachments && (
             <Attachments
               onDelete={(attachmentId) =>

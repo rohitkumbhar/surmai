@@ -1,0 +1,25 @@
+/* An amount with its currency inside: one border and one focus ring around both */
+.field:focus-within > input:not([data-error]) {
+  border-color: var(--surmai-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mantine-primary-color-filled) 35%, transparent);
+}
+
+.currencyWrapper {
+  margin: 0 !important;
+}
+
+.field .currency {
+  --currency-height: calc(var(--input-height) - 2px);
+
+  height: var(--currency-height);
+  min-height: var(--currency-height);
+  border: 0;
+  border-inline-start: 1px solid var(--surmai-border);
+  border-radius: 0;
+  background: transparent;
+  font-weight: 500;
+
+  &:focus {
+    box-shadow: none;
+  }
+}

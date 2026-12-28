@@ -50,6 +50,52 @@ test.describe('Editing and deleting entries', () => {
     await expect(page.getByText('BR-77')).toBeVisible();
   });
 
+  test('records who booked a lodging and who paid for it', async ({ page, user, createTrip, signIn, api }) => {
+    const ada = await api.createTravellerProfile(user, { legalName: 'Ada Lovelace' });
+    const alan = await api.createTravellerProfile(user, { legalName: 'Alan Turing' });
+    const trip = await createTrip({ travellers: [ada.id as string, alan.id as string] });
+    await api.createRecord('lodgings', {
+      trip: trip.id,
+      type: 'hotel',
+      name: 'Hotel Bristol',
+      address: '1 Rue de la Paix',
+      startDate: isoDay(1),
+      endDate: isoDay(3),
+      metadata: { place: { id: 'pl-paris', name: 'Paris' } },
+    });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await entryMenu(page, 'Edit');
+
+    const dialog = page.getByRole('dialog');
+    const paidBy = dialog.getByRole('combobox', { name: 'Paid by' });
+    await expect(paidBy).toBeHidden();
+    await dialog.getByLabel('Cost', { exact: true }).fill('410.56');
+    await paidBy.click();
+    await page.getByRole('option', { name: 'Ada Lovelace' }).click();
+    await dialog.getByRole('button', { name: 'Booked by' }).click();
+    await dialog.getByRole('combobox', { name: 'Booked by' }).click();
+    await page.getByRole('option', { name: 'Alan Turing' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('article')).toContainText('Booked by Alan Turing · Paid by Ada Lovelace');
+
+    await page.getByRole('tab', { name: 'Expenses' }).click();
+    await expect(page.getByRole('row', { name: /Hotel Bristol/ })).toContainText('Paid by Ada Lovelace');
+
+    // Both can be taken away again, by choosing the same person
+    await page.getByRole('tab', { name: 'Organization' }).click();
+    await entryMenu(page, 'Edit');
+    await paidBy.click();
+    await page.getByRole('option', { name: 'Ada Lovelace' }).click();
+    await dialog.getByRole('combobox', { name: 'Booked by' }).click();
+    await page.getByRole('option', { name: 'Alan Turing' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('article')).toContainText('410.56');
+    await expect(page.getByText(/Booked by|Paid by/)).toBeHidden();
+  });
+
   test('deletes a lodging once the deletion is confirmed', async ({ page, user, createTrip, signIn, api }) => {
     const trip = await createTrip();
     const name = `Doomed hotel ${unique()}`;

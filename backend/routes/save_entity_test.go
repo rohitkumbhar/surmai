@@ -116,6 +116,49 @@ func TestSaveEntityCreatesAnExpense(t *testing.T) {
 	}
 }
 
+func TestSaveEntityKeepsWhoBookedAndWhoPaid(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	ada := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "ada@example.com", "legalName": "Ada Lovelace", "ownerId": owner.Id,
+	})
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{"travellers": []string{ada.Id}})
+
+	var saved *core.Record
+	save := func(entity, expense map[string]any) (bookedBy, paidBy string) {
+		t.Helper()
+		data := flightData()
+		for key, value := range entity {
+			data[key] = value
+		}
+		payload := map[string]any{"entityData": data, "expense": map[string]any{
+			"name": "Flight", "cost": map[string]any{"value": 420.0, "currency": "EUR"}, "category": "transportation",
+		}}
+		for key, value := range expense {
+			payload["expense"].(map[string]any)[key] = value
+		}
+		if saved != nil {
+			payload["entityId"], payload["existingExpenseId"] = saved.Id, saved.GetString("expenseId")
+		}
+		saved = saveEntity(t, app, "transportation", trip, owner, payload, nil)
+		paid, err := app.FindRecordById("trip_expenses", saved.GetString("expenseId"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved.GetString("bookedBy"), paid.GetString("paidBy")
+	}
+
+	if bookedBy, paidBy := save(map[string]any{"bookedBy": ada.Id}, map[string]any{"paidBy": ada.Id}); bookedBy != ada.Id || paidBy != ada.Id {
+		t.Errorf("booked by %q and paid by %q, want Ada", bookedBy, paidBy)
+	}
+	if bookedBy, paidBy := save(nil, nil); bookedBy != ada.Id || paidBy != ada.Id {
+		t.Errorf("an app that knows neither left %q and %q, want Ada", bookedBy, paidBy)
+	}
+	if bookedBy, paidBy := save(map[string]any{"bookedBy": ""}, map[string]any{"paidBy": ""}); bookedBy != "" || paidBy != "" {
+		t.Errorf("clearing both left %q and %q", bookedBy, paidBy)
+	}
+}
+
 // An expense is only created when there is an amount to record.
 func TestSaveEntitySkipsAnExpenseWithoutACost(t *testing.T) {
 	for name, expense := range map[string]any{

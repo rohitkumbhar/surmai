@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Expense, Transportation, Trip } from '@src/types/trips';
+import type { Expense, Transportation, TravellerProfile, Trip } from '@src/types/trips';
 import type { ReactElement } from 'react';
 
 vi.mock('@src/lib/api', () => ({
@@ -142,10 +142,40 @@ describe('FlightForm', () => {
       cost: { value: 850, currency: 'GBP' },
       occurredOn: '2026-05-01T08:30:00Z',
       category: 'transportation',
+      paidBy: '',
     });
     // The expense it already had is kept, so saving updates it instead of
     // leaving an orphan behind.
     expect(payload().existingExpenseId).toBe('exp-1');
+  });
+
+  it('sends who booked and who paid', async () => {
+    const travellers = [
+      { id: 'tp-1', legalName: 'Ada Lovelace' },
+      { id: 'tp-2', legalName: 'Alan Turing' },
+    ] as unknown as TravellerProfile[];
+    renderForm(
+      <FlightForm
+        trip={trip}
+        transportation={{ ...flight, bookedBy: 'tp-1' } as unknown as Transportation}
+        onSuccess={vi.fn()}
+        onCancel={vi.fn()}
+        tripTravellers={travellers}
+      />
+    );
+
+    // Nobody has paid for something without a cost
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Cost'), '850');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Paid by' }));
+    // Both lists are there, and this one is the later
+    const options = await screen.findAllByRole('option', { name: 'Alan Turing', hidden: true });
+    await userEvent.click(options[options.length - 1]);
+    await save();
+
+    await waitFor(() => expect(api.saveTransportation).toHaveBeenCalledTimes(1));
+    expect(payload().entityData.bookedBy).toBe('tp-1');
+    expect(payload().expense?.paidBy).toBe('tp-2');
   });
 
   it('forgets an expense id that is no longer among the trip expenses', async () => {
@@ -273,6 +303,7 @@ describe('GenericTransportationModeForm', () => {
       cost: { value: 60, currency: 'EUR' },
       occurredOn: '2026-06-02T07:10:00Z',
       category: 'transportation',
+      paidBy: '',
     });
   });
 });

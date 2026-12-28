@@ -71,7 +71,7 @@ func newWorld(t *testing.T) *world {
 
 	both := []string{w.kept.Id, w.copy.Id}
 	w.flight = w.create("transportations", map[string]any{
-		"trip": w.shared.Id, "type": "flight", "origin": "LIS", "destination": "LHR", "travellers": both,
+		"trip": w.shared.Id, "type": "flight", "origin": "LIS", "destination": "LHR", "travellers": both, "bookedBy": w.copy.Id,
 		"departureTime": "2026-06-01 09:00:00.000Z", "arrivalTime": "2026-06-01 12:00:00.000Z",
 	})
 	w.hotel = w.create("lodgings", map[string]any{
@@ -94,7 +94,7 @@ func newWorld(t *testing.T) *world {
 		},
 	})
 	w.bobsExpense = w.create("trip_expenses", map[string]any{
-		"trip": w.bobs.Id, "name": "Taxi", "cost": map[string]any{"value": 20, "currency": "EUR"},
+		"trip": w.bobs.Id, "name": "Taxi", "cost": map[string]any{"value": 20, "currency": "EUR"}, "paidBy": w.copy.Id,
 		"splits": []map[string]any{{"travellerId": w.copy.Id, "amount": 20}},
 	})
 	return w
@@ -222,6 +222,12 @@ func TestMergeMovesEveryReference(t *testing.T) {
 	}
 	if got := w.travellersOf(w.tour); !reflect.DeepEqual(got, []string{w.kid.Id}) {
 		t.Errorf("a booking without the profile has travellers %v", got)
+	}
+	if got := w.reload(w.flight).GetString("bookedBy"); got != w.kept.Id {
+		t.Errorf("the flight is booked by %q, want the kept profile", got)
+	}
+	if got := w.reload(w.bobsExpense).GetString("paidBy"); got != w.kept.Id {
+		t.Errorf("the taxi is paid by %q, want the kept profile", got)
 	}
 	if got := w.reload(w.packed).GetString("traveller"); got != w.kept.Id {
 		t.Errorf("the packing entry is for %q, want the kept profile", got)
@@ -468,8 +474,11 @@ func TestLateSavesNameTheKeptProfile(t *testing.T) {
 
 	late := w.create("activities", map[string]any{
 		"trip": w.shared.Id, "name": "Late", "address": "Somewhere", "startDate": "2026-06-02 09:00:00.000Z",
-		"travellers": []string{w.kid.Id, w.copy.Id},
+		"travellers": []string{w.kid.Id, w.copy.Id}, "bookedBy": w.copy.Id,
 	})
+	if got := w.reload(late).GetString("bookedBy"); got != w.kept.Id {
+		t.Errorf("booked by %q, want the kept profile", got)
+	}
 	if got := w.travellersOf(late); !reflect.DeepEqual(got, []string{w.kept.Id}) {
 		t.Errorf("travellers = %v, want the kept profile once", got)
 	}

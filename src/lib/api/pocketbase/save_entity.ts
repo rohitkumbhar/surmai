@@ -16,6 +16,7 @@ export type SaveEntityExpense = {
   cost: { value: number; currency: string };
   occurredOn: string;
   category: string;
+  paidBy?: string;
 };
 
 export type SaveEntityPayload = {
@@ -35,10 +36,14 @@ const queueSaveEntity = async (tripId: string, collection: RecordCollection, pay
   let expenseId = payload.existingExpenseId || '';
   if (hasCost && payload.expense) {
     if (expenseId && expenses.some((expense) => expense.id === expenseId)) {
-      await queueUpdate(tripId, 'trip_expenses', expenseId, { cost: payload.expense.cost });
+      await queueUpdate(tripId, 'trip_expenses', expenseId, {
+        cost: payload.expense.cost,
+        paidBy: payload.expense.paidBy,
+      });
     } else {
-      const { name, cost, occurredOn, category } = payload.expense;
-      const expense = await queueCreate<{ id: string }>(tripId, 'trip_expenses', { name, cost, occurredOn, category });
+      const { name, cost, occurredOn, category, paidBy } = payload.expense;
+      const values = { name, cost, occurredOn, category, paidBy };
+      const expense = await queueCreate<{ id: string }>(tripId, 'trip_expenses', values);
       expenseId = expense.id;
     }
   } else if (expenseId) {

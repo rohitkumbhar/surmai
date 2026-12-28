@@ -709,7 +709,9 @@ func TestSyncAfterATravellerMerge(t *testing.T) {
 		},
 		map[string]any{
 			"id": "booking", "collection": "activities", "recordId": edited, "action": "update",
-			"fields": map[string]any{"travellers": map[string]any{"old": []string{removed}, "new": []string{removed, other}}},
+			"fields": map[string]any{
+				"travellers": map[string]any{"old": []string{removed}, "new": []string{removed, other}}, "bookedBy": change("", removed),
+			},
 		},
 		map[string]any{
 			"id": "packing", "collection": "trip_list_items", "recordId": packed, "action": "update",
@@ -750,6 +752,9 @@ func TestSyncAfterATravellerMerge(t *testing.T) {
 		if got := record.GetString("traveller"); got != want {
 			t.Errorf("traveller of %s = %s, want %s", id, got, want)
 		}
+	}
+	if booked, err := app.FindRecordById("activities", edited); err != nil || booked.GetString("bookedBy") != kept {
+		t.Errorf("booked by %q, error %v, want the kept profile", booked.GetString("bookedBy"), err)
 	}
 	for id, want := range map[string]string{edited: kept + "," + other, "act000000000009": kept} {
 		record, err := app.FindRecordById("activities", id)

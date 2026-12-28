@@ -60,6 +60,7 @@ type Transportation struct {
 	Link                 string          `json:"link"`
 	ExpenseId            string          `json:"expenseId"`
 	Travellers           []string        `json:"travellers"`
+	BookedBy             string          `json:"bookedBy,omitempty"`
 }
 
 type Lodging struct {
@@ -79,6 +80,7 @@ type Lodging struct {
 	Link                 string          `json:"link"`
 	ExpenseId            string          `json:"expenseId"`
 	Travellers           []string        `json:"travellers"`
+	BookedBy             string          `json:"bookedBy,omitempty"`
 }
 
 type Activity struct {
@@ -98,6 +100,7 @@ type Activity struct {
 	Link                 string          `json:"link"`
 	ExpenseId            string          `json:"expenseId"`
 	Travellers           []string        `json:"travellers"`
+	BookedBy             string          `json:"bookedBy,omitempty"`
 }
 
 type Expense struct {
@@ -109,6 +112,7 @@ type Expense struct {
 	Category             string         `json:"category"`
 	AttachmentReferences []string       `json:"attachmentReferences"`
 	Splits               []ExpenseSplit `json:"splits"`
+	PaidBy               string         `json:"paidBy,omitempty"`
 }
 
 // ExpenseSplit is one traveller's share of an expense.
