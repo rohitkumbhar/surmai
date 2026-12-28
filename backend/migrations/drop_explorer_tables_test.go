@@ -2,41 +2,83 @@ package migrations_test
 
 import (
 	"backend/testutil"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
-	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-func TestExplorerTablesLeaveNothingInTheDatabase(t *testing.T) {
-	app := testutil.NewApp(t)
-	// As on a server that had them
-	for _, statement := range []string{
-		"CREATE TABLE explorer_pois (id INTEGER PRIMARY KEY)",
-		"CREATE VIRTUAL TABLE explorer_pois_area USING rtree(id, south, north, west, east)",
-		"INSERT INTO _migrations (file, applied) VALUES ('1798700000_create_explorer_tables.go', 1), ('1798900000_add_explorer_details.go', 2)",
-		"DELETE FROM _migrations WHERE file = '1799000000_drop_explorer_tables.go'",
-	} {
-		if _, err := app.DB().NewQuery(statement).Execute(); err != nil {
+// explorerTables describes the tables of the explorer in the database: each
+// column of each table, and the indexes.
+func explorerTables(t *testing.T, app core.App) []string {
+	t.Helper()
+	var found []struct{ Type, Name string }
+	err := app.DB().NewQuery("SELECT type, name FROM sqlite_master WHERE name LIKE 'explorer\\_%' ESCAPE '\\' ORDER BY name").All(&found)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var described []string
+	for _, each := range found {
+		described = append(described, each.Type+" "+each.Name)
+		info := "table_info"
+		if each.Type == "index" {
+			info = "index_info"
+		}
+		rows, err := app.DB().NewQuery(fmt.Sprintf("SELECT * FROM pragma_%s('%s')", info, each.Name)).Rows()
+		if err != nil {
 			t.Fatal(err)
 		}
+		for rows.Next() {
+			column := map[string]any{}
+			values := make([]any, 0)
+			names, _ := rows.Columns()
+			for range names {
+				values = append(values, new(any))
+			}
+			if err := rows.Scan(values...); err != nil {
+				t.Fatal(err)
+			}
+			for i, name := range names {
+				column[name] = *(values[i].(*any))
+			}
+			described = append(described, fmt.Sprintf("%s %v", each.Name, column))
+		}
+		_ = rows.Close()
 	}
-	applied, err := core.NewMigrationsRunner(app, core.AppMigrations).Up()
-	if err != nil || len(applied) != 1 {
-		t.Fatalf("applied %v, error %v", applied, err)
+	return described
+}
+
+func TestDroppingTheExplorerTablesCanBeReverted(t *testing.T) {
+	app := testutil.NewApp(t)
+	runner := core.NewMigrationsRunner(app, core.AppMigrations)
+	if left := explorerTables(t, app); len(left) != 0 {
+		t.Errorf("a new database has %v", left)
 	}
 
-	var tables, history int
-	if err := app.DB().Select("count(*)").From("sqlite_master").Where(dbx.Like("name", "explorer_")).Row(&tables); err != nil {
+	down := func(name string) {
+		t.Helper()
+		if reverted, err := runner.Down(1); err != nil || !slices.Equal(reverted, []string{name}) {
+			t.Fatalf("reverted %v, error %v, want %s", reverted, err, name)
+		}
+	}
+	down("1799000000_drop_explorer_tables.go")
+	reverted := explorerTables(t, app)
+
+	// The migrations before it can be reverted then, and make the same tables
+	down("1798900000_add_explorer_details.go")
+	if _, err := app.DB().NewQuery("DROP TABLE explorer_pois_area; DROP TABLE explorer_pois; DROP TABLE explorer_squares; DROP TABLE explorer_meta").Execute(); err != nil {
 		t.Fatal(err)
 	}
-	// A version that still has the migrations has to run them again
-	if err := app.DB().Select("count(*)").From("_migrations").Where(dbx.HashExp{"file": []any{
-		"1798700000_create_explorer_tables.go", "1798900000_add_explorer_details.go",
-	}}).Row(&history); err != nil {
-		t.Fatal(err)
+	for _, migration := range core.AppMigrations.Items() {
+		if strings.Contains(migration.File, "_create_explorer_tables") || strings.Contains(migration.File, "_add_explorer_details") {
+			if err := migration.Up(app); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	if tables != 0 || history != 0 {
-		t.Errorf("%d tables and %d entries of the history are left", tables, history)
+	if made := explorerTables(t, app); len(made) == 0 || !slices.Equal(made, reverted) {
+		t.Errorf("reverting makes\n%s\nand there were\n%s", strings.Join(reverted, "\n"), strings.Join(made, "\n"))
 	}
 }
