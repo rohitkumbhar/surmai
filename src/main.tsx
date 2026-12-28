@@ -14,7 +14,7 @@ import ReactDOM from 'react-dom/client';
 import '@src/index.css';
 import '@src/lib/i18n';
 import { SurmaiApp } from '@src/app/Surmai.tsx';
-import { apiUrl } from '@src/lib/api';
+import { apiUrl, onUserGone } from '@src/lib/api';
 import { configureI18next } from '@src/lib/i18n.ts';
 import { watchConnectivity } from '@src/lib/offline/connectivity.ts';
 import { NotSavedError } from '@src/lib/offline/readWithFallback.ts';
@@ -62,6 +62,10 @@ const loadSiteSettings = async (): Promise<SiteSettings> => {
 applyTextSize(savedTextSize());
 
 watchConnectivity();
+
+// A full page load, so that nothing of one user is left in memory for the next
+onUserGone((next) => window.location.assign(next ? '/' : '/login'));
+
 // Left behind by earlier versions, which cached API responses
 globalThis.caches?.delete('surmai-cache');
 

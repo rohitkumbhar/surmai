@@ -211,6 +211,40 @@ func TestCalendarListsTravellersInTheDescription(t *testing.T) {
 	}
 }
 
+func TestCalendarLeavesOutTravellersTheUserCannotSee(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	collaborator := testutil.CreateUser(t, app, "collaborator@example.com")
+	hidden := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "flyer@example.com", "legalName": "Frequent Flyer", "ownerId": owner.Id,
+	})
+	seen := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "seen@example.com", "legalName": "Seen Traveler", "ownerId": owner.Id, "managers": []string{collaborator.Id},
+	})
+	travellers := []string{hidden.Id, seen.Id}
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{"travellers": travellers, "collaborators": []string{collaborator.Id}})
+	for collection, booking := range map[string]map[string]any{
+		"activities": {"name": "Louvre", "address": "Rue de Rivoli", "startDate": "2026-06-02 09:00:00.000Z"},
+		"lodgings": {"type": "hotel", "name": "Hotel", "address": "Rue de Rivoli",
+			"startDate": "2026-06-01 15:00:00.000Z", "endDate": "2026-06-05 11:00:00.000Z"},
+		"transportations": {"type": "train", "origin": "Lille", "destination": "Paris",
+			"departureTime": "2026-06-01 10:00:00.000Z", "arrivalTime": "2026-06-01 12:00:00.000Z"},
+	} {
+		booking["trip"], booking["travellers"] = trip.Id, travellers
+		testutil.CreateRecord(t, app, collection, booking)
+	}
+
+	ics, _ := calendarFor(t, app, trip, collaborator)
+
+	unfolded := strings.ReplaceAll(strings.ReplaceAll(ics, "\r\n ", ""), "\n ", "")
+	if strings.Contains(unfolded, "Frequent Flyer") {
+		t.Errorf("calendar names a traveler the user cannot see\n%s", ics)
+	}
+	if !strings.Contains(unfolded, "Travellers: Seen Traveler") {
+		t.Errorf("calendar leaves out a traveler the user can see\n%s", ics)
+	}
+}
+
 // allTimezonesAvailable tells the UI whether to warn that times may be wrong,
 // so it must be false only when an entry is actually missing its timezone.
 func TestCalendarReportsMissingTimezones(t *testing.T) {

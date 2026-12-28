@@ -85,7 +85,7 @@ func createActivityEvent(cal *ics.Calendar, activity *bt.Activity, trip *bt.Trip
 	activityEvent.SetDtStampTime(time.Now())
 	activityEvent.SetSummary(activity.Name)
 	description := activity.Description
-	if names := getTravellerNames(e.App, activity.Travellers); len(names) > 0 {
+	if names := getTravellerNames(e, activity.Travellers); len(names) > 0 {
 		if description != "" {
 			description += "\n"
 		}
@@ -131,7 +131,7 @@ func createLodgingEvent(cal *ics.Calendar, lodging *bt.Lodging, trip *bt.Trip, e
 		timezoneAvailable = false
 	}
 
-	travellerNames := getTravellerNames(e.App, lodging.Travellers)
+	travellerNames := getTravellerNames(e, lodging.Travellers)
 	lodgingDescription := ""
 	if len(travellerNames) > 0 {
 		lodgingDescription = "Travellers: " + strings.Join(travellerNames, ", ")
@@ -256,7 +256,7 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 		}
 	}
 
-	if names := getTravellerNames(e.App, transportation.Travellers); len(names) > 0 {
+	if names := getTravellerNames(e, transportation.Travellers); len(names) > 0 {
 		eventDescription = append(eventDescription, "Travellers: "+strings.Join(names, ", "))
 	}
 
@@ -282,14 +282,23 @@ func addFullDatTripEvent(e *core.RequestEvent, cal *ics.Calendar, trip *bt.Trip)
 	tripEvent.SetTimeTransparency(ics.TransparencyTransparent) // Not busy
 }
 
-func getTravellerNames(app core.App, travellerIds []string) []string {
+// getTravellerNames returns the names of the travellers whose profiles the user
+// may see, which are the ones the app shows them.
+func getTravellerNames(e *core.RequestEvent, travellerIds []string) []string {
 	if len(travellerIds) == 0 {
+		return nil
+	}
+	info, err := e.RequestInfo()
+	if err != nil {
 		return nil
 	}
 	var names []string
 	for _, id := range travellerIds {
-		record, err := app.FindRecordById("traveller_profiles", id)
+		record, err := e.App.FindRecordById("traveller_profiles", id)
 		if err != nil {
+			continue
+		}
+		if allowed, err := e.App.CanAccessRecord(record, info, record.Collection().ViewRule); err != nil || !allowed {
 			continue
 		}
 		name := record.GetString("legalName")

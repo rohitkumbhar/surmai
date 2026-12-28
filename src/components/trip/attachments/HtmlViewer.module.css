@@ -1,0 +1,9 @@
+/* Documents are written for a white page, also when Surmai is dark */
+.frame {
+  width: min(80vw, 56rem);
+  max-width: 100%;
+  height: 70dvh;
+  border: 0;
+  background: white;
+  color-scheme: light;
+}

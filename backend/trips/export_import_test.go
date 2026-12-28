@@ -597,6 +597,47 @@ func TestImportRefusesAnArchiveThatUnpacksTooLarge(t *testing.T) {
 	}
 }
 
+// One file can be named any number of times, and is unpacked each time.
+func TestImportRefusesATripThatRepeatsAFile(t *testing.T) {
+	const size = 4 << 20
+	repeat := func(entry string) string {
+		return "[" + strings.TrimSuffix(strings.Repeat(entry+",", tripzip.MaxUnpackedSize/size+1), ",") + "]"
+	}
+	for name, files := range map[string]string{
+		"trip attachments":   `"attachments": ` + repeat(`{"id": "a", "name": "a.txt", "file": "a.txt"}`),
+		"traveler documents": `"travellerProfiles": [{"id": "p", "email": "p@example.com", "legalName": "P", "attachments": ` + repeat(`"a.txt"`) + `}]`,
+		// The archive is read as a file system, which cleans up names like this
+		"an unclean name": `"attachments": ` + repeat(`{"id": "a", "name": "b.txt", "file": "b.txt"}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := testutil.NewApp(t)
+			user := testutil.CreateUser(t, app, "user@example.com")
+			var buf bytes.Buffer
+			writer := zip.NewWriter(&buf)
+			entry, _ := writer.Create("trip.json")
+			_, _ = entry.Write([]byte(`{"trip": {"name": "Repeated", "startDate": "2026-06-01 00:00:00.000Z", "endDate": "2026-06-05 00:00:00.000Z"}, ` + files + `}`))
+			for _, file := range []string{"files/a.txt", "/files/b.txt"} {
+				entry, _ = writer.Create(file)
+				_, _ = entry.Write(make([]byte, size))
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			archive, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := tripzip.ImportZip(app, archive, user.Id); !errors.Is(err, tripzip.ErrTooLarge) {
+				t.Errorf("err = %v, want ErrTooLarge", err)
+			}
+			if trips, _ := app.FindAllRecords("trips"); len(trips) != 0 {
+				t.Errorf("%d trips were made from a refused archive", len(trips))
+			}
+		})
+	}
+}
+
 func TestImportLeavesOutAMissingAttachment(t *testing.T) {
 	app := testutil.NewApp(t)
 	user := testutil.CreateUser(t, app, "user@example.com")

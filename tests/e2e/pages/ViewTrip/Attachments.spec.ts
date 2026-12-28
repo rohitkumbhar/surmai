@@ -1,4 +1,8 @@
+import { createServer } from 'node:http';
+
 import { expect, test } from '@tests/e2e/fixtures/test';
+
+import type { AddressInfo } from 'node:net';
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4/v37fwAJ+wP9BUNFygAAAABJRU5ErkJggg==',
@@ -43,7 +47,11 @@ test.describe('Attachments', () => {
     const trip = await createTrip();
     const uploaded = await request.post('/api/collections/trip_attachments/records', {
       headers: { Authorization: user.token },
-      multipart: { trip: trip.id, name: 'ticket.png', file: { name: 'ticket.png', mimeType: 'image/png', buffer: png } },
+      multipart: {
+        trip: trip.id,
+        name: 'ticket.png',
+        file: { name: 'ticket.png', mimeType: 'image/png', buffer: png },
+      },
     });
     const saved = (await uploaded.json()) as { id: string; file: string };
     const address = `/api/files/trip_attachments/${saved.id}/${saved.file}`;
@@ -73,5 +81,52 @@ test.describe('Attachments', () => {
     await expect(page.getByRole('banner').getByText('Offline')).toBeVisible();
     await ticket.click();
     await expect.poll(isLoaded).toBe(true);
+  });
+
+  test('keeps an HTML document inside its frame', async ({ page, user, createTrip, signIn, request }) => {
+    // Someone else's server, which must not hear that the document was opened
+    const asked: (string | undefined)[] = [];
+    const elsewhere = createServer((asking, answer) => {
+      asked.push(asking.url);
+      answer.end();
+    });
+    await new Promise<void>((resolve) => elsewhere.listen(0, '127.0.0.1', resolve));
+    const address = `http://127.0.0.1:${(elsewhere.address() as AddressInfo).port}`;
+
+    const trip = await createTrip();
+    const html = `<html><head><style>.mantine-AppShell-header { display: none !important }
+        p { color: rgb(1, 2, 3) } #cover { position: fixed; inset: 0; background: white }</style></head>
+      <body><p>Booking confirmed</p><script>top.document.title = 'Script ran'</script>
+      <img src="${address}/pixel.png" onerror="top.document.title = 'Script ran'">
+      <div id="cover"><form action="${address}/collected"><input name="password"><button>Sign in again</button></form></div>
+      </body></html>`;
+    const uploaded = await request.post('/api/collections/trip_attachments/records', {
+      headers: { Authorization: user.token },
+      multipart: {
+        trip: trip.id,
+        name: 'booking.html',
+        file: { name: 'booking.html', mimeType: 'text/html', buffer: Buffer.from(html) },
+      },
+    });
+    expect(uploaded.ok()).toBe(true);
+
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}#attachments`);
+    await page.getByRole('button', { name: 'booking.html', exact: true }).click();
+
+    const frame = page.getByRole('dialog').frameLocator('iframe[title="booking.html"]');
+    // Its own styles apply, but only to itself
+    await expect(frame.getByText('Booking confirmed')).toHaveCSS('color', 'rgb(1, 2, 3)');
+    await expect(page.getByRole('banner').first()).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Download' })).toBeInViewport();
+
+    await frame.getByRole('button', { name: 'Sign in again' }).click();
+    await page.waitForTimeout(500);
+    expect(asked).toEqual([]);
+    elsewhere.close();
+    expect(await page.title()).not.toBe('Script ran');
+    expect(await page.locator('iframe').getAttribute('sandbox')).not.toMatch(
+      /scripts|same-origin|forms|top-navigation/
+    );
   });
 });
