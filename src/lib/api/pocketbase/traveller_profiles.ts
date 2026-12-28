@@ -105,16 +105,6 @@ export const listTripTravellerProfiles = async (travellerIds: string[]): Promise
 };
 
 /**
- * The query for the profiles of a trip's travelers. They are part of the key,
- * so that assigning a traveler loads the profiles again instead of keeping the
- * ones of the travelers the trip had when it was opened.
- */
-export const tripTravellersQuery = (tripId: string | undefined, travellerIds: string[] = []) => ({
-  queryKey: ['listTripTravellerProfiles', tripId, travellerIds],
-  queryFn: () => listTripTravellerProfiles(travellerIds),
-});
-
-/**
  * Saves changes to a profile. The passports are one list, so with `before`,
  * the profile as it was opened, only what was changed in them is saved.
  */
