@@ -1,0 +1,163 @@
+/* The shares and balances, with who pays whom beside them */
+.report {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+
+  /* On a phone the answer comes first */
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .payments {
+      order: -1;
+    }
+  }
+}
+
+.payments {
+  padding: 14px 16px;
+  background: var(--surmai-surface-2);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+  }
+
+  li + li {
+    border-top: 1px solid var(--surmai-border);
+  }
+
+  li b {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+}
+
+.heading {
+  margin: 0 0 4px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.table {
+  --table-border-color: var(--surmai-border);
+
+  td:not(:first-child),
+  th:not(:first-child) {
+    text-align: end;
+  }
+
+  td {
+    vertical-align: top;
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 12px;
+      padding: 8px 0;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    /* Without the column headings, these say what they are */
+    td[data-label] {
+      font-size: var(--mantine-font-size-xs);
+      color: var(--mantine-color-dimmed);
+      text-align: start;
+
+      &::before {
+        content: attr(data-label) ' ';
+      }
+    }
+
+    .balance {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .share {
+      grid-column: 2;
+      grid-row: 2 / span 2;
+    }
+  }
+}
+
+.shareInput {
+  width: 96px;
+  margin-inline-start: auto;
+}
+
+.missing {
+  margin-top: var(--mantine-spacing-md);
+  border: 1px solid var(--surmai-border);
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
+}
+
+.missingList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 190px;
+    align-items: center;
+    gap: 14px;
+    padding: 7px 14px;
+    border-top: 1px solid var(--surmai-border);
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 14px;
+
+      /* The person: a hidden input for the form comes after it */
+      & > :nth-child(3) {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
+
+.missingName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.missingActions {
+  padding: 9px 14px;
+  background: var(--surmai-surface-2);
+  border-top: 1px solid var(--surmai-border);
+}
+
+.missingHint {
+  flex: 1;
+  min-width: 180px;
+}
+
+.amount {
+  color: light-dark(#1f7a4d, #6fcf9b);
+
+  &[data-owes] {
+    color: light-dark(#a8442a, #f0a58c);
+  }
+}

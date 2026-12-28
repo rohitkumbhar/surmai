@@ -36,6 +36,8 @@ export const useTripExpenses = ({ trip }: { trip: Trip }) => {
   const pendingExpenseIds = new Set(
     outbox
       .filter((change) => change.tripId === trip.id && change.collection === 'trip_expenses')
+      // Who paid makes no difference to the totals
+      .filter((change) => Object.keys(change.fields || {}).join() !== 'paidBy')
       .map((change) => change.recordId)
   );
 
