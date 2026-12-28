@@ -2,7 +2,7 @@ import { Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { addressFor, locationAt, locationOf } from '@src/components/places/placeAddress.ts';
+import { addressFor, locationAt, locationOf, stationAddressFor } from '@src/components/places/placeAddress.ts';
 import { PlaceField } from '@src/components/places/PlaceField.tsx';
 
 import type { PlaceFieldProps } from '@src/components/places/PlaceField.tsx';
@@ -16,13 +16,13 @@ export type PickedPlace = { place: PlaceSuggestion; location: EntryLocation; des
  * which place was picked, since that may not be clear from the address.
  */
 export const AddressField = ({
+  name = 'address',
   location,
   onChange,
   onPick,
   ...props
 }: PlaceFieldProps & {
-  /** Whether to suggest nothing but places to sleep */
-  stays?: boolean;
+  name?: string;
   /** The place that was picked for the address before */
   location?: EntryLocation;
   /** After onChange with the address of the place */
@@ -30,23 +30,29 @@ export const AddressField = ({
 }) => {
   const { t } = useTranslation();
   const [picked, setPicked] = useState(() => locationAt(props.defaultValue, location));
+  const { only } = props;
+  const stationHint = t('station_address_placeholder', 'Station, stop or port');
+  const textFor = only === 'stations' ? stationAddressFor : addressFor;
   return (
     <>
       <PlaceField
         {...props}
-        name="address"
+        name={name}
+        placeholder={only === 'stations' ? stationHint : undefined}
         searchPlaceholder={
-          props.stays
+          only === 'stays'
             ? t('address_search_hint_stays', 'Address, or the name of a hotel')
-            : t('address_search_hint', 'Address, or the name of a hotel, station or sight')
+            : only === 'stations'
+              ? stationHint
+              : t('address_search_hint', 'Address, or the name of a hotel, station or sight')
         }
-        textOf={({ place, destination }) => addressFor(place, destination?.name)}
+        textOf={({ place, destination }) => textFor(place, destination?.name)}
         onChange={(address) => {
           setPicked(undefined);
           onChange(address);
         }}
         onPick={({ place, destination }) => {
-          const found = locationOf(place, addressFor(place, destination?.name));
+          const found = locationOf(place, textFor(place, destination?.name));
           setPicked(found);
           onPick({ place, destination, location: found });
         }}

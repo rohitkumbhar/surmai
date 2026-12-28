@@ -23,6 +23,8 @@ type searchPlacesRequest struct {
 	DestinationId string `json:"destinationId"`
 	// Stays is set where people say where they sleep, which leaves out the rest.
 	Stays bool `json:"stays"`
+	// Stations is set where people say where a train, bus or ferry leaves or arrives.
+	Stations bool `json:"stations"`
 }
 
 // SearchPlaces suggests hotels, stations, sights and other places by name, near
@@ -40,7 +42,7 @@ func SearchPlaces(e *core.RequestEvent) error {
 	}
 
 	question := explore.Question{
-		Text: payload.Text, Chosen: payload.DestinationId, Stays: payload.Stays, Hidden: config.HiddenCategories,
+		Text: payload.Text, Chosen: payload.DestinationId, Stays: payload.Stays, Stations: payload.Stations, Hidden: config.HiddenCategories,
 	}
 	if trip, _ := e.Get("trip").(*core.Record); trip != nil {
 		var destinations []bt.Destination

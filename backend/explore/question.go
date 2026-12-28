@@ -24,6 +24,8 @@ type Question struct {
 	Chosen string
 	// Stays leaves out everything but places to sleep.
 	Stays bool
+	// Stations leaves out everything but stations and ferry terminals.
+	Stations bool
 	// Hidden are the categories people of this server do not get.
 	Hidden []string
 }
@@ -52,6 +54,9 @@ func (q Question) Wanted() []string {
 	stays, _ := findCategory(StaysCategory)
 	if q.Stays {
 		return stays.Tags()
+	}
+	if q.Stations {
+		return slices.Clone(Stations)
 	}
 	wanted := append(stays.Tags(), Stations...)
 	for _, category := range Categories {

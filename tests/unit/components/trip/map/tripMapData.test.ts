@@ -105,6 +105,25 @@ describe('buildTripMapData', () => {
     expect(data.unplaced).toEqual([]);
   });
 
+  it('pins a journey at the stations of its addresses, for as long as it has those addresses', () => {
+    const gare = { id: 'node/1', name: 'Gare de Lyon', latitude: 48.8443, longitude: 2.3737, address: 'Gare de Lyon, Paris' };
+    const metadata = {
+      origin: { name: 'Paris', latitude: '48.8566', longitude: '2.3522' },
+      destination: { name: 'Lyon', latitude: '45.764', longitude: '4.8357' },
+      originAddress: gare.address,
+      originLocation: gare,
+      destinationAddress: 'Typed by hand',
+      destinationLocation: { ...gare, name: 'Part-Dieu', address: 'Part-Dieu, Lyon' },
+    };
+    const train = { id: 't', type: 'train', origin: 'Paris', destination: 'Lyon', metadata } as unknown as Transportation;
+    const { markers, routes } = buildTripMapData({ transportations: [train] });
+    expect(markers.map(({ position, placeName }) => [placeName, position])).toEqual([
+      ['Gare de Lyon', [48.8443, 2.3737]],
+      ['Lyon', [45.764, 4.8357]],
+    ]);
+    expect(routes[0].from).toEqual([48.8443, 2.3737]);
+  });
+
   it('lists the end of a journey that has no coordinates', () => {
     const data = buildTripMapData({
       transportations: [aTransportation({ type: 'train', metadata: { origin: jfk, destination: 'Somewhere' } })],

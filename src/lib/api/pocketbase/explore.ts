@@ -83,17 +83,20 @@ export type PlaceSuggestion = {
   destinationId: string;
 };
 
+/** What to suggest where not every place makes sense */
+export type PlacesOnly = 'stays' | 'stations';
+
 /** Suggests places by name near the trip's destinations, among those the server keeps. */
 export const suggestPlaces = async (
   tripId: string,
-  search: { text: string; destinationId?: string; stays?: boolean }
+  { only, ...search }: { text: string; destinationId?: string; only?: PlacesOnly }
 ): Promise<{ places: PlaceSuggestion[]; preparing?: boolean }> => {
   const response = await pb.send<{ places: PlaceSuggestion[]; preparing?: boolean }>(
     `/api/surmai/trip/${tripId}/search-places`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(search),
+      body: JSON.stringify({ ...search, ...(only && { [only]: true }) }),
     }
   );
   return { ...response, places: response.places || [] };

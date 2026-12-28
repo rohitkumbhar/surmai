@@ -208,6 +208,9 @@ export type TransportationFormSchema = {
   currencyCode?: string;
   originAddress?: string;
   destinationAddress?: string;
+  /** The stations that were picked for the addresses */
+  originLocation?: EntryLocation;
+  destinationLocation?: EntryLocation;
   flightNumber?: string;
   assignedSeats?: string;
   link?: string;

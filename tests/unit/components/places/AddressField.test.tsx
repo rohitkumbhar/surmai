@@ -15,7 +15,7 @@ const settings = { placesExplorerEnabled: true, offline: false };
 vi.mock('@src/app/useSurmaiContext.ts', () => ({ useSurmaiContext: () => settings }));
 
 const { AddressField } = await import('@src/components/places/AddressField.tsx');
-const { addressFor, locationAt, whereToFind } = await import('@src/components/places/placeAddress.ts');
+const { addressFor, locationAt, stationAddressFor, whereToFind } = await import('@src/components/places/placeAddress.ts');
 
 const trip = { id: 'trip1', destinations: [{ id: 'paris', name: 'Paris' }] } as unknown as Trip;
 const regina: PlaceSuggestion = {
@@ -37,6 +37,16 @@ describe('addressFor', () => {
     expect(addressFor(at('Paris'), 'Paris')).toBe('Paris');
     expect(addressFor(at(), 'Paris')).toBe('Paris');
     expect(addressFor(at())).toBe('');
+  });
+});
+
+describe('stationAddressFor', () => {
+  it('begins with the name, and says the city once', () => {
+    const at = (name: string, address?: string) => stationAddressFor({ name, address }, 'Paris');
+    expect(at('Gare de Lyon')).toBe('Gare de Lyon, Paris');
+    expect(at('Gare de Lyon', '20 Boulevard Diderot')).toBe('Gare de Lyon, 20 Boulevard Diderot, Paris');
+    expect(at('Paris Gare de Lyon')).toBe('Paris Gare de Lyon');
+    expect(stationAddressFor({ name: 'Gare de Lyon' })).toBe('Gare de Lyon');
   });
 });
 
@@ -87,7 +97,7 @@ describe('AddressField', () => {
         <AddressField
           trip={trip}
           destinationId="paris"
-          stays
+          only="stays"
           defaultValue={defaultValue}
           onChange={onChange}
           onPick={onPick}
@@ -113,7 +123,7 @@ describe('AddressField', () => {
     expect(suggestPlaces).toHaveBeenCalledExactlyOnceWith('trip1', {
       text: 'regi',
       destinationId: 'paris',
-      stays: true,
+      only: 'stays',
     });
     expect(field()).toHaveValue('2 Place des Pyramides, Paris');
     expect(onChange).toHaveBeenLastCalledWith('2 Place des Pyramides, Paris');

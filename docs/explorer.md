@@ -41,18 +41,23 @@ ratings or free rooms.
 
 ### Finding an address
 
-The address of a lodging or an activity can be found by name: type a few letters of a hotel, a station, a sight or a
+The address of a lodging, an activity, a train, a bus or a ferry can be found by name: type a few letters of a hotel, a station, a sight or a
 restaurant near one of the trip's destinations, and pick it. Surmai fills in the address, and puts the pin where the place
 is rather than in the middle of the city. This is also for where a tour picks people up. Anything else can be typed as before.
 
 - For a lodging, only places to stay are suggested: hotels, hostels, guest houses, motels and holiday apartments. It can also
   be found by typing its name in the Name field, and picking it there replaces the address too.
 - For an activity, everything Surmai keeps is suggested. Cities are not: they are the destinations of the trip.
-- The names are looked up in what Surmai keeps, so what people type stays on your server.
+- For a train, bus or ferry, only stations and ferry terminals are suggested. The name of the station is part of the
+  address, such as `Gare de Lyon, Paris`, and the map draws the journey from station to station. The city stays what the
+  journey is called by.
+- The names are looked up in what Surmai keeps, so what people type stays on your server. That is only what is near the
+  trip's destinations: a station at home is not found, unless home is one of them.
 - Accents do not matter: `hotel` finds `Hôtel`.
 - OpenStreetMap has no street for many places, and then only the city is filled in. The pin is right all the same, and the
   form says which place it goes to. Links to a maps app look for the place by its name.
-- The place belongs to the address. When the address is changed, the pin goes back to the destination.
+- The place belongs to the address. When the address is changed, the pin goes back to the destination, or to the city for a
+  journey.
 - Streets and house numbers cannot be looked up.
 - A Gazetteer from before hotels and stations were added has none, until it has been updated and has made its files again.
 

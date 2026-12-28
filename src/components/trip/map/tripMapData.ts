@@ -118,8 +118,11 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
     return;
   }
 
-  const from = toLatLng(metadata.origin);
-  const to = toLatLng(metadata.destination);
+  // The station that was picked for an address, or else the city
+  const origin = locationAt(metadata.originAddress, metadata.originLocation) || metadata.origin;
+  const destination = locationAt(metadata.destinationAddress, metadata.destinationLocation) || metadata.destination;
+  const from = toLatLng(origin);
+  const to = toLatLng(destination);
   if (!from && !to) {
     data.unplaced.push({ ...entry, missing: 'place' });
     return;
@@ -130,7 +133,7 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
       key: `${entry.id}-origin`,
       role: 'origin',
       position: from,
-      placeName: placeName(metadata.origin, transportation.origin),
+      placeName: placeName(origin, transportation.origin),
     });
   } else {
     data.unplaced.push({ ...entry, missing: 'origin' });
@@ -141,7 +144,7 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
       key: `${entry.id}-destination`,
       role: 'destination',
       position: to,
-      placeName: placeName(metadata.destination, transportation.destination),
+      placeName: placeName(destination, transportation.destination),
     });
   } else {
     data.unplaced.push({ ...entry, missing: 'destination' });

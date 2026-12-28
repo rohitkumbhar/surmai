@@ -32,4 +32,7 @@ func TestSuggestionsLeaveOutHiddenCategories(t *testing.T) {
 	if only := (Question{Stays: true}).Wanted(); !slices.Equal(only, stays.Tags()) {
 		t.Errorf("wanted = %v, want only places to stay", only)
 	}
+	if only := (Question{Stations: true}).Wanted(); !slices.Equal(only, Stations) {
+		t.Errorf("wanted = %v, want only stations", only)
+	}
 }

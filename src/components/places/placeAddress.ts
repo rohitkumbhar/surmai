@@ -12,6 +12,18 @@ export const addressFor = (place: Pick<PlaceSuggestion, 'address'>, destinationN
   return [address, hasCity ? '' : destinationName || ''].filter((part) => part).join(', ');
 };
 
+/**
+ * The same for a station. A journey shows nothing but the address, and nobody
+ * looks for a train by the street, so this does begin with the name.
+ */
+export const stationAddressFor = (
+  station: Pick<PlaceSuggestion, 'name' | 'address'>,
+  destinationName?: string
+): string => {
+  const address = addressFor(station, destinationName);
+  return address && !station.name.includes(address) ? `${station.name}, ${address}` : station.name;
+};
+
 /** Where a picked place is, to keep with the address it was picked for. */
 export const locationOf = (
   place: Pick<PlaceSuggestion, 'id' | 'name' | 'latitude' | 'longitude'>,
