@@ -149,6 +149,7 @@ export const GenericActivityForm = ({
             location={form.getValues().location}
             label={t('activity_address', 'Address')}
             description={t('activity_address_desc', 'Location of the activity')}
+            required={false}
             {...form.getInputProps('address')}
             onPick={({ location, destination }) => {
               form.setFieldValue('location', location);

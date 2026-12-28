@@ -121,4 +121,20 @@ describe('GenericActivityForm', () => {
     await waitFor(() => expect(api.saveActivity).toHaveBeenCalledTimes(1));
     expect(payload().existingExpenseId).toBe('');
   });
+
+  it('saves an activity with a destination but no address', async () => {
+    renderForm(
+      <GenericActivityForm
+        trip={trip}
+        activity={{ ...museum, address: '' } as unknown as Activity}
+        onSuccess={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await save();
+
+    await waitFor(() => expect(api.saveActivity).toHaveBeenCalledTimes(1));
+    expect(payload().entityData).toMatchObject({ address: '', metadata: { place: { id: 'pl-1', name: 'Paris' } } });
+  });
 });
