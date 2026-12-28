@@ -1,7 +1,11 @@
-import { NumberInput, rem, Select } from '@mantine/core';
+import { NumberInput, Select } from '@mantine/core';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { currencyCodes } from '@src/components/util/currencyCodes.ts';
+import classes from '@src/components/util/CurrencyInput.module.css';
+
+import type { ReactNode } from 'react';
 
 export const CurrencyInput = ({
   currencyCodeKey,
@@ -10,6 +14,7 @@ export const CurrencyInput = ({
   currencyCodeProps,
   label,
   description,
+  payer,
 }: {
   currencyCodeKey: string;
   costKey: string;
@@ -18,8 +23,12 @@ export const CurrencyInput = ({
   label: string;
   description: string;
   maxWidth?: number;
+  /** Who paid, asked for once there is an amount */
+  payer?: ReactNode;
 }) => {
   const { t } = useTranslation();
+  const [typed, setTyped] = useState(costProps.defaultValue);
+  const amount = 'value' in costProps ? costProps.value : typed;
   const select = (
     <Select
       key={currencyCodeKey}
@@ -29,37 +38,32 @@ export const CurrencyInput = ({
       searchable
       rightSectionWidth={28}
       withCheckIcon={false}
-      styles={{
-        input: {
-          fontWeight: 500,
-          // borderTop: 'none',
-          // borderBottom: 'none',
-          marginBottom: '5px',
-
-          borderTopLeftRadius: 0,
-          borderBottomLeftRadius: 0,
-          width: rem(92),
-          marginRight: rem(-2),
-        },
-      }}
+      classNames={{ wrapper: classes.currencyWrapper, input: classes.currency }}
     />
   );
 
   return (
-    <NumberInput
-      type="number"
-      placeholder=""
-      label={label}
-      description={description}
-      rightSection={select}
-      rightSectionWidth={92}
-      key={costKey}
-      allowNegative={false}
-      allowDecimal={true}
-      allowLeadingZeros={false}
-      decimalScale={2}
-      // maw={rem(maxWidth)}
-      {...costProps}
-    />
+    <>
+      <NumberInput
+        type="number"
+        placeholder=""
+        label={label}
+        description={description}
+        rightSection={select}
+        rightSectionWidth={92}
+        classNames={{ wrapper: classes.field }}
+        key={costKey}
+        allowNegative={false}
+        allowDecimal={true}
+        allowLeadingZeros={false}
+        decimalScale={2}
+        {...costProps}
+        onChange={(value) => {
+          setTyped(value);
+          costProps.onChange(value);
+        }}
+      />
+      {Number(amount) > 0 && payer}
+    </>
   );
 };

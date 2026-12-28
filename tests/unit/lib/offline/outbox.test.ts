@@ -319,13 +319,19 @@ describe('offline changes', () => {
       't1',
       {
         entityData: { type: 'flight', origin: 'JFK', destination: 'CDG' },
-        expense: { name: 'Flight', cost: { value: 300, currency: 'USD' }, occurredOn: '', category: 'transportation' },
+        expense: {
+          name: 'Flight',
+          cost: { value: 300, currency: 'USD' },
+          occurredOn: '',
+          category: 'transportation',
+          paidBy: 'tp1',
+        },
       },
       []
     );
 
     const [expense, flight] = await getOutbox();
-    expect(expense).toMatchObject({ action: 'create', collection: 'trip_expenses', data: { name: 'Flight' } });
+    expect(expense).toMatchObject({ action: 'create', collection: 'trip_expenses', data: { name: 'Flight', paidBy: 'tp1' } });
     expect(flight).toMatchObject({
       action: 'create',
       collection: 'transportations',

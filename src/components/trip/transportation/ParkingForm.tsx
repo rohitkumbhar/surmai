@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
+import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
 import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { DateTimePicker } from '@src/components/util/DateFields.tsx';
@@ -65,6 +66,8 @@ export const ParkingForm = ({
       currencyCode: expense?.cost?.currency || user?.currencyCode || 'USD',
       place: parking?.metadata?.place,
       travellers: parking?.travellers || [],
+      bookedBy: parking?.bookedBy,
+      paidBy: expense?.paidBy,
       notes: parking?.metadata?.notes || '',
     },
     validate: {},
@@ -92,6 +95,7 @@ export const ParkingForm = ({
               cost: { value: values.cost as number, currency: values.currencyCode as string },
               occurredOn: fakeAsUtcString(values.startDate),
               category: 'transportation',
+              paidBy: values.paidBy || '',
             }
           : undefined,
         entityData: {
@@ -100,6 +104,7 @@ export const ParkingForm = ({
           destination: values.address,
           link: values.link,
           travellers: values.travellers || [],
+          bookedBy: values.bookedBy || '',
           cost: { value: values.cost, currency: values.currencyCode },
           departureTime: fakeAsUtcString(values.startDate),
           arrivalTime: fakeAsUtcString(values.endDate),
@@ -223,6 +228,12 @@ export const ParkingForm = ({
             key={form.key('confirmationCode')}
             {...form.getInputProps('confirmationCode')}
           />
+          <PersonSelect
+            label={t('booked_by', 'Booked by')}
+            tripTravellers={tripTravellers}
+            key={form.key('bookedBy')}
+            {...form.getInputProps('bookedBy')}
+          />
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 6 }}>
@@ -233,6 +244,15 @@ export const ParkingForm = ({
             currencyCodeProps={form.getInputProps('currencyCode')}
             label={t('parking_cost', 'Cost')}
             description={t('parking_cost_desc', 'Charges for this parking')}
+            payer={
+              <PersonSelect
+                label={t('paid_by', 'Paid by')}
+                tripTravellers={tripTravellers}
+                open
+                key={form.key('paidBy')}
+                {...form.getInputProps('paidBy')}
+              />
+            }
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>

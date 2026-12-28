@@ -16,6 +16,8 @@ type saveEntityExpense struct {
 	Cost       map[string]any `json:"cost"`
 	OccurredOn string         `json:"occurredOn"`
 	Category   string         `json:"category"`
+	// Left out by an app from before there was one, which must not clear it
+	PaidBy *string `json:"paidBy"`
 }
 
 type saveEntityRequest struct {
@@ -165,6 +167,9 @@ func saveEntity(e *core.RequestEvent, collectionName string) error {
 					expenseRecord.Set("category", req.Expense.Category)
 				}
 				expenseRecord.Set("cost", req.Expense.Cost)
+				if req.Expense.PaidBy != nil {
+					expenseRecord.Set("paidBy", *req.Expense.PaidBy)
+				}
 				if err := txApp.Save(expenseRecord); err != nil {
 					return fmt.Errorf("failed to update expense: %w", err)
 				}
@@ -177,6 +182,9 @@ func saveEntity(e *core.RequestEvent, collectionName string) error {
 				expenseRecord.Set("cost", req.Expense.Cost)
 				expenseRecord.Set("occurredOn", req.Expense.OccurredOn)
 				expenseRecord.Set("category", req.Expense.Category)
+				if req.Expense.PaidBy != nil {
+					expenseRecord.Set("paidBy", *req.Expense.PaidBy)
+				}
 				if err := txApp.Save(expenseRecord); err != nil {
 					return fmt.Errorf("failed to create expense: %w", err)
 				}

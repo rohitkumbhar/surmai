@@ -317,11 +317,25 @@ type references struct {
 }
 
 // bookings counts the bookings that name the profiles. An entry of a trip's
-// lists is not one.
+// lists is not one, and neither is an expense.
 func (r *references) bookings() int {
 	seen := map[string]bool{}
 	for _, ref := range r.relations {
-		if name := ref.record.Collection().Name; name != "trips" && name != "trip_list_items" {
+		if name := ref.record.Collection().Name; name != "trips" && name != "trip_list_items" && name != expensesCollection {
+			seen[ref.record.Id] = true
+		}
+	}
+	return len(seen)
+}
+
+// expenseCount counts the expenses the profiles have a share in or paid for.
+func (r *references) expenseCount() int {
+	seen := map[string]bool{}
+	for _, entry := range r.expenses {
+		seen[entry.expense.Id] = true
+	}
+	for _, ref := range r.relations {
+		if ref.record.Collection().Name == expensesCollection {
 			seen[ref.record.Id] = true
 		}
 	}

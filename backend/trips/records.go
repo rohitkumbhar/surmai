@@ -62,6 +62,7 @@ func Activities(app core.App, trip *core.Record) []*bt.Activity {
 			Link:                 r.GetString("link"),
 			ExpenseId:            r.GetString("expenseId"),
 			Travellers:           r.GetStringSlice("travellers"),
+			BookedBy:             r.GetString("bookedBy"),
 		}
 		_ = r.UnmarshalJSONField("metadata", &item.Metadata)
 		_ = r.UnmarshalJSONField("timezoneSource", &item.TimezoneSource)
@@ -91,6 +92,7 @@ func Lodgings(app core.App, trip *core.Record) []*bt.Lodging {
 			Link:                 r.GetString("link"),
 			ExpenseId:            r.GetString("expenseId"),
 			Travellers:           r.GetStringSlice("travellers"),
+			BookedBy:             r.GetString("bookedBy"),
 		}
 		_ = r.UnmarshalJSONField("metadata", &item.Metadata)
 		_ = r.UnmarshalJSONField("timezoneSource", &item.TimezoneSource)
@@ -120,6 +122,7 @@ func Transportations(app core.App, trip *core.Record) []*bt.Transportation {
 			Link:                 r.GetString("link"),
 			ExpenseId:            r.GetString("expenseId"),
 			Travellers:           r.GetStringSlice("travellers"),
+			BookedBy:             r.GetString("bookedBy"),
 		}
 		_ = r.UnmarshalJSONField("metadata", &item.Metadata)
 		_ = r.UnmarshalJSONField("timezoneSource", &item.TimezoneSource)
@@ -142,6 +145,7 @@ func Expenses(app core.App, trip *core.Record) []*bt.Expense {
 			OccurredOn:           r.GetDateTime("occurredOn"),
 			Notes:                r.GetString("notes"),
 			Category:             r.GetString("category"),
+			PaidBy:               r.GetString("paidBy"),
 			AttachmentReferences: r.GetStringSlice("attachmentReferences"),
 		}
 		_ = r.UnmarshalJSONField("cost", &item.Cost)

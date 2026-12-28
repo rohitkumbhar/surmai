@@ -230,6 +230,7 @@ func importActivities(app core.App, mapping map[string]string, expenseMapping ma
 			record.Set("attachmentReferences", getMappedAttachments(mapping, a.AttachmentReferences))
 			record.Set("expenseId", getOrLinkExpense(app, a.ExpenseId, expenseMapping, tripData, tripId, mapping, travellerMapping))
 
+			record.Set("bookedBy", travellerMapping[a.BookedBy])
 			if a.Travellers != nil {
 				updatedTravellers := make([]string, 0, len(a.Travellers))
 				for _, traveller := range a.Travellers {
@@ -260,6 +261,7 @@ func importExpenses(app core.App, mapping map[string]string, tripData bt.Exporte
 			record.Set("trip", tripId)
 			record.Set("attachmentReferences", getMappedAttachments(mapping, e.AttachmentReferences))
 			record.Set("splits", getMappedSplits(travellerMapping, e.Splits))
+			record.Set("paidBy", travellerMapping[e.PaidBy])
 			_ = app.Save(record)
 			expenseMapping[e.Id] = record.Id
 		}
@@ -289,6 +291,7 @@ func getOrLinkExpense(app core.App, oldExpenseId string, expenseMapping map[stri
 			record.Set("trip", tripId)
 			record.Set("attachmentReferences", getMappedAttachments(mapping, e.AttachmentReferences))
 			record.Set("splits", getMappedSplits(travellerMapping, e.Splits))
+			record.Set("paidBy", travellerMapping[e.PaidBy])
 			err := app.Save(record)
 			if err == nil {
 				expenseMapping[oldExpenseId] = record.Id
@@ -333,6 +336,7 @@ func importLodgings(app core.App, mapping map[string]string, expenseMapping map[
 			record.Set("attachmentReferences", getMappedAttachments(mapping, l.AttachmentReferences))
 			record.Set("expenseId", getOrLinkExpense(app, l.ExpenseId, expenseMapping, tripData, tripId, mapping, travellerMapping))
 
+			record.Set("bookedBy", travellerMapping[l.BookedBy])
 			if l.Travellers != nil {
 				updatedTravellers := make([]string, 0, len(l.Travellers))
 				for _, traveller := range l.Travellers {
@@ -384,6 +388,7 @@ func importTransportations(e core.App, attachmentReferenceMapping map[string]str
 			record.Set("attachmentReferences", getMappedAttachments(attachmentReferenceMapping, tr.AttachmentReferences))
 			record.Set("expenseId", getOrLinkExpense(e, tr.ExpenseId, expenseMapping, tripData, tripId, attachmentReferenceMapping, travellerMapping))
 
+			record.Set("bookedBy", travellerMapping[tr.BookedBy])
 			if tr.Travellers != nil {
 				updatedTravellers := make([]string, 0, len(tr.Travellers))
 				for _, traveller := range tr.Travellers {

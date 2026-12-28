@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { NotSyncedBadge } from '@src/components/offline/NotSyncedBadge.tsx';
+import { BookingPeople } from '@src/components/trip/BookingPeople.tsx';
 import classes from '@src/components/trip/expenses/Expenses.module.css';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { attachmentFileName, getAttachmentUrl } from '@src/lib/api';
@@ -81,6 +82,7 @@ export const ExpenseRow = ({
         </Badge>
       </Table.Td>
       <Table.Td className={classes.details}>
+        <BookingPeople paidBy={expense.paidBy} tripTravellers={tripTravellers} />
         {sharedWith.length > 0 && (
           <Text size="xs" c="dimmed">
             {t('expense_split_between', 'Split: {{names}}', { names: sharedWith.join(', ') })}

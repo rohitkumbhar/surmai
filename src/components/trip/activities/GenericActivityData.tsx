@@ -9,6 +9,7 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { GenericActivityForm } from '@src/components/trip/activities/GenericActivityForm.tsx';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
+import { BookingPeople } from '@src/components/trip/BookingPeople.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
@@ -89,6 +90,7 @@ export const GenericActivityData = ({
       details={
         <>
           <TravellerBadges travellerIds={activity.travellers} tripTravellers={tripTravellers} />
+          <BookingPeople bookedBy={activity.bookedBy} paidBy={expense?.paidBy} tripTravellers={tripTravellers} />
           {attachments && (
             <Attachments
               onDelete={(attachmentId) => deleteActivityAttachments(activity.id, attachmentId).then(() => refetch())}

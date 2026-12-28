@@ -1,18 +1,20 @@
 package travellers
 
 import (
+	"slices"
+
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Fields that name travellers, in the records a client can save.
-var travellerFields = map[string]string{
-	"trips":            "travellers",
-	"transportations":  "travellers",
-	"lodgings":         "travellers",
-	"activities":       "travellers",
-	"trip_list_items":  "traveller",
-	expensesCollection: "splits",
+var travellerFields = map[string][]string{
+	"trips":            {"travellers"},
+	"transportations":  {"travellers", "bookedBy"},
+	"lodgings":         {"travellers", "bookedBy"},
+	"activities":       {"travellers", "bookedBy"},
+	"trip_list_items":  {"traveller"},
+	expensesCollection: {"splits", "paidBy"},
 }
 
 // BindHooks makes a save that still names a merged profile name the one it
@@ -24,10 +26,12 @@ var travellerFields = map[string]string{
 // in an expense.
 func BindHooks(app core.App) {
 	app.OnRecordDeleteRequest(profilesCollection).BindFunc(guardDelete)
-	for collection, field := range travellerFields {
+	for collection, fields := range travellerFields {
 		redirect := func(e *core.RecordEvent) error {
-			if err := redirectRecord(e.App, e.Record, field); err != nil {
-				return err
+			for _, field := range fields {
+				if err := redirectRecord(e.App, e.Record, field); err != nil {
+					return err
+				}
 			}
 			return e.Next()
 		}
@@ -64,7 +68,7 @@ func redirectRecord(app core.App, record *core.Record, field string) error {
 // which has to be redirected too, or the merge would look like someone else's
 // change to the same field.
 func Redirect(app core.App, collection, field string, value any) (any, error) {
-	if travellerFields[collection] != field {
+	if !slices.Contains(travellerFields[collection], field) {
 		return value, nil
 	}
 	// A field with one traveller holds the id itself

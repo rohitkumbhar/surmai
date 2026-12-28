@@ -12,6 +12,7 @@ import { refreshQueries } from '@src/components/offline/refreshTrips.ts';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { ExpenseSplitSection } from '@src/components/trip/expenses/ExpenseSplitSection.tsx';
 import { defaultCurrency } from '@src/components/trip/expenses/helper.ts';
+import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
 import { createExpense, deleteExpense, updateExpense, uploadAttachments } from '@src/lib/api';
@@ -79,6 +80,7 @@ export const ExpenseFormModal = ({
       category: null,
       splitEnabled: false,
       splits: [],
+      paidBy: null,
     },
     validate: {
       splits: (_value, values) => {
@@ -113,6 +115,7 @@ export const ExpenseFormModal = ({
           category: expense.category || null,
           splitEnabled: !!(expense.splits && expense.splits.length > 0),
           splits: expense.splits || [],
+          paidBy: expense.paidBy || null,
         });
       } else {
         setExistingAttachments([]);
@@ -146,6 +149,7 @@ export const ExpenseFormModal = ({
         category: values.category || undefined,
         attachmentReferences: allAttachmentIds,
         splits: values.splitEnabled ? values.splits : undefined,
+        paidBy: values.paidBy || '',
       };
 
       if (expense) {
@@ -237,6 +241,15 @@ export const ExpenseFormModal = ({
               currencyCodeProps={form.getInputProps('currency')}
               label={t('amount', 'Amount')}
               description={t('expense_amount_desc', 'Value')}
+              payer={
+                <PersonSelect
+                  label={t('paid_by', 'Paid by')}
+                  tripTravellers={tripTravellers}
+                  open
+                  key={form.key('paidBy')}
+                  {...form.getInputProps('paidBy')}
+                />
+              }
             />
           </Grid.Col>
           <Grid.Col span={12}>

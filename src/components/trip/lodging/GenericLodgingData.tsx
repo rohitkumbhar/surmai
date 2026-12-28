@@ -8,6 +8,7 @@ import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
+import { BookingPeople } from '@src/components/trip/BookingPeople.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
 import { GenericLodgingForm } from '@src/components/trip/lodging/GenericLodgingForm.tsx';
@@ -88,6 +89,7 @@ export const GenericLodgingData = ({
       details={
         <>
           <TravellerBadges travellerIds={lodging.travellers} tripTravellers={tripTravellers} />
+          <BookingPeople bookedBy={lodging.bookedBy} paidBy={expense?.paidBy} tripTravellers={tripTravellers} />
           {attachments && (
             <Attachments
               onDelete={(attachmentId) => deleteLodgingAttachments(lodging.id, attachmentId).then(() => refetch())}
