@@ -74,7 +74,7 @@ export const AttachmentViewer = ({
           {!documentUrl && <Loader type="dots" />}
           {documentUrl && isPdf && <PDFViewer documentUrl={documentUrl} />}
           {documentUrl && isImage && <ImageViewer imageUrl={documentUrl} imageName={fileName} />}
-          {documentUrl && isHtml && <HtmlViewer url={documentUrl} />}
+          {documentUrl && isHtml && <HtmlViewer url={documentUrl} name={fileName} />}
           {!(isPdf || isImage || isHtml) && <div>{t('attachment_not_viewable', 'Unable to render this file')}</div>}
         </Suspense>
       </Group>
