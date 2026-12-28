@@ -1371,6 +1371,7 @@
     "recipient_email_description": "Endereço de e-mail do destinatário",
     "redress_number": "Número de redress",
     "reject": "Rejeitar",
+    "reload_airports": "Recarregar aeroportos",
     "reload_places": "Recarregar locais",
     "remaining": "Restante",
     "remove": "Remover",

@@ -1323,6 +1323,7 @@
   "recipient_email_description": "Email address for the recipient",
   "redress_number": "Redress Number",
   "reject": "Reject",
+  "reload_airports": "Reload Airports",
   "reload_places": "Reload Places",
   "remaining": "Remaining",
   "remove": "Remove",

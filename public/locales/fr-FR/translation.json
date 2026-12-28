@@ -1379,6 +1379,7 @@
     "recipient_email_description": "Adresse e-mail du destinataire",
     "redress_number": "Numéro Redress",
     "reject": "Rejeter",
+    "reload_airports": "Recharger les aéroports",
     "reload_places": "Recharger les lieux",
     "remaining": "Restant",
     "remove": "Retirer",

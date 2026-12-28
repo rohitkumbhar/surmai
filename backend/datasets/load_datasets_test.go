@@ -68,6 +68,45 @@ func TestLoadAirportsDataset(t *testing.T) {
 	}
 }
 
+// A server that has airports gets the new ones too, and loses none it needs.
+func TestLoadingAirportsAgain(t *testing.T) {
+	useBundledFiles(t)
+	app := testutil.NewApp(t)
+	add := func(name, code string) string {
+		return testutil.CreateRecord(t, app, "airports", map[string]any{"name": name, "iataCode": code, "timezone": "UTC"}).Id
+	}
+	jfk, own, nameless := add("Idlewild", "JFK"), add("Our airstrip", "ZZZ"), add("Without a code", "")
+
+	first, err := datasets.LoadAirportsDataset(app, testutil.TimezoneFinder())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renewed, err := app.FindRecordById("airports", jfk); err != nil || renewed.GetString("name") == "Idlewild" ||
+		renewed.GetString("timezone") != "America/New_York" {
+		t.Errorf("JFK = %v, error %v, want it renewed in place", renewed, err)
+	}
+	if _, err := app.FindRecordById("airports", own); err != nil {
+		t.Errorf("an airport somebody added is gone: %v", err)
+	}
+	if _, err := app.FindRecordById("airports", nameless); err == nil {
+		t.Error("an airport without a code is still there")
+	}
+	// Palm Beach has a new code, and flights from before have the old one
+	for _, code := range []string{"DJT", "PBI", "KTI"} {
+		if _, err := app.FindFirstRecordByData("airports", "iataCode", code); err != nil {
+			t.Errorf("%s is missing: %v", code, err)
+		}
+	}
+
+	second, err := datasets.LoadAirportsDataset(app, testutil.TimezoneFinder())
+	if err != nil || second != first {
+		t.Errorf("loading again gives %d airports, error %v, want %d", second, err, first)
+	}
+	if again, err := app.FindFirstRecordByData("airports", "iataCode", "JFK"); err != nil || again.Id != jfk {
+		t.Errorf("JFK is another record now, error %v", err)
+	}
+}
+
 // Loading is idempotent: running it twice must not duplicate rows.
 func TestLoadingADatasetTwice(t *testing.T) {
 	useBundledFiles(t)
