@@ -19,7 +19,13 @@ vi.mock('@src/auth/useCurrentUser', () => ({
   useCurrentUser: () => currentUser,
 }));
 
-let outbox: { tripId: string; collection: string; recordId: string; action: string }[] = [];
+let outbox: {
+  tripId: string;
+  collection: string;
+  recordId: string;
+  action: string;
+  fields?: Record<string, unknown>;
+}[] = [];
 vi.mock('@src/lib/offline/outbox', () => ({
   useOutbox: () => ({ outbox }),
 }));
@@ -190,6 +196,8 @@ it('keeps the totals as the server has them while expense changes wait to be syn
     { tripId: 't1', collection: 'trip_expenses', recordId: 'e1', action: 'update' },
     { tripId: 't1', collection: 'trip_expenses', recordId: 'e3', action: 'delete' },
     { tripId: 't1', collection: 'trip_expenses', recordId: 'e4', action: 'create' },
+    // who paid for the lunch changes no total
+    { tripId: 't1', collection: 'trip_expenses', recordId: 'e2', action: 'update', fields: { paidBy: {} } },
     { tripId: 't1', collection: 'lodgings', recordId: 'l1', action: 'update' },
     { tripId: 't2', collection: 'trip_expenses', recordId: 'x1', action: 'create' },
   ];

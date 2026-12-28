@@ -39,8 +39,8 @@ pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : (pdfFonts as any).vfs;
  * greyscale; colour is kept to the small type labels.
  */
 const INK = '#1f2328';
-const MUTED = '#5b6372';
-const RULE = '#d0d5dc';
+export const MUTED = '#5b6372';
+export const RULE = '#d0d5dc';
 const LINK = '#1c4f8a';
 
 // The same tones as the Itinerary tab, dark enough for paper
@@ -320,7 +320,7 @@ const dayTable = (
   } as Content;
 };
 
-const tripHeader = (trip: Trip, kind: string, tripTravellers: TravellerProfile[]): Content[] => {
+export const tripHeader = (trip: Trip, kind: string, tripTravellers: TravellerProfile[]): Content[] => {
   const nights = Math.max(tripDays(trip).length - 1, 0);
   const travellers =
     trip.participants?.map((participant) => getName(participant)).filter(Boolean) ||
@@ -522,7 +522,7 @@ const document = (trip: Trip, kind: string, content: Content[]): TDocumentDefini
   defaultStyle: { color: INK, fontSize: 9.5, lineHeight: 1.2 },
 });
 
-const sectionHeading = (title: string): Content[] => [
+export const sectionHeading = (title: string): Content[] => [
   { text: title, fontSize: 11.5, bold: true, color: INK, margin: [0, 18, 0, 4] },
   {
     canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth(), y2: 0, lineWidth: 0.8, lineColor: INK }],
@@ -603,6 +603,10 @@ const lists = (items: TripListItem[], activities: Activity[], tripTravellers: Tr
   ];
 };
 
+/** Downloads a document about the trip that looks like the itinerary. */
+export const downloadDocument = (trip: Trip, kind: string, content: Content[]) =>
+  pdfMake.createPdf(document(trip, kind, content)).download(`${trip.name}_${kind.replace(/ /g, '_')}.pdf`);
+
 const daysOf = (trip: Trip, transportations: Transportation[], lodgings: Lodging[], activities: Activity[]) =>
   itineraryDays(
     trip,
@@ -630,6 +634,5 @@ export const downloadItinerary = (
     ...notes(trip),
   ];
 
-  const fileName = `${trip.name}_${kind.replace(/ /g, '_')}.pdf`;
-  pdfMake.createPdf(document(trip, kind, content)).download(fileName);
+  downloadDocument(trip, kind, content);
 };

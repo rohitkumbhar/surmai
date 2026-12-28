@@ -3,6 +3,7 @@ import {
   IconAlertTriangle,
   IconArrowDown,
   IconArrowUp,
+  IconArrowsExchange,
   IconArrowsSort,
   IconCloudUpload,
   IconDownload,
@@ -17,6 +18,7 @@ import { ExpenseFormModal } from '@src/components/trip/expenses/ExpenseFormModal
 import { ExpenseRow } from '@src/components/trip/expenses/ExpenseRow.tsx';
 import classes from '@src/components/trip/expenses/Expenses.module.css';
 import { ExpenseStatCards } from '@src/components/trip/expenses/ExpenseStatCards.tsx';
+import { SettleUpModal } from '@src/components/trip/expenses/settle/SettleUpModal.tsx';
 import { useTripExpenses } from '@src/components/trip/expenses/useTripExpenses.ts';
 
 import type { Attachment, Expense, TravellerProfile, Trip } from '@src/types/trips.ts';
@@ -32,6 +34,7 @@ export const ExpensesPanel = ({
 }) => {
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [settling, setSettling] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [sortBy, setSortBy] = useState<'date' | 'name' | 'category' | 'amount' | null>(null);
   const [search, setSearch] = useState('');
@@ -221,6 +224,17 @@ export const ExpensesPanel = ({
           >
             {t('download_csv', 'Download CSV')}
           </Button>
+          {(trip.travellers?.length || 0) > 1 && (
+            <Button
+              size="sm"
+              leftSection={<IconArrowsExchange size={16} />}
+              variant="default"
+              onClick={() => setSettling(true)}
+              disabled={isLoading || !convertedExpenses?.length}
+            >
+              {t('settle_up', 'Settle up')}
+            </Button>
+          )}
           {trip.canUpdate && (
             <Button size="sm" leftSection={<IconPlus size={16} />} onClick={openModalForAdd}>
               {t('add_expense', 'Add Expense')}
@@ -330,6 +344,15 @@ export const ExpensesPanel = ({
         trip={trip}
         expense={selectedExpense}
         tripAttachments={tripAttachments}
+        tripTravellers={tripTravellers}
+        isMobile={isMobile}
+      />
+      <SettleUpModal
+        opened={settling}
+        onClose={() => setSettling(false)}
+        trip={trip}
+        expenses={convertedExpenses}
+        currency={targetCurrency}
         tripTravellers={tripTravellers}
         isMobile={isMobile}
       />
