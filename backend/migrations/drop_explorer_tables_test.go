@@ -63,6 +63,7 @@ func TestDroppingTheExplorerTablesCanBeReverted(t *testing.T) {
 			t.Fatalf("reverted %v, error %v, want %s", reverted, err, name)
 		}
 	}
+	down("1799100000_ignore_capitals_in_account_emails.go")
 	down("1799000000_drop_explorer_tables.go")
 	reverted := explorerTables(t, app)
 
