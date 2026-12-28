@@ -8,7 +8,8 @@ on:
     branches: [ "main" ]
 
 # The registry login below uses a PAT, so the workflow token only needs to read
-# the repository.
+# the repository. A pull request only builds the image, and one from a fork is
+# not given the PAT, so pull requests do not log in.
 permissions:
   contents: read
 
@@ -20,6 +21,9 @@ concurrency:
 
 jobs:
   build:
+    # Only this repository can publish the images, so a fork's own runs are skipped.
+    # A pull request from a fork runs here.
+    if: github.repository == 'rohitkumbhar/surmai'
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
@@ -34,6 +38,7 @@ jobs:
       with:
         images: ghcr.io/rohitkumbhar/surmai
     - name: Login to the Container registry
+      if: github.event_name != 'pull_request'
       uses: docker/login-action@v3
       with:
         registry: ghcr.io
@@ -61,6 +66,7 @@ jobs:
         # layers out of the Actions cache budget entirely.
 
   gazetteer:
+    if: github.repository == 'rohitkumbhar/surmai'
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
@@ -89,6 +95,7 @@ jobs:
         # For an image of several platforms, the registry reads the index
         DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
     - name: Login to the Container registry
+      if: github.event_name != 'pull_request'
       uses: docker/login-action@v3
       with:
         registry: ghcr.io
