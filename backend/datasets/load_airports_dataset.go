@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"github.com/ringsaturn/tzf"
-	"log"
 	"os"
 	"strconv"
+
+	"ganigeorgiev.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/ringsaturn/tzf"
 )
 
 type AirportDatasetEntry struct {
@@ -19,9 +20,12 @@ type AirportDatasetEntry struct {
 	IsoCountry string `json:"iso_country"`
 }
 
+// LoadAirportsDataset puts the bundled airports in the database, or renews the
+// ones that are there. An airport somebody added stays, and so does one that is
+// on the list no longer: flights keep a copy of their airports, but people still
+// look the old ones up. Only those without a code go, as no flight can use them.
 func LoadAirportsDataset(app core.App, finder tzf.F) (int, error) {
-
-	places, err := app.FindCollectionByNameOrId("airports")
+	collection, err := app.FindCollectionByNameOrId("airports")
 	if err != nil {
 		return -1, errors.New("collection `airports` does not exists")
 	}
@@ -30,42 +34,62 @@ func LoadAirportsDataset(app core.App, finder tzf.F) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("could not read the airports dataset: %w", err)
 	}
-
-	// Now let's unmarshall the data into `payload`
-	var payload []AirportDatasetEntry
-	err = json.Unmarshal(content, &payload)
-	if err != nil {
+	var airports []AirportDatasetEntry
+	if err := json.Unmarshal(content, &airports); err != nil {
 		return 0, fmt.Errorf("could not read the airports dataset: %w", err)
 	}
 
-	recordCount, err := app.CountRecords("airports")
-	if err != nil {
-		return -1, err
-	} else if recordCount > 0 {
-		return int(recordCount), nil
-	}
-
-	for _, airport := range payload {
-
-		record := core.NewRecord(places)
-		record.Set("name", airport.Name)
-		record.Set("iataCode", airport.IataCode)
-		record.Set("isoCountry", airport.IsoCountry)
-		record.Set("latitude", airport.Latitude)
-		record.Set("longitude", airport.Longitude)
-
-		if airport.Latitude != "" && airport.Longitude != "" {
-			lat, _ := strconv.ParseFloat(airport.Latitude, 64)
-			long, _ := strconv.ParseFloat(airport.Longitude, 64)
-			timezone := finder.GetTimezoneName(long, lat)
-			record.Set("timezone", timezone)
+	err = app.RunInTransaction(func(txApp core.App) error {
+		if _, err := txApp.DB().Delete(collection.Name, dbx.HashExp{"iataCode": ""}).Execute(); err != nil {
+			return err
 		}
-
-		err := app.Save(record)
+		records, err := txApp.FindAllRecords(collection)
 		if err != nil {
-			log.Printf("Error saving record: %v", err)
+			return err
 		}
+		known := make(map[string]*core.Record, len(records))
+		for _, record := range records {
+			known[record.GetString("iataCode")] = record
+		}
+
+		for _, airport := range airports {
+			record := known[airport.IataCode]
+			if record == nil {
+				record = core.NewRecord(collection)
+			}
+			values := map[string]string{
+				"name": airport.Name, "iataCode": airport.IataCode, "isoCountry": airport.IsoCountry,
+				"latitude": airport.Latitude, "longitude": airport.Longitude, "timezone": zoneAt(finder, airport),
+			}
+			changed := false
+			for field, value := range values {
+				if record.GetString(field) != value {
+					record.Set(field, value)
+					changed = true
+				}
+			}
+			if !changed {
+				continue
+			}
+			if err := txApp.Save(record); err != nil {
+				return fmt.Errorf("could not save the airport %s: %w", airport.IataCode, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
 	}
 
-	return len(payload), nil
+	count, err := app.CountRecords(collection)
+	return int(count), err
+}
+
+func zoneAt(finder tzf.F, airport AirportDatasetEntry) string {
+	lat, latErr := strconv.ParseFloat(airport.Latitude, 64)
+	lon, lonErr := strconv.ParseFloat(airport.Longitude, 64)
+	if latErr != nil || lonErr != nil {
+		return ""
+	}
+	return finder.GetTimezoneName(lon, lat)
 }

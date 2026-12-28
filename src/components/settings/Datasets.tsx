@@ -67,6 +67,7 @@ export const Datasets = () => {
         });
 
         loadAirports().then((results) => {
+          setAirportCount(results.count);
           clearLoadingNotification({
             id: notificationId,
             title: t('dataset', 'Dataset'),
@@ -140,9 +141,9 @@ export const Datasets = () => {
           </>
         }
         control={
-          airportCount === 0 && (
-            <Button onClick={airportsLoadConfirmationModal}>{t('load_airports', 'Load Airports')}</Button>
-          )
+          <Button variant={airportCount > 0 ? 'default' : 'filled'} onClick={airportsLoadConfirmationModal}>
+            {airportCount > 0 ? t('reload_airports', 'Reload Airports') : t('load_airports', 'Load Airports')}
+          </Button>
         }
       />
       <SettingCard

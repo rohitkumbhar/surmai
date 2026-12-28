@@ -1330,6 +1330,7 @@
     "recipient_email_description": "E-Mail-Adresse des Empfängers",
     "redress_number": "Beschwerdenummer",
     "reject": "Ablehnen",
+    "reload_airports": "Flughäfen neu laden",
     "reload_places": "Orte erneut laden",
     "remaining": "Verbleibend",
     "remove": "Entfernen",

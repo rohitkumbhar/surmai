@@ -35,14 +35,20 @@ export const AirportSelect = ({
   const combobox = useCombobox();
 
   useEffect(() => {
+    // The answer for "KT" can come after the one for "KTI"
+    let outdated = false;
     if (search?.length > 1) {
       setLoading(true);
       searchAirports(search).then((results) => {
+        if (outdated) return;
         setSearchResults(results.items as unknown as Airport[]);
         setLoading(false);
         combobox.openDropdown();
       });
     }
+    return () => {
+      outdated = true;
+    };
     // The combobox store from useCombobox() is rebuilt on every render, so
     // declaring it here would re-run this effect in a loop and the dropdown
     // would never settle long enough to be clicked.

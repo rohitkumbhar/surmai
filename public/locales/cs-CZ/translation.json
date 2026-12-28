@@ -1426,6 +1426,7 @@
     "recipient_email_description": "E-mailová adresa příjemce",
     "redress_number": "Redress Number",
     "reject": "Odmítnout",
+    "reload_airports": "Znovu načíst letiště",
     "reload_places": "Znovu načíst místa",
     "remaining": "Zbývá",
     "remove": "Odebrat",

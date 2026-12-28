@@ -1286,6 +1286,7 @@
     "recipient_email_description": "受信者のメールアドレス",
     "redress_number": "リッドレスナンバー",
     "reject": "拒否",
+    "reload_airports": "空港を再読み込み",
     "reload_places": "場所の再読込み",
     "remaining": "残り",
     "remove": "削除",

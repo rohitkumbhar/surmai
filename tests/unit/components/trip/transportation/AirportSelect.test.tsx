@@ -264,4 +264,23 @@ describe('AirportSelect', () => {
     );
     expect(screen.getByText('Destination Airport')).toBeInTheDocument();
   });
+
+  it('ignores the answer to what was typed before when it comes late', async () => {
+    let answerFirst: (value: unknown) => void = () => {};
+    (api.searchAirports as any).mockImplementation((text: string) =>
+      text === 'LA'
+        ? new Promise((resolve) => {
+            answerFirst = resolve;
+          })
+        : Promise.resolve({ items: [mockAirports[1]] })
+    );
+    renderWithMantine(<AirportSelect propName="origin" form={mockForm as any} label="From" description="Airport" />);
+    await userEvent.type(screen.getByRole('textbox'), 'LAX');
+    const found = () => screen.queryAllByRole('option', { hidden: true }).map((option) => option.textContent);
+    await waitFor(() => expect(found()).toEqual(['Los Angeles International AirportLAX']));
+
+    answerFirst({ items: mockAirports });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(found()).toEqual(['Los Angeles International AirportLAX']);
+  });
 });
