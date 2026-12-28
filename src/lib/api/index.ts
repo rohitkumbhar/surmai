@@ -4,6 +4,7 @@ export {
   logoutCurrentUser,
   isSessionRejected,
   endSession,
+  onUserGone,
   createUserWithPassword,
   isAdmin,
   getUserByEmail,

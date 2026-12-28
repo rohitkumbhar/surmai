@@ -54,7 +54,23 @@ export const logoutCurrentUser = async () => {
 };
 
 /** Forgets a session the server refused. Saved trips stay for the next sign-in. */
-export const endSession = () => pb.authStore.clear();
+export const endSession = () => {
+  pbAdmin.authStore.clear();
+  pb.authStore.clear();
+};
+
+/**
+ * Calls back when the user this page was used by is signed out, or someone else
+ * is signed in, here or in another tab. What the page has loaded is theirs.
+ */
+export const onUserGone = (callback: (next?: string) => void) => {
+  let current = pb.authStore.record?.id;
+  return pb.authStore.onChange((_token, record) => {
+    const previous = current;
+    current = record?.id;
+    if (previous && previous !== current) callback(current);
+  });
+};
 
 /** True when the server answered and refused the session. */
 export const isSessionRejected = (error: unknown) => {

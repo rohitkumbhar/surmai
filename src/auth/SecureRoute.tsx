@@ -22,15 +22,15 @@ export const SecureRoute = ({ children }: { children: React.ReactNode }) => {
       authRefresh().catch((error) => {
         // An unreachable server says nothing about the session
         if (isSessionRejected(error)) {
+          // Opens the sign-in page, see onUserGone in main.tsx
           endSession();
-          navigate('/login');
         } else {
           // The only request that notices a dead server once the session has expired
           void checkServer();
         }
       });
     }
-  }, [location, navigate, offline]);
+  }, [location, offline]);
 
   useEffect(() => {
     currentUser()
@@ -54,7 +54,7 @@ export const SecureRoute = ({ children }: { children: React.ReactNode }) => {
         })
         .catch((error) => {
           if (isSessionRejected(error)) {
-            navigate('/login');
+            endSession();
           }
         });
     } else {
