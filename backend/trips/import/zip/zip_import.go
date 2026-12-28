@@ -36,6 +36,39 @@ func checkSize(zipReader *zip.Reader) error {
 	return nil
 }
 
+// checkFiles adds up the files the trip names. checkSize counts each file of the
+// archive once, but a trip can name the same one any number of times, and it is
+// unpacked and stored each time.
+func checkFiles(zipReader *zip.Reader, data bt.ExportedTrip) error {
+	names := []string{data.Trip.CoverImageFileName}
+	for _, profile := range data.TravellerProfiles {
+		names = append(names, profile.Attachments...)
+	}
+	for _, attachment := range data.Attachments {
+		names = append(names, attachment.File)
+	}
+
+	left := int64(MaxUnpackedSize)
+	for _, name := range names {
+		// Opened the way it is read later, so that it is the same file
+		file, err := zipReader.Open(uploadPath(name))
+		if err != nil {
+			continue
+		}
+		info, err := file.Stat()
+		_ = file.Close()
+		if err != nil {
+			continue
+		}
+		if left -= info.Size(); left < 0 {
+			return ErrTooLarge
+		}
+	}
+	return nil
+}
+
+func uploadPath(fileName string) string { return "files/" + fileName }
+
 func readFile(zipReader *zip.Reader, name string) ([]byte, error) {
 	file, err := zipReader.Open(name)
 	if err != nil {
@@ -52,7 +85,7 @@ func readFile(zipReader *zip.Reader, name string) ([]byte, error) {
 
 // readUpload reads one of the files that belong to the trip or a traveller.
 func readUpload(zipReader *zip.Reader, fileName, uploadName string) (*filesystem.File, error) {
-	content, err := readFile(zipReader, "files/"+fileName)
+	content, err := readFile(zipReader, uploadPath(fileName))
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +111,10 @@ func ImportZip(e core.App, zipReader *zip.Reader, ownerId string) (string, error
 
 	if data.Trip == nil {
 		return "", fmt.Errorf("trip.json does not describe a trip")
+	}
+
+	if err := checkFiles(zipReader, data); err != nil {
+		return "", err
 	}
 
 	// create trip basic info
