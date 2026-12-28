@@ -110,7 +110,7 @@ export const ViewTrip = () => {
   }, [expenses, currency]);
 
   const { data: tripTravellers = [] } = useQuery<TravellerProfile[]>({
-    queryKey: ['listTripTravellerProfiles', tripId],
+    queryKey: ['listTripTravellerProfiles', tripId, trip?.travellers],
     queryFn: () => listTripTravellerProfiles(trip?.travellers || []),
     enabled: !!trip,
   });

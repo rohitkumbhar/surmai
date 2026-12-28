@@ -97,7 +97,7 @@ export const MyTrips = () => {
   const nextTripLoaded =
     !!nextTripEntries?.transportations && !!nextTripEntries.lodgings && !!nextTripEntries.activities;
   const { data: nextTripTravellers } = useQuery<TravellerProfile[]>({
-    queryKey: ['listTripTravellerProfiles', nextTrip?.id],
+    queryKey: ['listTripTravellerProfiles', nextTrip?.id, nextTrip?.travellers],
     queryFn: () => listTripTravellerProfiles(nextTrip?.travellers || []),
     enabled: !!nextTrip && (nextTrip.travellers?.length || 0) > 0,
   });
