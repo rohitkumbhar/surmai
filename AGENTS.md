@@ -49,6 +49,17 @@ layout. Read the parts that apply before you write code. This file does not repe
 - **Not an accounting app.** Expenses stay simple. Costs are split in the Expenses tab only, never in the booking forms.
 - **Email may not be set up.** Nothing may depend on it. Verifying senders is the mail server's job.
 
+## No surprises
+
+People rely on Surmai working the way it did yesterday.
+
+- Do not change how something behaves now unless all the people who use Surmai gain a lot from it. Tidier code, a personal
+  preference or a gain for a few is not enough.
+- That includes defaults, where things are, what a button does, what is saved and who can see it.
+- If a change is worth it, tell the user before you build it: how it works now, how it will work, and who gains. Name it in
+  the pull request and the release notes too.
+- If a task changes something else along the way, say so. Do not leave it for the user to find.
+
 ## Old versions and data
 
 **Backward compatibility is paramount.** People upgrade from any earlier version, and nobody is there to help.
@@ -127,6 +138,10 @@ Run what the change needs, once, at the end. The full browser suite runs on GitH
 
 - This repository is public. A security problem that is not fixed in a release stays out of commits, pull requests, issues
   and logs. Tell the user, or [report it privately](https://github.com/rohitkumbhar/surmai/security/advisories/new).
+- **After every change to the backend, run a full security review before you call it done.** Always check access: for each
+  route, collection rule, hook and MCP tool you touched, try it signed out, as a user who is not on the trip, as a traveler
+  who may only read, and as someone who has lost access. Follow "Access and privacy" in [code_review.md](code_review.md).
+  Tell the user what you checked and what you found, also when that is nothing.
 - Test attacks only against a throwaway server on your own computer, never against the demo or anybody's running one.
 - Never commit or print passwords, tokens, email addresses, or the names of private servers. No real people's trips in tests
   or screenshots.
