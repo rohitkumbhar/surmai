@@ -145,19 +145,20 @@ func TestLoadingDatasetsWithoutTheFiles(t *testing.T) {
 	if _, err := datasets.LoadAirportsDataset(app, testutil.TimezoneFinder()); err == nil {
 		t.Error("expected an error for the missing airports file")
 	}
-	if _, err := datasets.LoadPlacesDataset(app); err == nil {
+	if _, err := datasets.LoadPlacesDataset(app, testutil.TimezoneFinder()); err == nil {
 		t.Error("expected an error for the missing places file")
 	}
 }
 
-// Loading the places again replaces the ones from before.
+// Loading the places again replaces the ones from before, and works out the time
+// zones the list does not have.
 func TestLoadingPlacesAgain(t *testing.T) {
 	app := testutil.NewApp(t)
 	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "On the old list", CountryName: "Vietnam"}})
-	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "Hanoi", CountryName: "Vietnam", TimeZone: "Asia/Ho_Chi_Minh"}})
+	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "Kyoto", CountryName: "Japan", Latitude: "35.02", Longitude: "135.77"}})
 
 	places, err := app.FindAllRecords("places")
-	if err != nil || len(places) != 1 || places[0].GetString("name") != "Hanoi" || places[0].GetString("timezone") != "Asia/Ho_Chi_Minh" {
+	if err != nil || len(places) != 1 || places[0].GetString("name") != "Kyoto" || places[0].GetString("timezone") != "Asia/Tokyo" {
 		t.Errorf("the places are %v, error %v", places, err)
 	}
 }
