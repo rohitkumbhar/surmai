@@ -56,7 +56,7 @@ func TestMake(t *testing.T) {
 		t.Errorf("the first is %+v", list[0])
 	}
 	// One that is mapped twice is added once
-	if added := named("Cát Mới Lạ"); len(added) != 1 || added[0].StateName != "Hải Phòng" || added[0].CountryName != "Vietnam" || added[0].Latitude != "20.72000" {
+	if added := named("Cát Mới Lạ"); len(added) != 1 || added[0].StateName != "Hải Phòng" || added[0].CountryName != "Vietnam" || added[0].Latitude != "20.72000" || added[0].TimeZone != "Asia/Bangkok" {
 		t.Errorf("Cát Mới Lạ = %+v", added)
 	}
 	if len(named("Nowhere to stay")) > 0 {

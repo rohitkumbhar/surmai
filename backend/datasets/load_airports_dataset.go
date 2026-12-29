@@ -43,7 +43,7 @@ func LoadAirportsDataset(app core.App, finder tzf.F) (int64, error) {
 	for i, airport := range airports {
 		entries[i] = map[string]string{
 			"name": airport.Name, "iataCode": airport.IataCode, "isoCountry": airport.IsoCountry,
-			"latitude": airport.Latitude, "longitude": airport.Longitude, "timezone": zoneAt(finder, airport.Latitude, airport.Longitude),
+			"latitude": airport.Latitude, "longitude": airport.Longitude, "timezone": zoneAt(finder, airport),
 		}
 	}
 
@@ -56,9 +56,9 @@ func LoadAirportsDataset(app core.App, finder tzf.F) (int64, error) {
 	return app.CountRecords(collection)
 }
 
-func zoneAt(finder tzf.F, latitude, longitude string) string {
-	lat, latErr := strconv.ParseFloat(latitude, 64)
-	lon, lonErr := strconv.ParseFloat(longitude, 64)
+func zoneAt(finder tzf.F, airport AirportDatasetEntry) string {
+	lat, latErr := strconv.ParseFloat(airport.Latitude, 64)
+	lon, lonErr := strconv.ParseFloat(airport.Longitude, 64)
 	if latErr != nil || lonErr != nil {
 		return ""
 	}

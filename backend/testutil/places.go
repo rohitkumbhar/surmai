@@ -31,7 +31,7 @@ func LoadPlaces(t testing.TB, app core.App, places []datasets.Place) {
 		t.Fatal(err)
 	}
 	_ = file.Close()
-	if count, err := datasets.LoadPlacesDataset(app, TimezoneFinder()); err != nil || int(count) != len(places) {
+	if count, err := datasets.LoadPlacesDataset(app); err != nil || int(count) != len(places) {
 		t.Fatalf("loaded %d of %d places, error %v", count, len(places), err)
 	}
 }

@@ -13,7 +13,7 @@ func TestTheBundledPlaces(t *testing.T) {
 	saigon := false
 	err := eachPlace(func(p Place) error {
 		key := [3]string{p.Name, p.StateName, p.CountryName}
-		if seen[key] || p.Name == "" || p.CountryName == "" || p.Latitude == "" || p.Longitude == "" {
+		if seen[key] || p.Name == "" || p.CountryName == "" || p.TimeZone == "" {
 			t.Errorf("%v is there twice, or is not complete", key)
 		}
 		seen[key] = true

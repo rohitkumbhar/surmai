@@ -11,15 +11,13 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
-	"github.com/ringsaturn/tzf"
 )
 
 // PlacesFile is the bundled list of places.
 const PlacesFile = "places-2026-12-28.json.gz"
 
-// Place is an entry of the bundled list, which is the v1/places.json.gz of a
-// Gazetteer of the whole world. The best known places come first, and searches
-// keep that order.
+// Place is an entry of the bundled list. The best known places come first, and
+// searches keep that order.
 type Place struct {
 	Name        string `json:"name"`
 	Latitude    string `json:"latitude"`
@@ -28,7 +26,7 @@ type Place struct {
 	StateName   string `json:"state_name"`
 	CountryCode string `json:"country_code"`
 	CountryName string `json:"country_name"`
-	TimeZone    string `json:"timezone"` // empty for places Gazetteer added
+	TimeZone    string `json:"timezone"`
 	// Translations has its name by language, and as "local" the one used there.
 	Translations map[string]string `json:"translations,omitempty"`
 	// OtherNames has older names and other spellings, such as Saigon.
@@ -89,7 +87,7 @@ func translated(names map[string]string) (out []string) {
 
 // LoadPlacesDataset replaces the places in the database by the bundled ones, all
 // at once or not at all.
-func LoadPlacesDataset(app core.App, finder tzf.F) (int64, error) {
+func LoadPlacesDataset(app core.App) (int64, error) {
 	collection, err := app.FindCollectionByNameOrId("places")
 	if err != nil {
 		return -1, errors.New("collection `places` does not exists")
@@ -107,9 +105,6 @@ func LoadPlacesDataset(app core.App, finder tzf.F) (int64, error) {
 			}
 			if len(place.OtherNames) > 0 {
 				names["other"] = place.OtherNames
-			}
-			if place.TimeZone == "" {
-				place.TimeZone = zoneAt(finder, place.Latitude, place.Longitude)
 			}
 			translations, err := json.Marshal(names)
 			if err != nil {

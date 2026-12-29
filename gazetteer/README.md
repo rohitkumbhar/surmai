@@ -197,6 +197,7 @@ To renew that copy, download the file to `backend/datasets` in this repository u
 - It adds what OpenStreetMap has beyond that and people travel to, which it tells by the hotels: a village needs two of its
   own, a hamlet fifteen, and an island five. The rules are in [places/place.go](places/place.go).
 - Each has its names in the languages of Surmai, and the ones it had before, such as Saigon.
+- Each has its time zone, from [tzf](https://github.com/ringsaturn/tzf), so that Surmai does not have to work it out.
 - The best known come first. Surmai shows search results in that order.
 
 If the list cannot be made, the last one stays, and so do the new squares.

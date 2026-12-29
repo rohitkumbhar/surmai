@@ -15,7 +15,10 @@ import (
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
+
+	"github.com/ringsaturn/tzf"
 )
 
 // Path is where the list is published.
@@ -39,8 +42,7 @@ type Place struct {
 	StateName   string `json:"state_name"`
 	CountryCode string `json:"country_code"`
 	CountryName string `json:"country_name"`
-	// TimeZone is only known for some. Surmai works out the others.
-	TimeZone string `json:"timezone,omitempty"`
+	TimeZone    string `json:"timezone"`
 	// Translations has its name by language, and as "local" the one used there.
 	Translations map[string]string `json:"translations,omitempty"`
 	// OtherNames has older names and other spellings, such as Saigon.
@@ -92,6 +94,9 @@ func Make(source io.Reader) (content []byte, count int, err error) {
 	}
 	countStays(stays, places)
 	list = merge(list, places, countries, states)
+	if err := setTimeZones(list); err != nil {
+		return nil, 0, err
+	}
 
 	var zipped bytes.Buffer
 	writer, _ := gzip.NewWriterLevel(&zipped, gzip.BestCompression)
@@ -102,6 +107,23 @@ func Make(source io.Reader) (content []byte, count int, err error) {
 		return nil, 0, err
 	}
 	return zipped.Bytes(), len(list), nil
+}
+
+// setTimeZones works out the time zones of the places that were added, so that
+// Surmai does not have to.
+func setTimeZones(list []Place) error {
+	finder, err := tzf.NewDefaultFinder()
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		if p := &list[i]; p.TimeZone == "" {
+			lon, _ := strconv.ParseFloat(p.Longitude, 64)
+			lat, _ := strconv.ParseFloat(p.Latitude, 64)
+			p.TimeZone = finder.GetTimezoneName(lon, lat)
+		}
+	}
+	return nil
 }
 
 // feature is one line that osmium export writes.
