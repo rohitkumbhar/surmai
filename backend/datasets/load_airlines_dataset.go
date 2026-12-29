@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -16,9 +15,10 @@ type AirlineDatasetEntry struct {
 	Id   string `json:"id"`
 }
 
-func LoadAirlinesDataset(app core.App) (int, error) {
-
-	airlines, err := app.FindCollectionByNameOrId("airlines")
+// LoadAirlinesDataset puts the bundled airlines in the database, or renews the
+// ones that are there. Others stay.
+func LoadAirlinesDataset(app core.App) (int64, error) {
+	collection, err := app.FindCollectionByNameOrId("airlines")
 	if err != nil {
 		return -1, errors.New("collection `airlines` does not exists")
 	}
@@ -27,32 +27,17 @@ func LoadAirlinesDataset(app core.App) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("could not read the airlines dataset: %w", err)
 	}
-
-	// Now let's unmarshall the data into `payload`
-	var payload []AirlineDatasetEntry
-	err = json.Unmarshal(content, &payload)
-	if err != nil {
+	var airlines []AirlineDatasetEntry
+	if err := json.Unmarshal(content, &airlines); err != nil {
 		return 0, fmt.Errorf("could not read the airlines dataset: %w", err)
 	}
 
-	recordCount, err := app.CountRecords("airlines")
-	if err != nil {
-		return -1, err
-	} else if recordCount > 0 {
-		return int(recordCount), nil
+	entries := make([]map[string]string, len(airlines))
+	for i, airline := range airlines {
+		entries[i] = map[string]string{"name": airline.Name, "code": airline.Id, "logo": airline.Logo}
 	}
-
-	for _, airline := range payload {
-
-		record := core.NewRecord(airlines)
-		record.Set("name", airline.Name)
-		record.Set("code", airline.Id)
-		record.Set("logo", airline.Logo)
-		err := app.Save(record)
-		if err != nil {
-			log.Printf("Error saving record: %v", err)
-		}
+	if err := app.RunInTransaction(func(txApp core.App) error { return renew(txApp, collection, "code", entries) }); err != nil {
+		return 0, err
 	}
-
-	return len(payload), nil
+	return app.CountRecords(collection)
 }

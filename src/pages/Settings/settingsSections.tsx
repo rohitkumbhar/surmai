@@ -79,7 +79,11 @@ export const settingsSections: SettingsSection[] = [
     group: 'data',
     icon: IconDatabase,
     label: (t) => t('dataset_section', 'Datasets'),
-    description: (t) => t('dataset_section_desc', 'Places, airports and airlines to search'),
+    description: (t) =>
+      t(
+        'dataset_section_desc',
+        'Places, airports and airlines to search. Once loaded, new versions of Surmai keep them up to date.'
+      ),
     component: Datasets,
   },
   {

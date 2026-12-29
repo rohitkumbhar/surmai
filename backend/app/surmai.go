@@ -23,6 +23,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/routine"
 	"github.com/ringsaturn/tzf"
 )
 
@@ -238,6 +239,16 @@ func (surmai *SurmaiApp) StartJobs() {
 	surmai.startCleanupExpiredContentJob()
 	surmai.startFollowFlightsJob()
 	surmai.startPlacesExplorerJob()
+	surmai.updateDatasets()
+}
+
+// updateDatasets brings the places, airports and airlines up to date after an
+// update. It runs next to the requests, which find the old ones until then.
+func (surmai *SurmaiApp) updateDatasets() {
+	surmai.Pb.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		routine.FireAndForget(func() { jobs.UpdateDatasets(se.App, surmai.TimezoneFinder) })
+		return se.Next()
+	})
 }
 
 // startPlacesExplorerJob keeps the places around the destinations of trips

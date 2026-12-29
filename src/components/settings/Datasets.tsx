@@ -1,25 +1,37 @@
 import { Button, Stack, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
+import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SettingCard } from '@src/components/settings/SettingCard.tsx';
-import { countAirlines, countAirports, countPlaces, loadAirlines, loadAirports, loadCities } from '@src/lib/api';
+import {
+  countAirlines,
+  countAirports,
+  countPlaces,
+  getSettingsForKey,
+  loadAirlines,
+  loadAirports,
+  loadCities,
+} from '@src/lib/api';
 import { clearLoadingNotification, showLoadingNotification } from '@src/lib/notifications.tsx';
 
 export const Datasets = () => {
   const [cityCount, setCityCount] = useState<number>(0);
   const [airportCount, setAirportCount] = useState<number>(0);
   const [airlineCount, setAirlineCount] = useState<number>(0);
+  const [dates, setDates] = useState<Record<string, { at?: string }>>({});
 
   const { t } = useTranslation();
   useEffect(() => {
+    getSettingsForKey<Record<string, { at?: string }>>('datasets').then((lists) => setDates(lists || {}));
     countPlaces().then((count) => setCityCount(count));
     countAirports().then((count) => setAirportCount(count));
     countAirlines().then((count) => setAirlineCount(count));
   }, []);
 
   const confirmLoading = (
+    name: string,
     load: () => Promise<{ count: number }>,
     setCount: (count: number) => void,
     texts: { title: string; info: string; loading: string; done: (count: number) => string }
@@ -34,6 +46,7 @@ export const Datasets = () => {
         load()
           .then(({ count }) => {
             setCount(count);
+            setDates((before) => ({ ...before, [name]: { at: new Date().toISOString() } }));
             clearLoadingNotification({ id, title, message: texts.done(count) });
           })
           .catch(() => {
@@ -44,7 +57,7 @@ export const Datasets = () => {
     });
 
   const cityLoadConfirmationModal = () =>
-    confirmLoading(loadCities, setCityCount, {
+    confirmLoading('places', loadCities, setCityCount, {
       title: t('load_places_title', 'Loading Places Dataset'),
       info: t(
         'places_loading_info',
@@ -55,7 +68,7 @@ export const Datasets = () => {
     });
 
   const airportsLoadConfirmationModal = () =>
-    confirmLoading(loadAirports, setAirportCount, {
+    confirmLoading('airports', loadAirports, setAirportCount, {
       title: t('load_airports_title', 'Loading Airports Dataset'),
       info: t(
         'loading_airports_info',
@@ -66,7 +79,7 @@ export const Datasets = () => {
     });
 
   const airlinesLoadConfirmationModal = () =>
-    confirmLoading(loadAirlines, setAirlineCount, {
+    confirmLoading('airlines', loadAirlines, setAirlineCount, {
       title: t('load_airlines_title', 'Loading Airlines Dataset'),
       info: t(
         'loading_airlines_info',
@@ -76,12 +89,17 @@ export const Datasets = () => {
       done: (count) => t('airlines_loaded', 'Number of airlines loaded: {{count}}', { count }),
     });
 
-  const loaded = (count: number, suffix: string) =>
-    count > 0 && (
-      <Text size="sm" c="dimmed" className="surmai-numbers">
-        {count.toLocaleString()} {suffix}
-      </Text>
+  const loaded = (count: number, suffix: string, name: string) => {
+    const at = dates[name]?.at;
+    return (
+      count > 0 && (
+        <Text size="sm" c="dimmed" className="surmai-numbers">
+          {count.toLocaleString()} {suffix}
+          {at && ` · ${t('dataset_updated', 'updated {{date}}', { date: dayjs(at).format('ll') })}`}
+        </Text>
+      )
     );
+  };
 
   return (
     <Stack>
@@ -90,7 +108,7 @@ export const Datasets = () => {
         description={
           <>
             {t('places_dataset_info', 'A list of possible destinations. Loading it takes a moment.')}
-            {loaded(cityCount, t('places_available_suffix', 'Places Available'))}
+            {loaded(cityCount, t('places_available_suffix', 'Places Available'), 'places')}
             <Text size="xs" c="dimmed">
               {t('explorer_osm_credit', 'Places from OpenStreetMap contributors')}
             </Text>
@@ -107,7 +125,7 @@ export const Datasets = () => {
         description={
           <>
             {t('airport_dataset_info', 'A list of medium and large airports around the world.')}
-            {loaded(airportCount, t('airports_available_suffix', 'Airports Available'))}
+            {loaded(airportCount, t('airports_available_suffix', 'Airports Available'), 'airports')}
           </>
         }
         control={
@@ -121,13 +139,13 @@ export const Datasets = () => {
         description={
           <>
             {t('airline_dataset_info', 'A list of airlines around the world.')}
-            {loaded(airlineCount, t('airlines_available_suffix', 'Airlines Available'))}
+            {loaded(airlineCount, t('airlines_available_suffix', 'Airlines Available'), 'airlines')}
           </>
         }
         control={
-          airlineCount === 0 && (
-            <Button onClick={airlinesLoadConfirmationModal}>{t('load_airlines', 'Load Airlines')}</Button>
-          )
+          <Button variant={airlineCount > 0 ? 'default' : 'filled'} onClick={airlinesLoadConfirmationModal}>
+            {airlineCount > 0 ? t('reload_airlines', 'Reload Airlines') : t('load_airlines', 'Load Airlines')}
+          </Button>
         }
       />
     </Stack>

@@ -33,7 +33,7 @@ func TestLoadAirlinesDataset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if int(stored) != count {
+	if stored != count {
 		t.Errorf("reported %d airlines but stored %d", count, stored)
 	}
 
