@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"gazetteer/places"
 	"gazetteer/squares"
 	"net/http"
 	"os"
@@ -29,8 +30,8 @@ func files(folder string) http.Handler {
 			return
 		case asked == "/":
 			asked = "/index.html"
-		case asked == "/"+squares.IndexPath:
-			// The only file whose content changes under the same name
+		case asked == "/"+squares.IndexPath, asked == "/"+places.Path:
+			// The only files whose content changes under the same name
 			w.Header().Set("Cache-Control", "public, max-age=3600")
 		case squareFile.MatchString(asked):
 			w.Header().Set("Cache-Control", "public, max-age=2592000, immutable")

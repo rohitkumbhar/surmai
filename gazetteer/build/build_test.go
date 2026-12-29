@@ -29,6 +29,12 @@ const (
 	park = `{"type":"Feature","id":"a7","geometry":{"type":"MultiPolygon","coordinates":[[[[10.1,47.1],[10.9,47.1],[10.9,47.9],[10.1,47.9],[10.1,47.1]]]]},"properties":{"name":"Park","boundary":"national_park"}}`
 )
 
+// A town with a hotel, in a country with one state
+const settled = `{"geometry":{"type":"Point","coordinates":[1.5,1.5]},"properties":{"place":"town","name":"Somewhere"}}
+{"geometry":{"type":"Point","coordinates":[1.5,1.5]},"properties":{"tourism":"hotel"}}
+{"geometry":{"type":"Polygon","coordinates":[[[1,1],[2,1],[2,2],[1,2],[1,1]]]},"properties":{"boundary":"administrative","name":"Land","ISO3166-1":"XL","ISO3166-2":"XL-1"}}
+`
+
 type world struct {
 	*Builder
 	now      time.Time
@@ -43,6 +49,8 @@ func newWorld(t *testing.T, features ...string) *world {
 		Features: func(_ context.Context, _ string, _ osm.Set, use func(io.Reader) error) error {
 			return use(strings.NewReader("\x1e" + strings.Join(w.features, "\n\x1e") + "\n"))
 		},
+		// Making the list takes a second, so only its own test does
+		Places: func(context.Context, func(io.Reader) error) error { return nil },
 	}
 	return w
 }
@@ -112,6 +120,35 @@ func TestRun(t *testing.T) {
 	w.ExtraTags = []string{"craft=brewery"}
 	if w.Due(7*24*time.Hour) != 0 {
 		t.Error("other tags do not make a run due")
+	}
+}
+
+func TestTheListOfPlaces(t *testing.T) {
+	path := func(w *world) string { return filepath.Join(w.Public(), "v1", "places.json.gz") }
+	w := newWorld(t, louvre)
+	w.Places = func(_ context.Context, use func(io.Reader) error) error { return use(strings.NewReader(settled)) }
+	w.run(t)
+	if info, err := os.Stat(path(w)); err != nil || info.Size() < 1<<20 {
+		t.Errorf("the list is not there: %v", err)
+	}
+
+	// It takes the whole world
+	some := newWorld(t, louvre)
+	some.Areas = []string{"europe/france"}
+	if err := some.makePlaces(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path(some)); err == nil {
+		t.Error("there is a list of a single country")
+	}
+
+	// A list that cannot be made leaves the last one, and the squares
+	w.Places = func(_ context.Context, use func(io.Reader) error) error { return use(strings.NewReader("")) }
+	if err := w.Run(context.Background()); err == nil {
+		t.Error("an empty list was published")
+	}
+	if _, err := os.Stat(path(w)); err != nil || len(w.index(t).Squares) != 1 {
+		t.Errorf("the last files are gone: %v", err)
 	}
 }
 

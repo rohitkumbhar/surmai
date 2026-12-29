@@ -22,6 +22,7 @@ func TestFiles(t *testing.T) {
 	const square = "v1/squares/-48.5_2.0.28b11d987c6c.json.gz"
 	put("index.html", "credits")
 	put("v1/index.json.gz", "index")
+	put("v1/places.json.gz", "places")
 	put(square, "square")
 	put("secret.txt", "secret")
 	put(square+".new", "half")
@@ -35,7 +36,7 @@ func TestFiles(t *testing.T) {
 	}
 
 	for path, cache := range map[string]string{
-		"/": "", "/v1/index.json.gz": "public, max-age=3600", "/" + square: "public, max-age=2592000, immutable",
+		"/": "", "/v1/index.json.gz": "public, max-age=3600", "/v1/places.json.gz": "public, max-age=3600", "/" + square: "public, max-age=2592000, immutable",
 	} {
 		if got := get(http.MethodGet, path, ""); got.Code != http.StatusOK || got.Header().Get("Cache-Control") != cache {
 			t.Errorf("%s = %d, cache %q", path, got.Code, got.Header().Get("Cache-Control"))

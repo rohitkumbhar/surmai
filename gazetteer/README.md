@@ -97,6 +97,7 @@ On a machine with 20 cores and an NVMe disk:
 - **Changes:** ten days of them took 68 minutes, with 4.5 GB of memory and five cores. The whole file is written anew
   several times.
 - **Files:** making them took 12 minutes.
+- **The list of places:** another 12 minutes, with 6 GB of memory. Only for the whole world.
 - **Result:** 6.4 million places in 53,000 squares. That is 217 MB, or 370 MB on a disk that gives each file whole blocks.
   Half of the squares have six places or fewer, and the fullest, Tokyo, has 58,000 in 1.7 MB. The index is 0.5 MB.
 
@@ -182,6 +183,25 @@ Anything that would mislead an older reader gets a new folder, `v2`, beside this
 at different times. Surmai's backend uses the packages [squares](squares) and [osm](osm) from here, so both always mean
 the same by a square and a tag.
 
+## The list of places
+
+A Gazetteer of the whole world also publishes `v1/places.json.gz`: some 200,000 cities, towns, villages and islands to
+choose as the destination of a trip. Surmai does not fetch it. It comes with a copy, so that it works without Gazetteer.
+
+To renew that copy, download the file to `backend/datasets` in this repository under a name with its date, set
+`PlacesFile` in `load_places_dataset.go` to it, and delete the old one. Servers load it when they are updated.
+
+- It starts from [a list of cities](places/base.json.gz) of the
+  [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database), which Surmai had before.
+  Those keep their names, so nobody misses one.
+- It adds what OpenStreetMap has beyond that and people travel to, which it tells by the hotels: a village needs two of its
+  own, a hamlet fifteen, and an island five. The rules are in [places/place.go](places/place.go).
+- Each has its names in the languages of Surmai, and the ones it had before, such as Saigon.
+- Each has its time zone, from [tzf](https://github.com/ringsaturn/tzf), so that Surmai does not have to work it out.
+- The best known come first. Surmai shows search results in that order.
+
+If the list cannot be made, the last one stays, and so do the new squares.
+
 ## Credit
 
 The data is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
@@ -237,4 +257,5 @@ GAZETTEER_AREAS=europe/iceland GAZETTEER_DATA=/tmp/gazetteer GAZETTEER_LISTEN=:9
 | `build`   | downloads and updates the OpenStreetMap files, divides them into squares, publishes  |
 | `osm`     | which tags are kept, and what is made of them. Surmai's backend uses it for Overpass |
 | `squares` | the squares and the format of the files. Surmai's backend reads them with it         |
+| `places`  | the list of places that Surmai comes with                                            |
 | `main.go` | the settings and the schedule; `files.go` is the web server                          |

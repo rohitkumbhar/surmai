@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"gazetteer/osm"
+	"gazetteer/places"
 	"io"
 	"log/slog"
 	"os"
@@ -34,10 +35,12 @@ type Builder struct {
 	// RetryWait is how long to wait before going on with a download.
 	RetryWait time.Duration
 	// Now is the time, Dated is how recent the data of an area is, and Features
-	// gives its features. Tests set them.
+	// gives its features. Places gives what the list of places is made of. Tests
+	// set them.
 	Now      func() time.Time
 	Dated    func(ctx context.Context, area string) (time.Time, error)
 	Features func(ctx context.Context, area string, wanted osm.Set, use func(io.Reader) error) error
+	Places   func(ctx context.Context, use func(io.Reader) error) error
 }
 
 // The addresses the files come from.
@@ -139,6 +142,34 @@ func (b *Builder) Run(ctx context.Context) error {
 	}
 	b.Log.Info("published", "squares", result.squares, "pois", result.pois, "changed", result.changed,
 		"kilobytes", result.bytes>>10, "deleted", result.deleted, "took", b.Now().Sub(started).Round(time.Second))
+	return b.makePlaces(ctx)
+}
+
+// makePlaces publishes the list of places Surmai comes with. It takes the whole
+// world, so a Gazetteer of some areas has none.
+func (b *Builder) makePlaces(ctx context.Context) error {
+	if !slices.Contains(b.Areas, Planet) {
+		return nil
+	}
+	pick := b.Places
+	if pick == nil {
+		pick = func(ctx context.Context, use func(io.Reader) error) error {
+			return b.pick(ctx, Planet, places.Filter, nil, use)
+		}
+	}
+	started := b.Now()
+	b.Log.Info("making the list of places")
+	err := pick(ctx, func(source io.Reader) error {
+		content, count, err := places.Make(source)
+		if err != nil {
+			return err
+		}
+		b.Log.Info("published the list of places", "places", count, "kilobytes", len(content)>>10, "took", b.Now().Sub(started).Round(time.Second))
+		return writeFile(filepath.Join(b.Public(), filepath.FromSlash(places.Path)), content)
+	})
+	if err != nil {
+		return fmt.Errorf("the list of places: %w", err)
+	}
 	return nil
 }
 
@@ -148,13 +179,7 @@ func (b *Builder) osmiumFeatures(ctx context.Context, area string, wanted osm.Se
 	if err := b.fetchSource(ctx, area); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(b.work(), 0o755); err != nil {
-		return err
-	}
-	picked := filepath.Join(b.work(), "picked.osm.pbf")
-	defer os.Remove(picked)
-
-	filter := []string{"tags-filter", b.sourcePath(area), "-o", picked, "--overwrite"}
+	filter := []string{}
 	keys := wanted.ByKey()
 	names := make([]string, 0, len(keys))
 	for key := range keys {
@@ -164,15 +189,29 @@ func (b *Builder) osmiumFeatures(ctx context.Context, area string, wanted osm.Se
 	for _, key := range names {
 		filter = append(filter, "nwr/"+key+"="+strings.Join(keys[key], ","))
 	}
-	b.Log.Info("picking the points of interest", "area", area)
-	if output, err := exec.CommandContext(ctx, "osmium", filter...).CombinedOutput(); err != nil {
+	b.Log.Info("picking the points of interest and dividing them into squares", "area", area)
+	return b.pick(ctx, area, filter, append(osm.UsedKeys(), names...), use)
+}
+
+// pick has osmium take what the filter says out of the area's file, and hands
+// over the GeoJSON it makes of it, with these tags or else with all.
+func (b *Builder) pick(ctx context.Context, area string, filter, tags []string, use func(io.Reader) error) error {
+	if err := os.MkdirAll(b.work(), 0o755); err != nil {
+		return err
+	}
+	picked := filepath.Join(b.work(), "picked.osm.pbf")
+	defer os.Remove(picked)
+	arguments := append([]string{"tags-filter", b.sourcePath(area), "-o", picked, "--overwrite"}, filter...)
+	if output, err := exec.CommandContext(ctx, "osmium", arguments...).CombinedOutput(); err != nil {
 		return fmt.Errorf("osmium tags-filter: %w: %s", err, lastLine(output))
 	}
 
 	// A closed way is a shape and not also a line, so nothing comes twice
-	config, err := json.Marshal(map[string]any{
-		"area_tags": true, "linear_tags": false, "include_tags": append(osm.UsedKeys(), names...),
-	})
+	settings := map[string]any{"area_tags": true, "linear_tags": false}
+	if tags != nil {
+		settings["include_tags"] = tags
+	}
+	config, err := json.Marshal(settings)
 	if err != nil {
 		return err
 	}
@@ -182,7 +221,6 @@ func (b *Builder) osmiumFeatures(ctx context.Context, area string, wanted osm.Se
 	}
 	defer os.Remove(configPath)
 
-	b.Log.Info("dividing them into squares", "area", area)
 	export := exec.CommandContext(ctx, "osmium", "export", picked, "--config", configPath,
 		"--output-format", "geojsonseq", "--add-unique-id", "type_id", "--output", "-")
 	var complaints bytes.Buffer
