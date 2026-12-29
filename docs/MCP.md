@@ -14,10 +14,11 @@ The MCP server is **off** by default.
 
 1. Sign in as the administrator and open **Site Settings → MCP Server**.
 2. Turn on **Allow AI assistants to connect**.
-3. Optionally turn on **Allow assistants to make changes**. This adds tools that create trips, add flights, stays,
-   activities, expenses, notes and list entries to them and tick list entries, for tokens whose users created them to
-   allow changes. Without it, assistants can only read. See "Shared trips and prompt injection" below before you turn it
-   on.
+3. Optionally turn on **Allow assistants to make changes**. This adds tools that create trips, add flights, trains, car
+   rentals, stays, activities, expenses, notes and list entries to them and tick list entries, for tokens whose users
+   created them to allow changes. Without it, assistants can only read. These tools need the lists of places, airports
+   and airlines, which you load under **Site Settings → Datasets**: without them, trips and bookings have no place on
+   the map and no time zone. See "Shared trips and prompt injection" below before you turn it on.
 4. Choose **Longest a token can last**: 30 days, 90 days, 180 days, 1 year (the default) or no limit. A token stops
    working this long after it was created, whatever expiry its user picked, and a shorter limit also applies to tokens
    that already exist. Only with no limit can users create tokens that never expire.
@@ -139,6 +140,8 @@ With **Allow assistants to make changes** on, there are also:
 | `check_list_item` | Ticks or unticks a to-do or something to pack. If you are only a traveller on the trip, that works for your own entries, as in the app. |
 | `add_activity`    | Adds an activity on a day of the trip, with its cost as an expense if there is one. It can also plan an entry of the idea list.         |
 | `add_flight`      | Adds a flight with its airports and airline, and its cost as an expense if there is one. It asks when something is unclear.             |
+| `add_train`       | Adds a train between two cities, and their stations if you say which, with its cost as an expense if there is one. It asks as well.     |
+| `add_car_rental`  | Adds a rental car, from pickup to return, with its cost as an expense if there is one. It asks as well.                                 |
 | `add_lodging`     | Adds a hotel or other place to stay at a destination of the trip, with its cost as an expense if there is one. It asks as well.         |
 | `create_trip`     | Creates a trip of your own from a name, dates and destinations, with a budget if you give one. It asks when something is unclear.       |
 
@@ -161,17 +164,22 @@ nothing and says so, since no destination would be on the map or have a time zon
 
 A trip with the same name and dates as one of yours is refused, so a repeated call does not create it twice.
 
-### What `add_flight` and `add_lodging` ask
+### What the booking tools ask
 
-Both save what the web app's forms save, so that a booking is on the map and its times have a time zone. They ask when a
-time is missing or outside the trip's dates, and:
+`add_flight`, `add_train`, `add_car_rental` and `add_lodging` save what the web app's forms save, so that a booking is
+on the map and its times have a time zone. They ask when a time is missing or outside the trip's dates, and:
 
 - `add_flight` takes airports by their IATA code. For a city it asks which of its airports is meant: those named after it
   and those within 80 km. It also asks when a flight would land before it leaves, counting the time zones, or take longer
   than a day. It needs the list of airports, which an administrator loads under **Site Settings → Datasets**
-- `add_lodging` asks which destination a stay is in when the trip has several. With the [places explorer](explorer.md) on,
-  it looks the place up by name, to give it its address and exact position. Otherwise, or when it is not sure which place
-  it is, the map shows the stay in the middle of the city, and the answer says so
+- `add_train` looks for a city among the trip's destinations first, and then in the list of places. With the
+  [places explorer](explorer.md) on, it also finds the exact position of a station you name
+- `add_car_rental` asks for the company and where the car is picked up. If you do not say where it is
+  returned, it is the same place
+- `add_car_rental` and `add_lodging` ask which destination they are at when the trip has several
+- `add_lodging`, with the places explorer on, looks the place up by name, to give it its address and exact position.
+  Otherwise, or when it is not sure which place it is, the map shows the stay in the middle of the city, and the answer
+  says so
 
 ### How the questions reach you
 
@@ -231,12 +239,12 @@ Traveller profiles are shared by name only; document numbers and other profile f
   admin can see which assistant did what.
 - `add_trip_note` appends in a single database statement, so it never overwrites notes or other trip fields changed
   at the same time.
-- `add_list_items`, `add_activity`, `add_flight` and `add_lodging` save everything or nothing, and do not add the same
-  thing twice, so an assistant can repeat a call whose answer was lost.
-- `create_trip`, `add_flight` and `add_lodging` ask by returning an input request, and the client calls again with the
-  answers (a multi round-trip request, new in protocol version 2026-07-28), as the server keeps no session to ask over.
-  Every form holds all that can be asked, so nothing is remembered between the calls, and the answers are checked like
-  any other argument.
+- `add_list_items`, `add_activity` and the booking tools save everything or nothing, and do not add the same thing
+  twice, so an assistant can repeat a call whose answer was lost.
+- `create_trip` and the booking tools ask by returning an input request, and the client calls again with the answers (a
+  multi round-trip request, new in protocol version 2026-07-28), as the server keeps no session to ask over. Every form
+  holds all that can be asked, so nothing is remembered between the calls, and the answers are checked like any other
+  argument.
 - Superuser accounts cannot create tokens.
 - PocketBase answers `401` to any `Authorization` header that is not one of its own sign-in tokens. The MCP routes skip
   that check (`pbRejectUnknownToken`) and verify MCP tokens themselves; the web app never calls the MCP endpoint, so a

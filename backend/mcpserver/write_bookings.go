@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"backend/datasets"
 	"backend/explore"
+	"backend/localtime"
 	"backend/pois"
 	"backend/settings"
 	"backend/textmatch"
@@ -26,8 +27,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
-// add_flight and add_lodging. They save what the web app's forms save,
-// including the airports and the place, which hold the coordinates and the
+// The tools that add bookings. They save what the web app's forms save,
+// including the airports and the places, which hold the coordinates and the
 // time zones that the map and the itinerary need.
 
 const (
@@ -103,7 +104,7 @@ func addFlight(ctx context.Context, c *caller, in AddFlightInput) (AddFlightOutp
 	arrival := times.read("land", in.Arrival)
 	if len(questions) == 0 {
 		// the clocks at the two airports, not just the local times
-		if length, known := flightLength(from.record, to.record, departure, arrival); known && length <= 0 {
+		if length, known := journeyLength(from.record.GetString("timezone"), to.record.GetString("timezone"), departure, arrival); known && length <= 0 {
 			questions = append(questions, "It lands before it leaves, once the time zones are counted. Is it another day?")
 		} else if known && length > longestFlight {
 			questions = append(questions, fmt.Sprintf("It would take %d hours. Is it another day?", int(length.Hours())))
@@ -300,20 +301,18 @@ func (c *caller) findAirline(airline, flightNumber string) *core.Record {
 	return record
 }
 
-// flightLength gives how long a flight takes, when the time zones of both
-// airports are known.
-func flightLength(from, to *core.Record, departure, arrival time.Time) (time.Duration, bool) {
-	moment := func(airport *core.Record, local time.Time) (time.Time, error) {
-		name := airport.GetString("timezone")
-		loc, err := time.LoadLocation(name)
-		if err != nil || name == "" {
-			return time.Time{}, errors.New("no time zone")
-		}
-		return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, loc), nil
+// journeyLength gives how long a journey takes, when the time zones of both
+// ends are known.
+func journeyLength(fromZone, toZone string, departure, arrival time.Time) (time.Duration, bool) {
+	from, fromKnown := localtime.Location(fromZone)
+	to, toKnown := localtime.Location(toZone)
+	if !fromKnown || !toKnown {
+		return 0, false
 	}
-	leaves, fromErr := moment(from, departure)
-	lands, toErr := moment(to, arrival)
-	return lands.Sub(leaves), fromErr == nil && toErr == nil
+	moment := func(local time.Time, loc *time.Location) time.Time {
+		return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, loc)
+	}
+	return moment(arrival, to).Sub(moment(departure, from)), true
 }
 
 // ---- add_lodging
@@ -377,18 +376,9 @@ func planLodging(_ context.Context, c *caller, in AddLodgingInput) (AddLodgingOu
 	if !checkIn.IsZero() && !checkOut.IsZero() && !checkOut.After(checkIn) {
 		questions = append(questions, "The stay ends before it begins. Is it another day?")
 	}
-	destinations := destinationNames(trip)
-	place, placeErr := destinationNamed(trip, in.Destination)
-	wantsPlace := len(destinations) > 0 && place == nil
-	if wantsPlace {
-		if placeErr != nil {
-			questions = append(questions, fmt.Sprintf("%q is not a destination of the trip. Which one is it in: %s?", in.Destination, strings.Join(destinations, "; ")))
-		} else {
-			questions = append(questions, fmt.Sprintf("Which destination is it in: %s?", strings.Join(destinations, "; ")))
-		}
-	}
+	place, placeFields := tripPlace(trip, in.Destination, &questions)
 	address := strings.TrimSpace(in.Address)
-	if address == "" && len(destinations) == 0 {
+	if address == "" && place == nil && len(placeFields) == 0 {
 		questions = append(questions, "What is its address? The trip has no destinations to go by.")
 	}
 	if len(questions) > 0 {
@@ -396,13 +386,8 @@ func planLodging(_ context.Context, c *caller, in AddLodgingInput) (AddLodgingOu
 			{name: "checkIn", title: "Check-in", description: "Local time there, as YYYY-MM-DDTHH:MM", value: withClock(in.CheckIn, "15:00"), required: true},
 			{name: "checkOut", title: "Check-out", description: "Local time there, as YYYY-MM-DDTHH:MM", value: withClock(in.CheckOut, "11:00"), required: true},
 		}
-		if wantsPlace {
-			fields = append(fields, formField{name: "destination", title: "Destination", choices: destinations, required: true})
-		} else if in.Destination != "" {
-			// it can be the answer to an earlier form
-			fields = append(fields, formField{name: "destination", title: "Destination", value: in.Destination})
-		}
-		if len(destinations) == 0 {
+		fields = append(fields, placeFields...)
+		if place == nil && len(placeFields) == 0 {
 			fields = append(fields, formField{name: "address", title: "Address", value: address, required: true})
 		}
 		return AddLodgingOutput{}, c.ask("add_lodging", "no stay was added", questions, fields)
@@ -412,18 +397,16 @@ func planLodging(_ context.Context, c *caller, in AddLodgingInput) (AddLodgingOu
 	out := AddLodgingOutput{TripId: trip.Id}
 	if place != nil {
 		metadata["place"] = place
-		placeName, _ := place["name"].(string)
-		spot := c.findStay(name, place)
+		spot := c.findSpot(*place, explore.Question{Text: name, Stays: true})
 		if spot != nil {
 			address = firstOf(address, spot.Address)
 		}
 		// a stay needs an address, and the city is one when nothing else is known
-		address = firstOf(address, placeName)
+		address = firstOf(address, place.Name)
 		if spot != nil {
-			// the web app keeps a location only with the address it goes with
-			metadata["location"] = map[string]any{"id": spot.Id, "name": spot.Name, "latitude": spot.Latitude, "longitude": spot.Longitude, "address": address}
-		} else if hasCoordinates(place) {
-			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai did not find exactly where it is, so the map shows it in the middle of %s. The user can pick its address in Surmai.", placeName))
+			metadata["location"] = locationOf(spot, address)
+		} else if _, _, ok := pois.Coordinates(*place); ok {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai did not find exactly where it is, so the map shows it in the middle of %s. The user can pick its address in Surmai.", place.Name))
 		}
 	}
 
@@ -457,37 +440,25 @@ func withClock(value, clock string) string {
 	return value
 }
 
-func hasCoordinates(place map[string]any) bool {
-	_, _, ok := pois.Coordinates(asDestination(place))
-	return ok
-}
-
-func asDestination(place map[string]any) (destination bt.Destination) {
-	encoded, _ := json.Marshal(place)
-	_ = json.Unmarshal(encoded, &destination)
-	return destination
-}
-
-// findStay looks for a place to stay by its name among the places this server
-// keeps around a destination, and returns it when there is no doubt which it is.
-func (c *caller) findStay(name string, place map[string]any) *explore.Suggestion {
+// findSpot looks for something by its name among the places this server keeps
+// around a city, and returns it when there is no doubt which it is.
+func (c *caller) findSpot(city bt.Destination, question explore.Question) *explore.Suggestion {
 	config := settings.FetchPlacesExplorer(c.app)
-	destination := asDestination(place)
-	lat, lon, ok := pois.Coordinates(destination)
+	lat, lon, ok := pois.Coordinates(city)
 	if !config.Enabled || !ok {
 		return nil
 	}
-	found, err := pois.Suggest(c.app, c.user.Id, explore.Question{
-		Text: name, Stays: true, Hidden: config.HiddenCategories, Chosen: destination.Id,
-		Near: []explore.Destination{{Id: destination.Id, Latitude: lat, Longitude: lon}},
-	}, time.Now())
+	question.Hidden, question.Chosen = config.HiddenCategories, city.Id
+	question.Near = []explore.Destination{{Id: city.Id, Latitude: lat, Longitude: lon}}
+	found, err := pois.Suggest(c.app, c.user.Id, question, time.Now())
 	if err != nil {
-		// the stay can do without
-		c.app.Logger().Warn("Could not look for a stay on the map", "error", err)
+		// the booking can do without
+		c.app.Logger().Warn("Could not look for a place on the map", "error", err)
 		return nil
 	}
+	name := textmatch.Fold(question.Text)
 	same := slices.DeleteFunc(slices.Clone(found.Places), func(p explore.Suggestion) bool {
-		return textmatch.Fold(p.Name) != textmatch.Fold(name) && textmatch.Fold(p.NameEn) != textmatch.Fold(name)
+		return textmatch.Fold(p.Name) != name && textmatch.Fold(p.NameEn) != name
 	})
 	switch {
 	case len(same) == 1:
@@ -498,10 +469,46 @@ func (c *caller) findStay(name string, place map[string]any) *explore.Suggestion
 	return nil
 }
 
+// locationOf is where a spot is, as the web app keeps it: only with the
+// address it goes with.
+func locationOf(spot *explore.Suggestion, address string) map[string]any {
+	return map[string]any{"id": spot.Id, "name": spot.Name, "latitude": spot.Latitude, "longitude": spot.Longitude, "address": address}
+}
+
 // ---- what bookings share
 
 const noPlaceWarning = "Surmai does not know where this is, so it is not on the map and its times have no time zone. " +
 	"That works once the trip has a destination that Surmai knows and this is at it, which the user can set in Surmai."
+
+// tripPlace returns the destination of a trip that a booking is at, or nil. It
+// adds a question when that is not clear, and gives the field for a form to
+// answer it, or to keep an earlier answer.
+func tripPlace(trip *core.Record, name string, questions *[]string) (*bt.Destination, []formField) {
+	names := destinationNames(trip)
+	if len(names) == 0 {
+		return nil, nil
+	}
+	place, err := destinationNamed(trip, name)
+	if place == nil {
+		question := fmt.Sprintf("Which destination is it in: %s?", strings.Join(names, "; "))
+		if err != nil {
+			question = fmt.Sprintf("%q is not a destination of the trip. %s", name, question)
+		}
+		*questions = append(*questions, question)
+		return nil, []formField{{name: "destination", title: "Destination", choices: names, required: true}}
+	}
+	destination := asDestination(place)
+	if name == "" {
+		return &destination, nil
+	}
+	return &destination, []formField{{name: "destination", title: "Destination", value: name}}
+}
+
+func asDestination(place map[string]any) (destination bt.Destination) {
+	encoded, _ := json.Marshal(place)
+	_ = json.Unmarshal(encoded, &destination)
+	return destination
+}
 
 func linkAndCost(link string, amount float64, currency string) (string, map[string]any, error) {
 	link, err := webAddress(link)

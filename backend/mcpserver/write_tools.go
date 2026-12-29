@@ -72,6 +72,20 @@ func addWriteTools(server *mcp.Server, app core.App) {
 	}, withCaller(app, addFlight))
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name:        "add_train",
+		Title:       "Add a train",
+		Description: "Adds a train journey to a trip, between two cities and, when they are known, their stations. Add a return journey, and each train of a journey with changes, separately. Leave out what the user has not told you rather than guessing: the tool asks for what is missing or unclear. Only the trip's owner and collaborators can add trains. It does not book anything." + onlyWhenAsked,
+		Annotations: additive,
+	}, withCaller(app, addTrain))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "add_car_rental",
+		Title:       "Add a car rental",
+		Description: "Adds a rental car to a trip, from when it is picked up until it is returned, at one of the trip's destinations. Leave out what the user has not told you rather than guessing: the tool asks for what is missing or unclear. Only the trip's owner and collaborators can add rentals. It does not book anything." + onlyWhenAsked,
+		Annotations: additive,
+	}, withCaller(app, addCarRental))
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name:        "add_lodging",
 		Title:       "Add a place to stay",
 		Description: "Adds a hotel or other place to stay to a trip, at one of its destinations. Leave out what the user has not told you rather than guessing: the tool asks for what is missing or unclear, such as the check-in time. Only the trip's owner and collaborators can add stays. It does not book anything." + onlyWhenAsked,
