@@ -1,7 +1,7 @@
 import { signInAsUser } from '@src/lib/api/pocketbase/auth.ts';
 import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
 
-import type { OAuthSettingsFormType, UserModel } from '@src/types/auth.ts';
+import type { OAuthSettingsFormType, UserModel, WhoCanSignUp } from '@src/types/auth.ts';
 import type { SmtpSettings } from '@src/types/settings.ts';
 
 export const getSmtpSettings = async (): Promise<SmtpSettings | undefined> => {
@@ -58,31 +58,19 @@ export const updateAdminUser = (data: object) => {
   }
 };
 
-export const areSignupsEnabled = () => {
-  return pbAdmin.collections.getOne('users').then((usersCollection) => {
-    return usersCollection.createRule != null;
-  });
+const signupRules = {
+  administrators: null,
+  sso: '@request.context = "oauth2"',
+  everyone: '',
 };
 
-export const disableUserSignups = () => {
-  return pbAdmin.collections.update('users', {
-    createRule: null,
-  });
+export const whoCanSignUp = ({ createRule = null }: UserModel): WhoCanSignUp => {
+  const known = Object.entries(signupRules).find(([, rule]) => rule === createRule);
+  return known ? (known[0] as WhoCanSignUp) : 'custom';
 };
 
-/** Lets an account be made by signing in through SSO, but not with the registration form. */
-export const SSO_SIGNUP_RULE = '@request.context = "oauth2"';
-
-export const enableSsoSignups = () => {
-  return pbAdmin.collections.update('users', {
-    createRule: SSO_SIGNUP_RULE,
-  });
-};
-
-export const enableUserSignups = () => {
-  return pbAdmin.collections.update('users', {
-    createRule: '',
-  });
+export const setWhoCanSignUp = (who: keyof typeof signupRules) => {
+  return pbAdmin.collections.update('users', { createRule: signupRules[who] });
 };
 
 export const setEmailVerificationRequired = async (required: boolean) => {

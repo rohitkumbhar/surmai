@@ -21,10 +21,8 @@ vi.mock('@src/lib/api', () => ({
   sendTestPrompt: vi.fn(),
   testImapConnectivity: vi.fn(),
   triggerImportBookingsJob: vi.fn(),
-  enableUserSignups: vi.fn(),
-  disableUserSignups: vi.fn(),
-  enableSsoSignups: vi.fn(),
-  SSO_SIGNUP_RULE: 'sso-only',
+  setWhoCanSignUp: vi.fn(),
+  whoCanSignUp: ({ who }: { who: string }) => who,
 }));
 
 vi.mock('@src/lib/notifications.tsx', () => ({
@@ -41,8 +39,7 @@ const notifications = await import('@src/lib/notifications.tsx');
 const { FlightInfoProviderSettings } = await import('@src/components/settings/FlightInfoProviderSettings.tsx');
 const { OpenAIEndpointConfiguration } = await import('@src/components/settings/OpenAIEndpointConfiguration.tsx');
 const { ImportBookingsConfiguration } = await import('@src/components/settings/ImportBookingsConfiguration.tsx');
-const { NewUserSignups } = await import('@src/components/settings/NewUserSignups.tsx');
-const { SsoSignups } = await import('@src/components/settings/SsoSignups.tsx');
+const { SignupSettings } = await import('@src/components/settings/SignupSettings.tsx');
 const { RequireVerifiedEmail } = await import('@src/components/settings/RequireVerifiedEmail.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 const { PlacesExplorerSettingsCard } = await import('@src/components/settings/PlacesExplorerSettings.tsx');
@@ -397,83 +394,85 @@ describe('Destination explorer settings', () => {
 });
 
 describe('Require verified email', () => {
-  const reason = 'Set up email below to use this.';
-  const show = (smtp: object) => {
+  const needsMail = () => screen.queryByRole('link', { name: 'Set up the mail server to use this' });
+  const show = (smtp: object, userModel: object = {}) => {
     vi.mocked(api.getSmtpSettings).mockResolvedValue(smtp as never);
-    renderSetting(<RequireVerifiedEmail userModel={{ authRule: '' } as never} refetch={vi.fn()} />);
+    renderSetting(<RequireVerifiedEmail userModel={{ authRule: '', ...userModel } as never} refetch={vi.fn()} />);
   };
 
   it('says why it cannot be turned on without a mail server', async () => {
     show({ enabled: false });
-    expect(await screen.findByText(reason)).toBeInTheDocument();
+    await waitFor(() => expect(needsMail()).toHaveAttribute('href', '/settings#mail-server'));
     expect(screen.getByRole('switch')).toBeDisabled();
+    expect(screen.queryByText(/The mail server is off/)).toBeNull();
   });
 
   it('can be turned on with one', async () => {
     show({ enabled: true });
     await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
-    expect(screen.queryByText(reason)).toBeNull();
+    expect(needsMail()).toBeNull();
+  });
+
+  it('warns when it is on and the mail server has been turned off since', async () => {
+    show({ enabled: false }, { authRule: 'verified = true' });
+    expect(await screen.findByText(/The mail server is off/)).toBeInTheDocument();
+    expect(screen.getByRole('switch')).toBeEnabled();
+  });
+
+  it('says that the provider verifies addresses when accounts come from SSO', async () => {
+    show({ enabled: true }, { who: 'sso' });
+    expect(await screen.findByText(/the provider has to verify the email address/)).toBeInTheDocument();
   });
 });
 
-describe('New user signups', () => {
-  const warning = () => screen.queryByText(/Anyone can sign up with someone else/);
+describe('Who can create an account', () => {
+  const sso = (name = 'oidc', enabled = true) => ({ enabled, providers: [{ name }] });
+  const choice = (name: string) => screen.getByRole('radio', { name });
   const show = (userModel?: object) =>
-    renderSetting(<NewUserSignups userModel={userModel as never} refetch={vi.fn()} />);
+    renderSetting(<SignupSettings userModel={userModel as never} refetch={vi.fn()} />);
 
-  it('warns while signups are on and addresses are not verified', () => {
-    show({ createRule: '', authRule: '' });
-    expect(warning()).not.toBeNull();
+  it('saves the choice', async () => {
+    vi.mocked(api.setWhoCanSignUp).mockResolvedValue(undefined as never);
+    show({ who: 'administrators', oauth2: sso() });
+    expect(choice('Administrators only')).toBeChecked();
+
+    await userEvent.click(screen.getByText('SSO (OIDC) only'));
+
+    expect(api.setWhoCanSignUp).toHaveBeenCalledWith('sso');
   });
 
   it.each([
-    ['verified email is required', { createRule: '', authRule: 'verified = true' }],
-    ['signups are off', { createRule: null, authRule: '' }],
-    ['the settings are still loading', undefined],
-  ])('does not warn when %s', (_, userModel) => {
-    show(userModel);
-    expect(warning()).toBeNull();
-  });
-});
-
-describe('Signups through SSO', () => {
-  const warning = () => screen.queryByText(/can create an account/);
-  const show = (createRule: string | null, provider = 'oidc') =>
-    renderSetting(
-      <SsoSignups
-        userModel={{ createRule, oauth2: { enabled: true, providers: [{ name: provider }] } } as never}
-        refetch={vi.fn()}
-      />
-    );
-
-  it('is turned on and off without the registration form', async () => {
-    vi.mocked(api.enableSsoSignups).mockResolvedValue(undefined as never);
-    vi.mocked(api.disableUserSignups).mockResolvedValue(undefined as never);
-
-    const { unmount } = show(null);
-    expect(screen.getByRole('switch')).not.toBeChecked();
-    await userEvent.click(screen.getByRole('switch'));
-    expect(api.enableSsoSignups).toHaveBeenCalledOnce();
-    unmount();
-
-    show('sso-only');
-    expect(screen.getByRole('switch')).toBeChecked();
-    await userEvent.click(screen.getByRole('switch'));
-    expect(api.disableUserSignups).toHaveBeenCalledOnce();
+    ['is off', sso('oidc', false)],
+    ['has no provider', { enabled: true, providers: [] }],
+  ])('does not offer SSO while it %s', (_, oauth2) => {
+    show({ who: 'administrators', oauth2 });
+    expect(choice('SSO (OIDC) only')).toBeDisabled();
+    expect(screen.getByRole('link', { name: /Set up single sign-on/ })).toHaveAttribute('href', '/settings#sso');
   });
 
-  it('is on, and cannot be turned off alone, while everyone can sign up', () => {
-    show('');
-    expect(screen.getByRole('switch')).toBeChecked();
-    expect(screen.getByRole('switch')).toBeDisabled();
+  it('says so when SSO was chosen and turned off since', () => {
+    show({ who: 'sso', oauth2: sso('oidc', false) });
+    expect(choice('SSO (OIDC) only')).toBeChecked();
+    expect(screen.getByText(/Single sign-on is off/)).toBeInTheDocument();
   });
 
   it('warns about a provider where anyone can have an account', () => {
-    const { unmount } = show('sso-only', 'google');
+    const warning = () => screen.queryByText(/Anyone who can sign in with/);
+    const { unmount } = show({ who: 'sso', oauth2: sso('google') });
     expect(warning()).not.toBeNull();
     unmount();
 
-    show('sso-only', 'oidc');
+    show({ who: 'sso', oauth2: sso('oidc') });
     expect(warning()).toBeNull();
+  });
+
+  it.each([
+    [true, 'signup is public', { who: 'everyone', authRule: '' }],
+    [false, 'verified email is required', { who: 'everyone', authRule: 'verified = true' }],
+    [false, 'signup is not public', { who: 'administrators', authRule: '' }],
+    [false, 'the settings are still loading', undefined],
+  ])('warns about unverified addresses: %s when %s', (warns, _, userModel) => {
+    show(userModel);
+    expect(!!screen.queryByText(/Anyone can sign up with someone else/)).toBe(warns);
   });
 });

@@ -1,10 +1,11 @@
-import { Alert } from '@mantine/core';
+import { Alert, Anchor, Stack, Text } from '@mantine/core';
 import { IconMail } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import { SettingCard } from '@src/components/settings/SettingCard.tsx';
-import { getSmtpSettings, setEmailVerificationRequired } from '@src/lib/api';
+import { getSmtpSettings, setEmailVerificationRequired, whoCanSignUp } from '@src/lib/api';
 import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/notifications.tsx';
 
 import type { UserModel } from '@src/types/auth.ts';
@@ -14,6 +15,8 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
   const required = !!userModel?.authRule?.includes('verified');
   // the same query as the mail settings form, so saving that form updates this switch
   const { data: smtp } = useQuery({ queryKey: ['getSmtpSettings'], queryFn: () => getSmtpSettings() });
+  const mailIsOff = !!smtp && !smtp.enabled;
+  const ssoOnly = !!userModel && whoCanSignUp(userModel) === 'sso';
   const title = t('require_verified_email_title', 'Require Verified Email');
 
   const change = (enabled: boolean) => {
@@ -51,10 +54,32 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
         onChange: (event) => change(event.currentTarget.checked),
       }}
     >
-      {smtp && !smtp.enabled && (
-        <Alert color="orange" variant="light" icon={<IconMail size={18} />}>
-          {t('require_verified_email_needs_smtp', 'Set up email below to use this.')}
-        </Alert>
+      {(mailIsOff || ssoOnly) && (
+        <Stack gap="sm">
+          {ssoOnly && (
+            <Text size="sm">
+              {t(
+                'require_verified_email_sso',
+                'For accounts made through SSO, the provider has to verify the email address. Surmai does not send them a link.'
+              )}
+            </Text>
+          )}
+          {mailIsOff && (
+            <Alert color="orange" variant="light" icon={<IconMail size={18} />}>
+              {required && (
+                <Text size="sm">
+                  {t(
+                    'require_verified_email_smtp_off',
+                    'The mail server is off, so nobody can get the link that verifies their address.'
+                  )}
+                </Text>
+              )}
+              <Anchor component={Link} to="/settings#mail-server" size="sm">
+                {t('require_verified_email_needs_smtp', 'Set up the mail server to use this')}
+              </Anchor>
+            </Alert>
+          )}
+        </Stack>
       )}
     </SettingCard>
   );

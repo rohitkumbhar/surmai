@@ -3,6 +3,8 @@ import {
   IconDatabase,
   IconEPassport,
   IconKey,
+  IconLogin2,
+  IconMail,
   IconMailDown,
   IconMap,
   IconPhoto,
@@ -15,11 +17,12 @@ import {
 
 import { Announcements } from '@src/components/settings/Announcements.tsx';
 import { AiProviderSection, EmailImportSection } from '@src/components/settings/AssistantConfiguration.tsx';
-import { Configuration } from '@src/components/settings/Configuration.tsx';
 import { Datasets } from '@src/components/settings/Datasets.tsx';
 import { ImmichSettingsCard } from '@src/components/settings/ImmichSettings.tsx';
 import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { PushNotificationSettings } from '@src/components/settings/PushNotificationSettings.tsx';
+import { SignInSection, SsoSection } from '@src/components/settings/SignInConfiguration.tsx';
+import { SmtpSettingsForm } from '@src/components/settings/SmtpSettingsForm.tsx';
 import { FlightIntegration, MapIntegration } from '@src/components/settings/ThirdPartyIntegrations.tsx';
 import { TravellerAdmin } from '@src/components/settings/TravellerAdmin.tsx';
 import { UserList } from '@src/components/settings/UserList.tsx';
@@ -59,12 +62,21 @@ export const settingsSections: SettingsSection[] = [
     component: TravellerAdmin,
   },
   {
+    // The id it had when this, single sign-on and the mail server were one section
     id: 'configuration',
     group: 'people',
+    icon: IconLogin2,
+    label: (t) => t('signin_section', 'Sign-in'),
+    description: (t) => t('signin_section_desc', 'Who can create an account, verified email and password'),
+    component: SignInSection,
+  },
+  {
+    id: 'sso',
+    group: 'people',
     icon: IconKey,
-    label: (t) => t('signin_and_email_section', 'Sign-in & email'),
-    description: (t) => t('signin_and_email_section_desc', 'Sign-ups, verification, password and OAuth2, mail server'),
-    component: Configuration,
+    label: (t) => t('sso_section', 'Single sign-on'),
+    description: (t) => t('sso_section_desc', 'Sign in with Google, Apple, Microsoft or your own provider'),
+    component: SsoSection,
   },
   {
     id: 'announcements',
@@ -93,6 +105,14 @@ export const settingsSections: SettingsSection[] = [
     label: (t) => t('notifications', 'Notifications'),
     description: (t) => t('push_section_desc', 'Whether they also reach phones and computers'),
     component: PushNotificationSettings,
+  },
+  {
+    id: 'mail-server',
+    group: 'data',
+    icon: IconMail,
+    label: (t) => t('mail_server_section', 'Mail server'),
+    description: (t) => t('mail_server_section_desc', 'Sends invitations, verification links and password resets'),
+    component: SmtpSettingsForm,
   },
   {
     id: 'flights',
