@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"sync"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -91,6 +92,8 @@ func (d dataset) checksum() (string, error) {
 }
 
 func (d dataset) loadList(app core.App, finder tzf.F, list string) (int64, error) {
+	// Collects garbage early, as the smallest servers have 256 MB
+	defer debug.SetGCPercent(debug.SetGCPercent(20))
 	count, err := d.load(app, finder)
 	if err != nil {
 		return 0, err
@@ -119,7 +122,8 @@ func loaded(app core.App) map[string]loadedList {
 }
 
 // renew saves the entries that are new or changed, and leaves the others and the
-// ones that are not on the list alone: people still look up what closed.
+// ones that are not on the list alone: people still look up what closed. It does
+// not take a transaction, which would keep all of them in memory until the end.
 func renew(app core.App, collection *core.Collection, key string, entries []map[string]string) error {
 	records, err := app.FindAllRecords(collection)
 	if err != nil {

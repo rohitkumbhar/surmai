@@ -47,13 +47,10 @@ func LoadAirportsDataset(app core.App, finder tzf.F) (int64, error) {
 		}
 	}
 
-	err = app.RunInTransaction(func(txApp core.App) error {
-		if _, err := txApp.DB().Delete(collection.Name, dbx.HashExp{"iataCode": ""}).Execute(); err != nil {
-			return err
-		}
-		return renew(txApp, collection, "iataCode", entries)
-	})
-	if err != nil {
+	if _, err := app.DB().Delete(collection.Name, dbx.HashExp{"iataCode": ""}).Execute(); err != nil {
+		return 0, err
+	}
+	if err := renew(app, collection, "iataCode", entries); err != nil {
 		return 0, err
 	}
 	return app.CountRecords(collection)
