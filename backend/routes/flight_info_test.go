@@ -129,8 +129,8 @@ func TestFlightRouteLookupFindsTheAirline(t *testing.T) {
 	cases := []struct {
 		name, flightNumber, airline, want string
 	}{
-		{"by the code the provider gives", "AA100", `{"name": "American Airlines", "iata": "AA"}`, `"code":"AA","logo":"https://images.example.com/AA.png"`},
-		{"by the flight number", "IB788", `{"name": "IBE"}`, `"name":"Iberia Airlines","code":"IB","logo":"https://images.example.com/IB.png"`},
+		{"by the code the provider gives", "AA100", `{"name": "American Airlines", "iata": "AA"}`, `"name":"American Airlines","code":"AA"`},
+		{"by the flight number", "IB788", `{"name": "IBE"}`, `"name":"Iberia Airlines","code":"IB"`},
 		{"not at all", "ZZ1", `{"name": "Unknown Air"}`, `"name":"Unknown Air","code":""`},
 	}
 	for _, c := range cases {
@@ -139,7 +139,7 @@ func TestFlightRouteLookupFindsTheAirline(t *testing.T) {
 			user := testutil.CreateUser(t, app, "user@example.com")
 			for _, code := range []string{"AA", "IB"} {
 				name := map[string]string{"AA": "American Airlines", "IB": "Iberia Airlines"}[code]
-				testutil.CreateRecord(t, app, "airlines", map[string]any{"name": name, "code": code, "logo": "https://images.example.com/" + code + ".png"})
+				testutil.CreateRecord(t, app, "airlines", map[string]any{"name": name, "code": code})
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_, _ = w.Write([]byte(strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, c.airline, 1)))

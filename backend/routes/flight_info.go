@@ -45,8 +45,8 @@ func GetFlightRoute(e *core.RequestEvent, finder tzf.F) error {
 // IB788.
 var airlineDesignator = regexp.MustCompile(`^([A-Z0-9]{2})\s*\d`)
 
-// knownAirline is the airline of a flight as Surmai has it, with its name,
-// code and logo, as if it was picked in the form: found by the code the
+// knownAirline is the airline of a flight as Surmai has it, with its id, name
+// and code, as if it was picked in the form: found by the code the
 // provider gives, else by the flight number. Providers give at most a name, so
 // without it the airline would be kept as text that matches nothing. An
 // airline Surmai does not have stays as the provider gives it.
@@ -60,7 +60,7 @@ func knownAirline(app core.App, airline types.Airline, flightNumber string) type
 			continue
 		}
 		if record, err := app.FindFirstRecordByData("airlines", "code", code); err == nil {
-			return types.Airline{Id: record.Id, Name: record.GetString("name"), Code: record.GetString("code"), Logo: record.GetString("logo")}
+			return types.Airline{Id: record.Id, Name: record.GetString("name"), Code: record.GetString("code")}
 		}
 	}
 	return airline
