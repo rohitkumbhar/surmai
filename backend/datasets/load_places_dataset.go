@@ -13,8 +13,8 @@ import (
 
 const placesFile = "places-2026-12-28.json.gz"
 
-// Place is an entry of the bundled list, which backend/scripts/pick_places
-// makes. The best known places come first, and searches keep that order.
+// Place is an entry of the bundled list. The best known places come first, and
+// searches keep that order.
 type Place struct {
 	Name        string `json:"name"`
 	Latitude    string `json:"latitude"`
