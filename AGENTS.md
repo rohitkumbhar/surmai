@@ -56,6 +56,7 @@ People rely on Surmai working the way it did yesterday.
 - Do not change how something behaves now unless all the people who use Surmai gain a lot from it. Tidier code, a personal
   preference or a gain for a few is not enough.
 - That includes defaults, where things are, what a button does, what is saved and who can see it.
+- A bug affects everybody, however few have reported it. Fixing one is not a surprise.
 - If a change is worth it, tell the user before you build it: how it works now, how it will work, and who gains. Name it in
   the pull request and the release notes too.
 - If a task changes something else along the way, say so. Do not leave it for the user to find.
