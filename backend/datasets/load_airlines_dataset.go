@@ -36,7 +36,7 @@ func LoadAirlinesDataset(app core.App) (int64, error) {
 	for i, airline := range airlines {
 		entries[i] = map[string]string{"name": airline.Name, "code": airline.Id, "logo": airline.Logo}
 	}
-	if err := app.RunInTransaction(func(txApp core.App) error { return renew(txApp, collection, "code", entries) }); err != nil {
+	if err := renew(app, collection, "code", entries); err != nil {
 		return 0, err
 	}
 	return app.CountRecords(collection)

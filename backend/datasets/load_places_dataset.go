@@ -8,7 +8,9 @@ import (
 	"os"
 	"slices"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
 // PlacesFile is the bundled list of places.
@@ -31,18 +33,32 @@ type Place struct {
 	OtherNames []string `json:"other_names,omitempty"`
 }
 
-func readPlaces() ([]Place, error) {
+// eachPlace reads the list one place at a time. All of it at once takes more
+// memory than a small server has.
+func eachPlace(use func(Place) error) error {
 	file, err := os.Open(datasetPath(PlacesFile))
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("could not read the places dataset: %w", err)
 	}
 	defer file.Close()
 	unzipped, err := gzip.NewReader(file)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("could not read the places dataset: %w", err)
 	}
-	var places []Place
-	return places, json.NewDecoder(unzipped).Decode(&places)
+	list := json.NewDecoder(unzipped)
+	if _, err := list.Token(); err != nil {
+		return fmt.Errorf("could not read the places dataset: %w", err)
+	}
+	for list.More() {
+		var place Place
+		if err := list.Decode(&place); err != nil {
+			return fmt.Errorf("could not read the places dataset: %w", err)
+		}
+		if err := use(place); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // searchNames has every name of the place the way people type them, between
@@ -76,16 +92,13 @@ func LoadPlacesDataset(app core.App) (int64, error) {
 	if err != nil {
 		return -1, errors.New("collection `places` does not exists")
 	}
-	places, err := readPlaces()
-	if err != nil {
-		return 0, fmt.Errorf("could not read the places dataset: %w", err)
-	}
 
+	now := types.NowDateTime().String()
 	err = app.RunInTransaction(func(txApp core.App) error {
 		if err := txApp.TruncateCollection(collection); err != nil {
 			return err
 		}
-		for _, place := range places {
+		return eachPlace(func(place Place) error {
 			names := map[string]any{}
 			for language, name := range place.Translations {
 				names[language] = name
@@ -93,22 +106,22 @@ func LoadPlacesDataset(app core.App) (int64, error) {
 			if len(place.OtherNames) > 0 {
 				names["other"] = place.OtherNames
 			}
-			record := core.NewRecord(collection)
-			record.Set("name", place.Name)
-			record.Set("stateCode", place.StateCode)
-			record.Set("stateName", place.StateName)
-			record.Set("countryCode", place.CountryCode)
-			record.Set("countryName", place.CountryName)
-			record.Set("latitude", place.Latitude)
-			record.Set("longitude", place.Longitude)
-			record.Set("timezone", place.TimeZone)
-			record.Set("asciiName", place.searchNames())
-			record.Set("translations", names)
-			if err := txApp.Save(record); err != nil {
+			translations, err := json.Marshal(names)
+			if err != nil {
+				return err
+			}
+			// Not as records: PocketBase keeps those until the transaction ends
+			_, err = txApp.DB().Insert(collection.Name, dbx.Params{
+				"name": place.Name, "stateCode": place.StateCode, "stateName": place.StateName,
+				"countryCode": place.CountryCode, "countryName": place.CountryName,
+				"latitude": place.Latitude, "longitude": place.Longitude, "timezone": place.TimeZone,
+				"asciiName": place.searchNames(), "translations": string(translations), "created": now, "updated": now,
+			}).Execute()
+			if err != nil {
 				return fmt.Errorf("could not save %s: %w", place.Name, err)
 			}
-		}
-		return nil
+			return nil
+		})
 	})
 	if err != nil {
 		return 0, err
