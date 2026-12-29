@@ -30,6 +30,17 @@ func TestMake(t *testing.T) {
 	for range 5 {
 		lines = append(lines, at(107.05, 20.72, `"tourism":"hotel"`), at(106.0, 21.5, `"tourism":"information"`))
 	}
+	// A village whose hotels are all nearer to a hamlet, a port without hotels,
+	// and the same two without a terminal
+	for lat, terminal := range map[float64]string{21.2: "Port", 21.7: "Inland"} {
+		lines = append(lines,
+			at(106.5, lat, `"place":"village","name":"`+terminal+` village"`), at(106.51, lat, `"place":"hamlet","name":"Farms nearby"`),
+			at(107.5, lat, `"place":"town","name":"`+terminal+` town"`))
+		for range 3 {
+			lines = append(lines, at(106.511, lat, `"tourism":"hotel"`))
+		}
+	}
+	lines = append(lines, at(106.5, 21.201, `"amenity":"ferry_terminal"`), at(107.5, 21.201, `"amenity":"ferry_terminal"`))
 	content, count, err := Make(strings.NewReader("\x1e" + strings.Join(lines, "\n\x1e") + "\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +72,12 @@ func TestMake(t *testing.T) {
 	}
 	if len(named("Nowhere to stay")) > 0 {
 		t.Error("a village without hotels was added")
+	}
+	if len(named("Port village")) != 1 || len(named("Port town")) != 1 {
+		t.Error("a port is missing")
+	}
+	if len(named("Inland village"))+len(named("Inland town"))+len(named("Farms nearby")) > 0 {
+		t.Error("a place without hotels of its own or a terminal was added")
 	}
 	// The places that were not in the data stay
 	if len(named("Hallstatt"))+len(named("Kyoto")) != 1 {
