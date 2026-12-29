@@ -124,3 +124,33 @@ func TestFlightRouteLookupRequiresSigningIn(t *testing.T) {
 	}
 	scenario.Test(t)
 }
+
+func TestFlightRouteLookupFindsTheAirline(t *testing.T) {
+	cases := []struct {
+		name, flightNumber, airline, want string
+	}{
+		{"by the code the provider gives", "AA100", `{"name": "American Airlines", "iata": "AA"}`, `"code":"AA","logo":"https://images.example.com/AA.png"`},
+		{"by the flight number", "IB788", `{"name": "IBE"}`, `"name":"Iberia Airlines","code":"IB","logo":"https://images.example.com/IB.png"`},
+		{"not at all", "ZZ1", `{"name": "Unknown Air"}`, `"name":"Unknown Air","code":""`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			app := testutil.NewApp(t)
+			user := testutil.CreateUser(t, app, "user@example.com")
+			for _, code := range []string{"AA", "IB"} {
+				name := map[string]string{"AA": "American Airlines", "IB": "Iberia Airlines"}[code]
+				testutil.CreateRecord(t, app, "airlines", map[string]any{"name": name, "code": code, "logo": "https://images.example.com/" + code + ".png"})
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, c.airline, 1)))
+			}))
+			defer server.Close()
+			setFlightProvider(t, app, "adsbdb", server.URL)
+
+			body := testutil.Body(t, testutil.NewClient(t, app).Request(http.MethodGet, "/api/surmai/flight-route/"+c.flightNumber, "", user))
+			if !strings.Contains(body, c.want) {
+				t.Errorf("response is missing %s: %s", c.want, body)
+			}
+		})
+	}
+}

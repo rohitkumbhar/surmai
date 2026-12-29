@@ -3,8 +3,11 @@ package routes
 import (
 	"backend/cache"
 	"backend/settings"
+	"backend/types"
 	"fmt"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -33,6 +36,32 @@ func GetFlightRoute(e *core.RequestEvent, finder tzf.F) error {
 		cache.Set(fmt.Sprintf("flight-%s", flightNumber), nil, 5*time.Minute)
 		return e.JSON(http.StatusNotFound, "")
 	}
+	route.Airline = knownAirline(e.App, route.Airline, flightNumber)
 	cache.Set(fmt.Sprintf("flight-%s", flightNumber), route, 5*time.Minute)
 	return e.JSON(http.StatusOK, route)
+}
+
+// airlineDesignator is the airline's part of a flight number, such as IB in
+// IB788.
+var airlineDesignator = regexp.MustCompile(`^([A-Z0-9]{2})\s*\d`)
+
+// knownAirline is the airline of a flight as Surmai has it, with its name,
+// code and logo, as if it was picked in the form: found by the code the
+// provider gives, else by the flight number. Providers give at most a name, so
+// without it the airline would be kept as text that matches nothing. An
+// airline Surmai does not have stays as the provider gives it.
+func knownAirline(app core.App, airline types.Airline, flightNumber string) types.Airline {
+	codes := []string{strings.ToUpper(strings.TrimSpace(airline.Code))}
+	if found := airlineDesignator.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(flightNumber))); found != nil {
+		codes = append(codes, found[1])
+	}
+	for _, code := range codes {
+		if code == "" {
+			continue
+		}
+		if record, err := app.FindFirstRecordByData("airlines", "code", code); err == nil {
+			return types.Airline{Id: record.Id, Name: record.GetString("name"), Code: record.GetString("code"), Logo: record.GetString("logo")}
+		}
+	}
+	return airline
 }

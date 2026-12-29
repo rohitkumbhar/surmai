@@ -174,8 +174,11 @@ func (fa FlightAware) GetFlightRoute(flightNumber string, config *flights.Flight
 	}
 
 	// Create airline
+	// The operator is its ICAO code, such as IBE: the IATA code finds it
+	// among Surmai's airlines
 	airline := types.Airline{
 		Name: flight.Operator,
+		Code: flight.OperatorIata,
 	}
 
 	// Parse departure and arrival times
