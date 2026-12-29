@@ -346,3 +346,26 @@ func TestLinksGoWithTheAccountTheyWereMadeWith(t *testing.T) {
 		t.Errorf("add on the new server: %v", answer)
 	}
 }
+
+func (f *airTrailFixture) add(flight *core.Record) map[string]any {
+	f.t.Helper()
+	answer := f.send(http.MethodPost, "/api/surmai/trip/"+f.trip.Id+"/airtrail/flights", map[string]string{"transportationId": flight.Id}, f.owner)
+	if answer["state"] != "ok" {
+		f.t.Fatalf("add: %v", answer)
+	}
+	return f.fake.Added[len(f.fake.Added)-1]
+}
+
+func TestAnAirlineTypedInIsFoundByTheFlightNumber(t *testing.T) {
+	f := newAirTrailFixture(t)
+	f.connect(testutil.AirTrailKey)
+	flight := testutil.CreateRecord(t, f.app, "transportations", map[string]any{
+		"trip": f.trip.Id, "type": "flight", "origin": "BER", "destination": "LUX",
+		"departureTime": "2026-08-06 07:00:00.000Z", "arrivalTime": "2026-08-06 09:00:00.000Z",
+		// As the flight lookup used to keep it: a name and no code
+		"metadata": map[string]any{"flightNumber": "IB 788", "provider": map[string]any{"code": "", "id": "", "name": "IBE"}},
+	})
+	if sent := f.add(flight); sent["airlineId"] != float64(531) {
+		t.Errorf("sent airlineId = %v, want Iberia", sent["airlineId"])
+	}
+}

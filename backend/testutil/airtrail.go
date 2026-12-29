@@ -72,8 +72,11 @@ func (f *FakeAirTrail) serve(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]any{"data": found, "page": map[string]any{"nextCursor": nil}})
 	case r.URL.Path == "/api/v1/airlines":
 		found := []map[string]any{}
-		if strings.EqualFold(r.URL.Query().Get("query"), "LG") {
+		switch strings.ToUpper(r.URL.Query().Get("query")) {
+		case "LG":
 			found = append(found, map[string]any{"id": 642, "name": "Luxair", "icao": "LGL", "iata": "LG"})
+		case "IB":
+			found = append(found, map[string]any{"id": 531, "name": "Iberia", "icao": "IBE", "iata": "IB"})
 		}
 		answer(http.StatusOK, map[string]any{"data": found, "page": map[string]any{"nextCursor": nil}})
 	case r.URL.Path == "/api/v1/flights" && r.Method == http.MethodGet:

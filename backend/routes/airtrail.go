@@ -275,6 +275,10 @@ func linkFlight(app core.App, account *core.Record, transportationId string, air
 }
 
 // flightNumber is a flight number without spaces, as LH123.
+// airlineOfNumber is the airline's part of a flight number, such as IB in
+// IB788.
+var airlineOfNumber = regexp.MustCompile(`^([A-Z0-9]{2})\d`)
+
 func flightNumber(number string) string {
 	return strings.ToUpper(strings.Join(strings.Fields(number), ""))
 }
@@ -512,12 +516,24 @@ func AddFlightToAirTrail(e *core.RequestEvent) error {
 		number = flightNumber(number)
 		flight.FlightNumber = &number
 	}
+	// The airline's code, else the airline's part of the flight number, for an
+	// airline typed in as a name. One AirTrail does not know is left out
+	// rather than refused.
+	codes := []string{}
 	if provider, ok := metadata["provider"].(map[string]any); ok {
-		if airlineCode, ok := provider["code"].(string); ok {
-			// An airline AirTrail does not know is left out rather than refused
-			if airline, err := client.FindAirline(ctx, airlineCode); err == nil && airline != nil {
-				flight.AirlineId = &airline.Id
-			}
+		if code, ok := provider["code"].(string); ok && strings.TrimSpace(code) != "" {
+			codes = append(codes, code)
+		}
+	}
+	if flight.FlightNumber != nil {
+		if found := airlineOfNumber.FindStringSubmatch(*flight.FlightNumber); found != nil {
+			codes = append(codes, found[1])
+		}
+	}
+	for _, code := range codes {
+		if airline, err := client.FindAirline(ctx, code); err == nil && airline != nil {
+			flight.AirlineId = &airline.Id
+			break
 		}
 	}
 	if seats, ok := metadata["seats"].(string); ok && singleSeat.MatchString(strings.TrimSpace(seats)) {
