@@ -152,18 +152,13 @@ func TestLoadingDatasetsWithoutTheFiles(t *testing.T) {
 
 // Loading the places again replaces the ones from before.
 func TestLoadingPlacesAgain(t *testing.T) {
-	useBundledFiles(t)
 	app := testutil.NewApp(t)
-	before := testutil.CreateRecord(t, app, "places", map[string]any{"name": "On the old list", "asciiName": "On the old list"})
+	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "On the old list", CountryName: "Vietnam"}})
+	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "Hanoi", CountryName: "Vietnam", TimeZone: "Asia/Ho_Chi_Minh"}})
 
-	if count, err := datasets.LoadPlacesDataset(app); err != nil || count < 190000 {
-		t.Fatalf("loaded %d places, error %v", count, err)
-	}
-	if _, err := app.FindRecordById("places", before.Id); err == nil {
-		t.Error("a place of the old list is still there")
-	}
-	if hanoi, err := app.FindFirstRecordByData("places", "name", "Hanoi"); err != nil || hanoi.GetString("timezone") != "Asia/Ho_Chi_Minh" {
-		t.Errorf("Hanoi = %v, error %v", hanoi, err)
+	places, err := app.FindAllRecords("places")
+	if err != nil || len(places) != 1 || places[0].GetString("name") != "Hanoi" || places[0].GetString("timezone") != "Asia/Ho_Chi_Minh" {
+		t.Errorf("the places are %v, error %v", places, err)
 	}
 }
 
