@@ -50,6 +50,29 @@ test.describe('Editing and deleting entries', () => {
     await expect(page.getByText('BR-77')).toBeVisible();
   });
 
+  test('a new cost counts toward the budget at once', async ({ page, user, createTrip, signIn, api }) => {
+    const trip = await createTrip({ budget: { value: 1000, currency: 'USD' } });
+    await api.createRecord('lodgings', {
+      trip: trip.id,
+      type: 'hotel',
+      name: 'Hotel Bristol',
+      address: '1 Rue de la Paix',
+      startDate: isoDay(1),
+      endDate: isoDay(3),
+      metadata: { place: { id: 'pl-paris', name: 'Paris' } },
+    });
+    await signIn(page, user);
+    await page.goto(`/trips/${trip.id}`);
+    await expect(page.getByText('· 0% spent')).toBeVisible();
+
+    for (const [cost, spent] of [['250', '25% spent'], ['400', '40% spent']]) {
+      await entryMenu(page, 'Edit');
+      await page.getByRole('dialog').getByLabel('Cost', { exact: true }).fill(cost);
+      await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByText(`· ${spent}`)).toBeVisible();
+    }
+  });
+
   test('records who booked a lodging and who paid for it', async ({ page, user, createTrip, signIn, api }) => {
     const ada = await api.createTravellerProfile(user, { legalName: 'Ada Lovelace' });
     const alan = await api.createTravellerProfile(user, { legalName: 'Alan Turing' });

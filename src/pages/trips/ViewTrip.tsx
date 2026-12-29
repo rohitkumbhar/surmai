@@ -1,5 +1,5 @@
 import { Container, Group, LoadingOverlay, Tabs, Text } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { Header } from '@src/components/nav/Header.tsx';
+import { refreshQueries } from '@src/components/offline/refreshTrips.ts';
 import { TripOfflineStatus } from '@src/components/offline/TripOfflineStatus.tsx';
 import { TripAttachments } from '@src/components/trip/attachments/TripAttachments.tsx';
 import { ExpensesPanel } from '@src/components/trip/expenses/ExpensesPanel.tsx';
@@ -50,6 +51,7 @@ import '@src/pages/trips/ViewTrip.module.css';
 export const ViewTrip = () => {
   const [docTitle, setDocTitle] = useState<string>();
 
+  const queryClient = useQueryClient();
   const { offline } = useSurmaiContext();
   const { user } = useCurrentUser();
   const { tripId } = useParams();
@@ -79,12 +81,19 @@ export const ViewTrip = () => {
   const {
     data: expenses,
     isPending: expensesPending,
-    refetch: refetchExpenses,
     dataUpdatedAt: expensesUpdatedAt,
   } = useQuery<Expense[]>({
     queryKey: ['listExpenses', tripId],
     queryFn: () => listExpenses(tripId || ''),
   });
+
+  // Costs are saved with bookings too, and the budget has a query of its own
+  // that starts with the same key as the expenses
+  const refetchAll = async () => {
+    await refetchTrip();
+    await refetchAttachments();
+    await refreshQueries(queryClient, { queryKey: ['listExpenses', tripId] });
+  };
 
   // Offline, changes to bookings, expenses and notes wait on this device, and
   // actions that need the server say so themselves
@@ -195,14 +204,7 @@ export const ViewTrip = () => {
         </Group>
       </Header>
 
-      <TripBand
-        trip={trip}
-        refetch={async () => {
-          await refetchTrip();
-          await refetchAttachments();
-          await refetchExpenses();
-        }}
-      />
+      <TripBand trip={trip} refetch={refetchAll} />
       <TripOfflineStatus tripId={trip.id} banner />
 
       <Tabs value={activeTab} onChange={(tabValue) => setActiveTab(tabValue || 'organization')} keepMounted={false}>
@@ -213,11 +215,7 @@ export const ViewTrip = () => {
             tripAttachments={tripAttachments || []}
             expenseMap={expenseMap}
             tripTravellers={tripTravellers}
-            refetchTrip={async () => {
-              await refetchTrip();
-              await refetchAttachments();
-              await refetchExpenses();
-            }}
+            refetchTrip={refetchAll}
           />
         </Tabs.Panel>
         <Tabs.Panel value="itinerary">
@@ -227,15 +225,7 @@ export const ViewTrip = () => {
           <TripMap trip={trip} tripTravellers={tripTravellers} />
         </Tabs.Panel>
         <Tabs.Panel value="attachments">
-          <TripAttachments
-            trip={trip}
-            tripAttachments={tripAttachments}
-            refetchTrip={async () => {
-              await refetchTrip();
-              await refetchAttachments();
-              await refetchExpenses();
-            }}
-          />
+          <TripAttachments trip={trip} tripAttachments={tripAttachments} refetchTrip={refetchAll} />
         </Tabs.Panel>
         <Tabs.Panel value="expenses">
           <ExpensesPanel trip={trip} tripAttachments={tripAttachments} tripTravellers={tripTravellers} />
