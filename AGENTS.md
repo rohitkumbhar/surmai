@@ -124,6 +124,11 @@ Run what the change needs, once, at the end. The full browser suite runs on GitH
   what changes for the user.
 - One subject per pull request. If it grew, split it.
 - The description is short: what changed and why, and what was checked. No file by file list.
+- **A change to the interface comes with screenshots**, before and after, also on a phone if it looks different there. Use a
+  made-up trip.
+- **A bug fix comes with steps to reproduce it and steps to verify the fix**, that a person can follow in the app: where to
+  start, what to click or type, what they see without the fix and what they see with it. Running the tests is not such a
+  step.
 - For a contributor's pull request, ask whether less code would do. Thank people, and be kind.
 
 ## Docs and releases
