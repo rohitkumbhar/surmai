@@ -7,6 +7,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // errTripNotFound is returned for a trip that does not exist and for one the
@@ -21,6 +22,8 @@ var errNotWritable = errors.New("you can view this trip but not change it; only 
 type caller struct {
 	app  core.App
 	user *core.Record
+	// the tool call being answered, for a tool that asks the user something
+	request *mcp.CallToolRequest
 }
 
 func (c *caller) requestInfo() *core.RequestInfo {

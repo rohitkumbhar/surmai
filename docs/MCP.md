@@ -14,9 +14,9 @@ The MCP server is **off** by default.
 
 1. Sign in as the administrator and open **Site Settings → MCP Server**.
 2. Turn on **Allow AI assistants to connect**.
-3. Optionally turn on **Allow assistants to make changes**. This adds tools that add expenses, notes, activities and
-   list entries to trips and tick list entries, for tokens whose users created them to allow changes. Without it,
-   assistants can only read. See "Shared trips and prompt injection" below before you turn it on.
+3. Optionally turn on **Allow assistants to make changes**. This adds tools that create trips, add expenses, notes,
+   activities and list entries to them and tick list entries, for tokens whose users created them to allow changes.
+   Without it, assistants can only read. See "Shared trips and prompt injection" below before you turn it on.
 4. Choose **Longest a token can last**: 30 days, 90 days, 180 days, 1 year (the default) or no limit. A token stops
    working this long after it was created, whatever expiry its user picked, and a shorter limit also applies to tokens
    that already exist. Only with no limit can users create tokens that never expire.
@@ -137,8 +137,26 @@ With **Allow assistants to make changes** on, there are also:
 | `add_list_items`  | Adds entries to a trip's to-do, packing or idea list. Entries already on the list are left out.                                         |
 | `check_list_item` | Ticks or unticks a to-do or something to pack. If you are only a traveller on the trip, that works for your own entries, as in the app. |
 | `add_activity`    | Adds an activity on a day of the trip, with its cost as an expense if there is one. It can also plan an entry of the idea list.         |
+| `create_trip`     | Creates a trip of your own from a name, dates and destinations, with a budget if you give one. It asks when something is unclear.       |
 
 None of them can edit or delete a booking, invite anyone or change who can see a trip.
+
+### What `create_trip` asks
+
+`create_trip` creates the trip straight away when everything is clear. Otherwise it asks you first, and creates nothing
+until you answer:
+
+- a name, a first and last day or a destination is missing, or a date cannot be read
+- the trip ends before it starts, or is in the past, which is often a wrong year
+- there are several places with a destination's name, such as Paris in France and in Texas. Adding the state or country,
+  by name or code, usually settles it
+- Surmai does not know a place. You can correct it, or keep it as it is, without a time zone or a place on the map
+
+An assistant that supports MCP elicitation and the protocol version 2026-07-28 shows the questions as a form, filled in
+with what is known. Any other assistant is told what to ask you in the conversation, and calls the tool again with your
+answers. There, nothing but the assistant itself makes sure that you were asked.
+
+A trip with the same name and dates as one of yours is refused, so a repeated call does not create it twice.
 
 ### What `check_trip` looks for
 
@@ -194,6 +212,9 @@ Traveller profiles are shared by name only; document numbers and other profile f
   at the same time.
 - `add_list_items` and `add_activity` save everything or nothing, and do not add the same thing twice, so an assistant can
   repeat a call whose answer was lost.
+- `create_trip` asks by returning an input request, and the client calls again with the answers (a multi round-trip
+  request, new in protocol version 2026-07-28), as the server keeps no session to ask over. Every form holds the whole
+  trip, so nothing is remembered between the calls, and the answers are checked like any other argument.
 - Superuser accounts cannot create tokens.
 - PocketBase answers `401` to any `Authorization` header that is not one of its own sign-in tokens. The MCP routes skip
   that check (`pbRejectUnknownToken`) and verify MCP tokens themselves; the web app never calls the MCP endpoint, so a

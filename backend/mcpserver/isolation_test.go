@@ -185,7 +185,7 @@ func TestWriteToolsAreOffUnlessTurnedOn(t *testing.T) {
 	}
 
 	setSettings(t, s.app, mcpserver.Settings{Enabled: true, WriteToolsEnabled: true})
-	if got := names(); got != "add_activity,add_expense,add_list_items,add_trip_note,check_list_item,"+readToolNames {
+	if got := names(); got != "add_activity,add_expense,add_list_items,add_trip_note,check_list_item,check_trip,create_trip,get_itinerary,get_trip,list_expenses,list_trips,search_trips" {
 		t.Fatalf("expected the read and write tools, got %s", got)
 	}
 }

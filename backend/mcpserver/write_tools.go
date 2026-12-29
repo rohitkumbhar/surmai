@@ -18,7 +18,7 @@ import (
 // The tools that change a trip. They are only offered when the admin turns on
 // write tools in the MCP server settings and the token was created to allow
 // changes, and only the trip's owner and collaborators may use them, as in
-// the app.
+// the app. create_trip makes the user the owner of a new one.
 
 // ExpenseCategories are the categories the expenses page offers.
 var ExpenseCategories = []string{
@@ -63,6 +63,13 @@ func addWriteTools(server *mcp.Server, app core.App) {
 		Description: "Adds an activity to a trip's itinerary, at the local time of the place. With ideaId it plans an entry of the trip's idea list. Only the trip's owner and collaborators can add activities. It does not book anything." + onlyWhenAsked,
 		Annotations: additive,
 	}, withCaller(app, planActivity))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "create_trip",
+		Title:       "Create a trip",
+		Description: "Creates a new trip, which the user owns and nobody else can see, with a name, first and last day, destinations and optionally a budget. Leave out what the user has not told you rather than guessing: the tool asks for what is missing or unclear, such as which of several places with the same name is meant, and creates nothing until that is answered." + onlyWhenAsked,
+		Annotations: additive,
+	}, withCaller(app, createTrip))
 }
 
 // onlyWhenAsked ends the description of the newer write tools, for clients
