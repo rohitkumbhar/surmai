@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Button,
   Checkbox,
   Group,
@@ -27,6 +28,7 @@ const statusKey = ['getPlacesExplorerStatus'];
 
 /** The public one, run by Surmai's author. Suggested, and not used until an administrator turns the explorer on. */
 const DEFAULT_GAZETTEER_URL = 'https://gazetteer.surmai.app';
+const OWN_GAZETTEER_GUIDE = 'https://surmai.app/documentation/configuration/gazetteer';
 const DEFAULT_OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 const DEFAULT_RADIUS_KM = 50;
 /** As in backend/settings/places_explorer.go */
@@ -294,9 +296,22 @@ export const PlacesExplorerSettingsCard = () => {
                 >
                   {t(
                     'places_explorer_public_gazetteer_desc',
-                    "{{host}} is run by Surmai's author. While the explorer is on, it sees the address of this server and which parts of the map its trips go to, in squares of about 55 km. It is not told who travels or when, and browsers do not contact it. To keep this to yourself, run a Gazetteer of your own.",
+                    "{{host}} is run by Surmai's author. While the explorer is on, it sees the address of this server and which parts of the map its trips go to, in squares of about 55 km. It is not told who travels or when, and browsers do not contact it.",
                     { host: new URL(DEFAULT_GAZETTEER_URL).host }
-                  )}
+                  )}{' '}
+                  <Anchor
+                    href={OWN_GAZETTEER_GUIDE}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    inherit
+                    c="inherit"
+                    underline="always"
+                  >
+                    {t(
+                      'places_explorer_public_gazetteer_own',
+                      'To keep this to yourself, run a Gazetteer of your own.'
+                    )}
+                  </Anchor>
                 </Alert>
               )}
               <TextInput
