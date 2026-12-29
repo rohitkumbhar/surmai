@@ -31,7 +31,7 @@ type dataset struct {
 }
 
 var all = []dataset{
-	{"places", placesFile, func(app core.App, _ tzf.F) (int64, error) { return LoadPlacesDataset(app) }},
+	{"places", PlacesFile, func(app core.App, _ tzf.F) (int64, error) { return LoadPlacesDataset(app) }},
 	{"airports", "airports.json", LoadAirportsDataset},
 	{"airlines", "airlines.json", func(app core.App, _ tzf.F) (int64, error) { return LoadAirlinesDataset(app) }},
 }

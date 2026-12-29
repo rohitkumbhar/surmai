@@ -11,7 +11,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-const placesFile = "places-2026-12-28.json.gz"
+// PlacesFile is the bundled list of places.
+const PlacesFile = "places-2026-12-28.json.gz"
 
 // Place is an entry of the bundled list. The best known places come first, and
 // searches keep that order.
@@ -31,7 +32,7 @@ type Place struct {
 }
 
 func readPlaces() ([]Place, error) {
-	file, err := os.Open(datasetPath(placesFile))
+	file, err := os.Open(datasetPath(PlacesFile))
 	if err != nil {
 		return nil, err
 	}
