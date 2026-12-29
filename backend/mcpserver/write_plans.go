@@ -299,15 +299,9 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 	if err != nil {
 		return AddActivityOutput{}, err
 	}
-	link, err := webAddress(in.Link)
+	link, cost, err := linkAndCost(in.Link, in.Amount, in.Currency)
 	if err != nil {
 		return AddActivityOutput{}, err
-	}
-	var cost map[string]any
-	if in.Amount != 0 || in.Currency != "" {
-		if cost, err = costFrom(in.Amount, in.Currency); err != nil {
-			return AddActivityOutput{}, err
-		}
 	}
 	name, description := strings.TrimSpace(in.Name), strings.TrimSpace(in.Description)
 
@@ -346,19 +340,9 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 		}
 		activity := core.NewRecord(collection)
 		if cost != nil {
-			// the expense that the web app's activity form makes
-			expenses, err := txApp.FindCollectionByNameOrId("trip_expenses")
+			expense, err := addCost(txApp, trip, "Activity: "+name, "activities", start, cost)
 			if err != nil {
 				return err
-			}
-			expense := core.NewRecord(expenses)
-			expense.Set("trip", trip.Id)
-			expense.Set("name", "Activity: "+name)
-			expense.Set("cost", cost)
-			expense.Set("occurredOn", start)
-			expense.Set("category", "activities")
-			if err := txApp.Save(expense); err != nil {
-				return fmt.Errorf("could not save the cost: %w", err)
 			}
 			activity.Set("cost", cost)
 			activity.Set("expenseId", expense.Id)
@@ -394,10 +378,27 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 	}
 	out := AddActivityOutput{TripId: trip.Id, Activity: saved}
 	if saved.Timezone == "" {
-		out.Warnings = []string{"Surmai does not know where this is, so it is not on the map and its times have no time zone. " +
-			"That works once the trip has a destination that Surmai knows and the activity is at it, which the user can set in Surmai."}
+		out.Warnings = []string{noPlaceWarning}
 	}
 	return out, nil
+}
+
+// addCost adds the expense that the web app's forms make for a booking with a cost.
+func addCost(txApp core.App, trip *core.Record, name, category string, occurredOn time.Time, cost map[string]any) (*core.Record, error) {
+	collection, err := txApp.FindCollectionByNameOrId("trip_expenses")
+	if err != nil {
+		return nil, err
+	}
+	expense := core.NewRecord(collection)
+	expense.Set("trip", trip.Id)
+	expense.Set("name", name)
+	expense.Set("cost", cost)
+	expense.Set("occurredOn", occurredOn)
+	expense.Set("category", category)
+	if err := txApp.Save(expense); err != nil {
+		return nil, fmt.Errorf("could not save the cost: %w", err)
+	}
+	return expense, nil
 }
 
 // activityTimes reads the times of an activity and keeps them to the trip's

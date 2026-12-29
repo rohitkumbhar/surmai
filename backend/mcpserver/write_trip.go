@@ -6,7 +6,6 @@ import (
 	"backend/tripdates"
 	"backend/types"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -18,28 +17,15 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/security"
 	pbtypes "ganigeorgiev.com/pocketbase/pocketbase/tools/types"
-	"github.com/google/jsonschema-go/jsonschema"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// create_trip, which asks the user about what is missing or unclear.
-//
-// Where the client can, the questions go to the user as a form (an MCP
-// elicitation) and the client calls again with what they filled in. The form
-// always holds the whole trip, so nothing has to be remembered between the two
-// calls: an answer is checked the way the arguments were. Other clients get the
-// questions as an error, for the assistant to ask in the conversation.
+// create_trip, which asks the user about what is missing or unclear; see ask.go.
 
 const (
 	maxTripName     = 100 // as in the trips collection
 	maxDestinations = 20
 	// how many places of the same name are offered to choose from
 	maxPlaceChoices = 20
-
-	// the first protocol version in which a tool can ask for input without a
-	// session, by returning its questions
-	inputRequestsVersion = "2026-07-28"
-	tripForm             = "trip"
 )
 
 type CreateTripInput struct {
@@ -97,14 +83,14 @@ func createTrip(ctx context.Context, c *caller, in CreateTripInput) (CreateTripO
 		return CreateTripOutput{}, errNoPlaces
 	}
 
-	canAsk := c.canAskUser()
 	// Only the user confirms where they can be asked, not the assistant for them
-	confirmed := in.Confirmed && !canAsk
-	if answer := c.answer(tripForm); canAsk && answer != nil {
-		if answer.Action != "accept" {
-			return CreateTripOutput{}, errors.New("the user did not fill in the form, so no trip was created. Do not call this again unless they ask you to")
-		}
-		in = in.with(answer.Content)
+	confirmed := in.Confirmed && !c.canAskUser()
+	answer, err := c.formAnswer("no trip was created")
+	if err != nil {
+		return CreateTripOutput{}, err
+	}
+	if answer != nil {
+		in = in.with(answer)
 		confirmed = true
 	}
 
@@ -113,11 +99,7 @@ func createTrip(ctx context.Context, c *caller, in CreateTripInput) (CreateTripO
 		return CreateTripOutput{}, err
 	}
 	if len(trip.questions) > 0 {
-		if canAsk {
-			return CreateTripOutput{}, trip.form()
-		}
-		return CreateTripOutput{}, fmt.Errorf("no trip was created yet. Ask the user about this, and call create_trip again with their answers:\n- %s",
-			strings.Join(trip.questions, "\n- "))
+		return CreateTripOutput{}, c.ask("create_trip", "no trip was created", trip.questions, trip.form())
 	}
 
 	var record *core.Record
@@ -319,100 +301,41 @@ func placeLabel(p datasets.FoundPlace) string {
 	return label
 }
 
-// ---- asking the user
-
-// needsInput is returned by a tool that has to ask the user something first.
-type needsInput struct{ requests mcp.InputRequestMap }
-
-func (needsInput) Error() string { return "waiting for the user's answer" }
-
-// canAskUser reports whether the client can show the user a form. Older
-// clients take questions only over a session, which this server does not keep.
-func (c *caller) canAskUser() bool {
-	capabilities := c.request.ClientCapabilities()
-	if c.request.ProtocolVersion() < inputRequestsVersion || capabilities == nil || capabilities.Elicitation == nil {
-		return false
+// form gives the whole trip as a form, with what is known filled in.
+func (trip *newTrip) form() []formField {
+	fields := []formField{
+		{name: "name", title: "Name", value: trip.name, required: true, maxLength: maxTripName},
+		{name: "startDate", title: "First day", value: trip.start, required: true, format: "date"},
+		{name: "endDate", title: "Last day", value: trip.end, required: true, format: "date"},
 	}
-	// a client that names neither kind takes forms
-	return capabilities.Elicitation.Form != nil || capabilities.Elicitation.URL == nil
-}
-
-// answer returns what the user did with a form, or nil when this call does not
-// answer it. It comes from the client, so it is checked like any argument.
-func (c *caller) answer(form string) *mcp.ElicitResult {
-	answer, _ := c.request.Params.InputResponses[form].(*mcp.ElicitResult)
-	return answer
-}
-
-// form asks the user to complete the trip. It holds all of it, with what is
-// known filled in.
-func (trip *newTrip) form() error {
-	schema := &jsonschema.Schema{
-		Type: "object",
-		Properties: map[string]*jsonschema.Schema{
-			"name":      {Type: "string", Title: "Name", MinLength: new(1), MaxLength: new(maxTripName)},
-			"startDate": {Type: "string", Title: "First day", Format: "date"},
-			"endDate":   {Type: "string", Title: "Last day", Format: "date"},
-		},
-		Required:      []string{"name", "startDate", "endDate"},
-		PropertyOrder: []string{"name", "startDate", "endDate"},
-	}
-	fill := func(field, value string) {
-		if value != "" {
-			schema.Properties[field].Default, _ = json.Marshal(value)
-		}
-	}
-	if utf8.RuneCountInString(trip.name) <= maxTripName {
-		fill("name", trip.name)
-	}
-	fill("startDate", trip.start)
-	fill("endDate", trip.end)
-
 	destinations := trip.destinations
 	if len(destinations) == 0 {
 		destinations = []newDestination{{}}
 	}
 	for i, destination := range destinations {
-		field, title := destinationField(i), "Destination"
+		field := formField{name: destinationField(i), title: "Destination", value: destination.text, choices: destination.choices}
 		if len(destinations) > 1 {
-			title = fmt.Sprintf("Destination %d", i+1)
+			field.title = fmt.Sprintf("Destination %d", i+1)
 		}
-		property := &jsonschema.Schema{Type: "string", Title: title}
 		if len(destination.choices) > 0 {
-			property.Title += ": " + destination.text
-			for _, choice := range destination.choices {
-				property.Enum = append(property.Enum, choice)
-			}
-			schema.Required = append(schema.Required, field)
+			field.title += ": " + destination.text
+			field.required = true
 		} else {
-			property.Description = "A city or town, with its state or country"
+			field.description = "A city or town, with its state or country"
 		}
-		schema.Properties[field] = property
-		schema.PropertyOrder = append(schema.PropertyOrder, field)
-		if len(destination.choices) == 0 {
-			fill(field, destination.text)
-		}
+		fields = append(fields, field)
 	}
-
-	return needsInput{mcp.InputRequestMap{tripForm: &mcp.ElicitParams{
-		Mode:            "form",
-		Message:         "Before Surmai creates this trip:\n- " + strings.Join(trip.questions, "\n- "),
-		RequestedSchema: schema,
-	}}}
+	return fields
 }
 
 func destinationField(i int) string { return fmt.Sprintf("destination%d", i+1) }
 
 // with takes over what the user filled in. The form had the whole trip, so
 // what they emptied is gone.
-func (in CreateTripInput) with(content map[string]any) CreateTripInput {
-	text := func(field string) string {
-		value, _ := content[field].(string)
-		return value
-	}
-	in.Name, in.StartDate, in.EndDate, in.Destinations = text("name"), text("startDate"), text("endDate"), nil
+func (in CreateTripInput) with(answer formContent) CreateTripInput {
+	in.Name, in.StartDate, in.EndDate, in.Destinations = answer.text("name"), answer.text("startDate"), answer.text("endDate"), nil
 	for i := range maxDestinations {
-		in.Destinations = append(in.Destinations, text(destinationField(i)))
+		in.Destinations = append(in.Destinations, answer.text(destinationField(i)))
 	}
 	return in
 }

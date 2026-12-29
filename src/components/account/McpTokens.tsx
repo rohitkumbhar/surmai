@@ -147,7 +147,7 @@ const CreateTokenForm = ({
           <Text size="xs" c="dimmed">
             {t(
               'mcp_token_scope_desc',
-              'A token that can make changes lets the assistant create trips, add expenses, notes, activities and list entries to the trips you can edit, and tick list entries. Text that others write in a shared trip could try to steer the assistant, so give it only to assistants you trust.'
+              'A token that can make changes lets the assistant create trips, add flights, stays, activities, expenses, notes and list entries to the trips you can edit, and tick list entries. Text that others write in a shared trip could try to steer the assistant, so give it only to assistants you trust.'
             )}
           </Text>
         )}
@@ -278,7 +278,7 @@ export const McpTokens = () => {
             {status.writeToolsEnabled
               ? t(
                   'mcp_write_tools_on',
-                  'Assistants can read your trips. Tokens you allow to make changes can also create trips, add expenses, notes, activities and list entries to the trips you can edit, and tick list entries.'
+                  'Assistants can read your trips. Tokens you allow to make changes can also create trips, add flights, stays, activities, expenses, notes and list entries to the trips you can edit, and tick list entries.'
                 )
               : t('mcp_write_tools_off', 'Assistants can read your trips but not change them.')}
           </Text>

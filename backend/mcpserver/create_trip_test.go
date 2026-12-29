@@ -195,9 +195,14 @@ type shownForm struct {
 	}
 }
 
-// createWithForms calls create_trip, giving the answers to the forms in turn,
-// and returns the result with the forms that were shown.
 func (s *testServer) createWithForms(args map[string]any, answers ...*mcp.ElicitResult) (*mcp.CallToolResult, []shownForm) {
+	s.t.Helper()
+	return s.callWithForms("create_trip", args, answers...)
+}
+
+// callWithForms calls a tool as the owner, giving the answers to the forms in
+// turn, and returns the result with the forms that were shown.
+func (s *testServer) callWithForms(tool string, args map[string]any, answers ...*mcp.ElicitResult) (*mcp.CallToolResult, []shownForm) {
 	s.t.Helper()
 	forms := []shownForm{}
 	session := s.connect(tokens["owner"], &mcp.ClientOptions{
@@ -215,9 +220,9 @@ func (s *testServer) createWithForms(args map[string]any, answers ...*mcp.Elicit
 			return answers[len(forms)-1], nil
 		},
 	})
-	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "create_trip", Arguments: args})
+	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
-		s.t.Fatalf("create_trip failed: %v", err)
+		s.t.Fatalf("%s failed: %v", tool, err)
 	}
 	if len(forms) != len(answers) {
 		s.t.Fatalf("expected %d forms, got %s", len(answers), pretty(forms))
