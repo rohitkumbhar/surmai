@@ -193,7 +193,8 @@ Surmai is built with:
 It uses data from:
 
 - [OurAirports](https://ourairports.com/data/) for airports
-- [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database) for cities
+- [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database) and
+  [OpenStreetMap](https://www.openstreetmap.org/copyright), © its contributors, for cities and other destinations
 - [dotmarn/Airlines](https://github.com/dotmarn/Airlines) for airlines
 - [ExchangeRate-API](https://www.exchangerate-api.com/docs/free) for exchange rates
 

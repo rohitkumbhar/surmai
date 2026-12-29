@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { PlaceOption } from '@src/components/places/PlaceOption.tsx';
 import { searchPlaces } from '@src/lib/api';
 
 import type { UseFormReturnType } from '@mantine/form';
@@ -45,35 +46,26 @@ export function PlaceSelect({
 
   useEffect(() => {
     // handleSearch(search, page);
+    let outdated = false;
     setLoading(true);
     if (search.trim() !== '') {
-      searchPlaces(search, page, 20).then((results) => {
-        setSearchResults(results.items as unknown as Place[]);
-        setHasNextPage(page < (results.totalPages || 0));
+      searchPlaces(search, page).then(({ items, more }) => {
+        // Answers can come in another order than the letters were typed
+        if (outdated) return;
+        setSearchResults(items);
+        setHasNextPage(more);
       });
     } else {
       setSearchResults([]);
     }
     setLoading(false);
+    return () => {
+      outdated = true;
+    };
   }, [search, page]);
 
-  const options = searchResults.map((item) => (
-    <Combobox.Option value={item.id} key={item.id}>
-      <Group gap={'xs'}>
-        <Text size={'sm'}>{item.name}</Text>
-        <Text size={'xs'} c={'dimmed'}>{`${item.stateName}, ${item.countryName}`}</Text>
-      </Group>
-    </Combobox.Option>
-  ));
-
-  const destinationOptions = presetDestinations.map((item) => (
-    <Combobox.Option value={item.id} key={item.id}>
-      <Group gap={'xs'}>
-        <Text size={'sm'}>{item.name}</Text>
-        <Text size={'xs'} c={'dimmed'}>{`${item.stateName}, ${item.countryName}`}</Text>
-      </Group>
-    </Combobox.Option>
-  ));
+  const options = searchResults.map((item) => <PlaceOption place={item} typed={search} key={item.id} />);
+  const destinationOptions = presetDestinations.map((item) => <PlaceOption place={item} key={item.id} />);
 
   const handleValueSelect = (val: string) => {
     if (val === 'create_new') {
@@ -83,8 +75,10 @@ export function PlaceSelect({
     } else {
       const selection = [...searchResults, ...presetDestinations].find((item) => item.id === val);
       if (selection) {
-        setFieldValue(selection.name);
-        form.setFieldValue(propName, selection);
+        // The names it was found by are only for the search
+        const { translations: _, ...place } = selection;
+        setFieldValue(place.name);
+        form.setFieldValue(propName, place);
       }
     }
     combobox.closeDropdown();

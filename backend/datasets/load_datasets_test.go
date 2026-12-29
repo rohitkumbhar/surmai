@@ -145,7 +145,29 @@ func TestLoadingDatasetsWithoutTheFiles(t *testing.T) {
 	if _, err := datasets.LoadAirportsDataset(app, testutil.TimezoneFinder()); err == nil {
 		t.Error("expected an error for the missing airports file")
 	}
-	if _, err := datasets.LoadPlacesDataset(app, testutil.TimezoneFinder()); err == nil {
+	if _, err := datasets.LoadPlacesDataset(app); err == nil {
 		t.Error("expected an error for the missing places file")
+	}
+}
+
+// Loading the places again replaces the ones from before.
+func TestLoadingPlacesAgain(t *testing.T) {
+	app := testutil.NewApp(t)
+	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "On the old list", CountryName: "Vietnam"}})
+	testutil.LoadPlaces(t, app, []datasets.Place{{Name: "Hanoi", CountryName: "Vietnam", TimeZone: "Asia/Ho_Chi_Minh"}})
+
+	places, err := app.FindAllRecords("places")
+	if err != nil || len(places) != 1 || places[0].GetString("name") != "Hanoi" || places[0].GetString("timezone") != "Asia/Ho_Chi_Minh" {
+		t.Errorf("the places are %v, error %v", places, err)
+	}
+}
+
+func TestSearchText(t *testing.T) {
+	for name, want := range map[string]string{
+		"Sài Gòn": "sai gon", "Tromsø": "tromso", "Łódź": "lodz", "Đà Nẵng": "da nang", "Iğdır": "igdir", "İzmir": "izmir", "東京": "東京", "Weißenhaus": "weissenhaus",
+	} {
+		if got := datasets.SearchText(name); got != want {
+			t.Errorf("SearchText(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

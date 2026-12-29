@@ -19,91 +19,61 @@ export const Datasets = () => {
     countAirlines().then((count) => setAirlineCount(count));
   }, []);
 
-  const cityLoadConfirmationModal = () =>
+  const confirmLoading = (
+    load: () => Promise<{ count: number }>,
+    setCount: (count: number) => void,
+    texts: { title: string; info: string; loading: string; done: (count: number) => string }
+  ) =>
     modals.openConfirmModal({
-      title: t('load_places_title', 'Loading Places Dataset'),
-      children: (
-        <Text size="sm">
-          {t(
-            'places_loading_info',
-            'This action will load approximately 150000 places into your database and will take a long time.'
-          )}
-        </Text>
-      ),
+      title: texts.title,
+      children: <Text size="sm">{texts.info}</Text>,
       labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
-      onCancel: () => {},
       onConfirm: () => {
-        const notificationId = showLoadingNotification({
-          title: t('dataset', 'Dataset'),
-          message: t('loading_places_dataset', 'Loading Places dataset'),
-        });
-        loadCities().then((results) => {
-          clearLoadingNotification({
-            id: notificationId,
-            title: t('dataset', 'Dataset'),
-            message: t('places_loaded', 'Number of places loaded: {{count}}', { count: results.count }),
+        const title = t('dataset', 'Dataset');
+        const id = showLoadingNotification({ title, message: texts.loading });
+        load()
+          .then(({ count }) => {
+            setCount(count);
+            clearLoadingNotification({ id, title, message: texts.done(count) });
+          })
+          .catch(() => {
+            const message = t('dataset_failed', 'It could not be loaded. The logs of the server say why.');
+            clearLoadingNotification({ id, title, message, failed: true });
           });
-        });
       },
+    });
+
+  const cityLoadConfirmationModal = () =>
+    confirmLoading(loadCities, setCityCount, {
+      title: t('load_places_title', 'Loading Places Dataset'),
+      info: t(
+        'places_loading_info',
+        'This action will load about 200,000 places into your database and replace the ones loaded before.'
+      ),
+      loading: t('loading_places_dataset', 'Loading Places dataset'),
+      done: (count) => t('places_loaded', 'Number of places loaded: {{count}}', { count }),
     });
 
   const airportsLoadConfirmationModal = () =>
-    modals.openConfirmModal({
+    confirmLoading(loadAirports, setAirportCount, {
       title: t('load_airports_title', 'Loading Airports Dataset'),
-      children: (
-        <Text size="sm">
-          {t(
-            'loading_airports_info',
-            'This action will load airport information into your database and will take a long time.'
-          )}
-        </Text>
+      info: t(
+        'loading_airports_info',
+        'This action will load airport information into your database and will take a long time.'
       ),
-      labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
-      onCancel: () => {},
-      onConfirm: () => {
-        const notificationId = showLoadingNotification({
-          title: t('dataset', 'Dataset'),
-          message: t('loading_airports_dataset', 'Loading Airports dataset'),
-        });
-
-        loadAirports().then((results) => {
-          setAirportCount(results.count);
-          clearLoadingNotification({
-            id: notificationId,
-            title: t('dataset', 'Dataset'),
-            message: t('airports_loaded', 'Number of airports loaded: {{count}}', { count: results.count }),
-          });
-        });
-      },
+      loading: t('loading_airports_dataset', 'Loading Airports dataset'),
+      done: (count) => t('airports_loaded', 'Number of airports loaded: {{count}}', { count }),
     });
 
   const airlinesLoadConfirmationModal = () =>
-    modals.openConfirmModal({
+    confirmLoading(loadAirlines, setAirlineCount, {
       title: t('load_airlines_title', 'Loading Airlines Dataset'),
-      children: (
-        <Text size="sm">
-          {t(
-            'loading_airlines_info',
-            'This action will load airline information into your database and will take a long time.'
-          )}
-        </Text>
+      info: t(
+        'loading_airlines_info',
+        'This action will load airline information into your database and will take a long time.'
       ),
-      labels: { confirm: t('confirm', 'Confirm'), cancel: t('cancel', 'Cancel') },
-      onCancel: () => {},
-      onConfirm: () => {
-        const notificationId = showLoadingNotification({
-          title: t('dataset', 'Dataset'),
-          message: t('loading_airlines_dataset', 'Loading Airlines dataset'),
-        });
-
-        loadAirlines().then((results) => {
-          clearLoadingNotification({
-            id: notificationId,
-            title: t('dataset', 'Dataset'),
-            message: t('airlines_loaded', 'Number of airlines loaded: {{count}}', { count: results.count }),
-          });
-        });
-      },
+      loading: t('loading_airlines_dataset', 'Loading Airlines dataset'),
+      done: (count) => t('airlines_loaded', 'Number of airlines loaded: {{count}}', { count }),
     });
 
   const loaded = (count: number, suffix: string) =>
@@ -119,11 +89,11 @@ export const Datasets = () => {
         title={t('world_places_dataset', 'World Places')}
         description={
           <>
-            {t(
-              'places_dataset_info',
-              'A list of possible destinations. This list requires a manual loading action since it may take a long time to load.'
-            )}
+            {t('places_dataset_info', 'A list of possible destinations. Loading it takes a moment.')}
             {loaded(cityCount, t('places_available_suffix', 'Places Available'))}
+            <Text size="xs" c="dimmed">
+              {t('explorer_osm_credit', 'Places from OpenStreetMap contributors')}
+            </Text>
           </>
         }
         control={

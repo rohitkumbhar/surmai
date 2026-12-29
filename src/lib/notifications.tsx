@@ -77,18 +77,31 @@ export const showLoadingNotification = ({ title, message }: { title: string; mes
     withCloseButton: true,
     withBorder: true,
     loading: true,
+    // It stays until clearLoadingNotification puts the result in its place
+    autoClose: false,
   });
 };
 
-export const clearLoadingNotification = ({ id, title, message }: { id: string; title: string; message: string }) => {
+export const clearLoadingNotification = ({
+  id,
+  title,
+  message,
+  failed = false,
+}: {
+  id: string;
+  title: string;
+  message: string;
+  failed?: boolean;
+}) => {
   notifications.update({
     id,
     title,
     message,
-    icon: <IconCheck size={18} />,
+    icon: failed ? <IconX size={18} /> : <IconCheck size={18} />,
+    color: failed ? 'red' : undefined,
     withCloseButton: true,
     withBorder: true,
     loading: false,
-    autoClose: true,
+    autoClose: !failed,
   });
 };

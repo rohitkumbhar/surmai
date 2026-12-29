@@ -18,6 +18,8 @@ export type Place = Entity & {
   name: string;
   category?: string;
   timezone?: string;
+  /** What it is called elsewhere, only in search results; `other` has older names */
+  translations?: Record<string, string | string[]>;
 };
 
 /** Where exactly an entry is, kept in its metadata with the address it goes with */

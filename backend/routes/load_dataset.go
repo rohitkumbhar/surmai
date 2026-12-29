@@ -23,7 +23,7 @@ func LoadDataset(e *core.RequestEvent, finder tzf.F) error {
 		}
 		return e.JSON(http.StatusOK, map[string]int{"count": count})
 	} else if datasetName == "places" {
-		count, err := datasets.LoadPlacesDataset(e.App, finder)
+		count, err := datasets.LoadPlacesDataset(e.App)
 		if err != nil {
 			return err
 		}

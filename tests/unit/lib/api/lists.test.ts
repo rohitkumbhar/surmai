@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createMockPocketBase, listCall } from '@tests/unit/helpers/pocketbase';
+import { createMockPocketBase } from '@tests/unit/helpers/pocketbase';
 
 const client = createMockPocketBase();
 vi.mock('@src/lib/api/pocketbase/pocketbase', () => ({
@@ -61,19 +61,13 @@ describe('counting reference data', () => {
 });
 
 describe('searchPlaces', () => {
-  it('pages through the places collection', async () => {
-    await api.searchPlaces('par', 2, 50);
+  it('asks the server for a page of places, by any of their names', async () => {
+    const found = { items: [{ id: 'hcmc', name: 'Ho Chi Minh City' }], more: true };
+    client.pb.send.mockResolvedValue(found);
 
-    const { page, perPage } = listCall(client.collection('places').getList);
-    expect(page).toBe(2);
-    expect(perPage).toBe(50);
-  });
-
-  it('defaults to the first page', async () => {
-    await api.searchPlaces('par');
-
-    const { page, perPage } = listCall(client.collection('places').getList);
-    expect(page).toBe(1);
-    expect(perPage).toBe(20);
+    expect(await api.searchPlaces('Sài "Gòn"', 2)).toEqual(found);
+    const [path, options] = client.pb.send.mock.calls[0] as unknown as [string, { query: unknown }];
+    expect(path).toBe('/api/surmai/places');
+    expect(options.query).toEqual({ query: 'Sài "Gòn"', page: 2 });
   });
 });
