@@ -1,5 +1,5 @@
 import { Card, Stack } from '@mantine/core';
-import { IconBell, IconEPassport, IconInfoCircle, IconKey, IconPlugConnected } from '@tabler/icons-react';
+import { IconBell, IconEPassport, IconInfoCircle, IconKey, IconPlaneTilt, IconPlugConnected } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { ChangePasswordForm } from '@src/components/account/ChangePasswordForm.tsx';
@@ -8,6 +8,7 @@ import { ShortcutsSetting } from '@src/components/account/ShortcutsSetting.tsx';
 import { TextSizeSetting } from '@src/components/account/TextSizeSetting.tsx';
 import { UserAvatarForm } from '@src/components/account/UserAvatarForm.tsx';
 import { UserSettingsForm } from '@src/components/account/UserSettingsForm.tsx';
+import { AirTrailAccount } from '@src/components/airtrail/AirTrailAccount.tsx';
 import { PushSettings } from '@src/components/notifications/PushSettings.tsx';
 import { UserNotifications } from '@src/components/notifications/UserNotifications.tsx';
 import { MyTravelProfile } from '@src/components/traveller/MyTravelProfile.tsx';
@@ -84,6 +85,17 @@ const profileSections: PageSection[] = [
     component: () => (
       <Panel>
         <McpTokens />
+      </Panel>
+    ),
+  },
+  {
+    id: 'airtrail',
+    icon: IconPlaneTilt,
+    label: (t) => t('airtrail_title', 'AirTrail'),
+    description: (t) => t('airtrail_profile_desc', 'Your flight log, to fill in flights and add the ones you took'),
+    component: () => (
+      <Panel>
+        <AirTrailAccount />
       </Panel>
     ),
   },

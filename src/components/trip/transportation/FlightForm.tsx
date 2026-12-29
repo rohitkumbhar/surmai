@@ -2,11 +2,15 @@ import { Button, Grid, Stack, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { IconChairDirector, IconCodeCircle, IconLink, IconPlane } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { airTrailProblem } from '@src/components/airtrail/airTrailProblem.ts';
+import { AirTrailSuggestions } from '@src/components/airtrail/AirTrailSuggestions.tsx';
+import { airTrailLinksKey } from '@src/components/airtrail/useAirTrail.ts';
 import { useNeedsServer } from '@src/components/offline/useNeedsServer.ts';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
@@ -16,12 +20,14 @@ import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { DateTimePicker } from '@src/components/util/DateFields.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
-import { getFlightRoute, saveTransportation } from '@src/lib/api';
-import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
+import { getFlightRoute, linkAirTrailFlight, saveTransportation } from '@src/lib/api';
+import { dayString } from '@src/lib/localTime.ts';
+import { showErrorNotification, showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
 import type { UseFormReturnType } from '@mantine/form';
 import type { SaveEntityPayload } from '@src/lib/api';
+import type { AirTrailSuggestion } from '@src/types/airtrail.ts';
 import type {
   Airline,
   Airport,
@@ -61,6 +67,9 @@ export const FlightForm = ({
     transportation?.metadata?.destination || transportation?.destination
   );
   const [airline, setAirline] = useState<Airline>(transportation?.metadata?.provider);
+  // The AirTrail flight it was filled in from, linked once it is saved if it is still that flight
+  const [picked, setPicked] = useState<AirTrailSuggestion>();
+  const queryClient = useQueryClient();
 
   const _loadFlightInfo = (f: UseFormReturnType<unknown>, flightNumber: string) => {
     if (!flightNumber || flightNumber === '' || flightNumber === transportation?.metadata?.flightNumber) {
@@ -116,6 +125,33 @@ export const FlightForm = ({
     validate: {},
   });
 
+  // A flight from the user's AirTrail fills in what it knows, and is linked to it
+  const fillFromAirTrail = (flight: AirTrailSuggestion) => {
+    const airport = (found: Airport | undefined, code: string | undefined) =>
+      found || (code ? ({ iataCode: code, name: code } as Airport) : undefined);
+    const from = airport(flight.origin, flight.originCode);
+    const to = airport(flight.destination, flight.destinationCode);
+    const by = flight.provider || (flight.airlineName ? ({ name: flight.airlineName } as Airline) : undefined);
+    if (flight.flightNumber) form.setFieldValue('flightNumber', flight.flightNumber);
+    if (from) {
+      form.setFieldValue('origin', from);
+      setOrigin(from);
+    }
+    if (to) {
+      form.setFieldValue('destination', to);
+      setDestination(to);
+    }
+    if (by) {
+      // Like the route lookup above, the form keeps the airline itself
+      (form as unknown as UseFormReturnType<unknown>).setFieldValue('provider', by);
+      setAirline(by);
+    }
+    if (flight.departureTime) form.setFieldValue('departureTime', flight.departureTime);
+    if (flight.arrivalTime) form.setFieldValue('arrivalTime', flight.arrivalTime);
+    if (flight.seat && !form.getValues().seats) form.setFieldValue('seats', flight.seat);
+    setPicked(flight);
+  };
+
   // @ts-expect-error it ok
   const handleFormSubmit = async (values) => {
     setSaving(true);
@@ -163,7 +199,29 @@ export const FlightForm = ({
         },
       };
 
-      await saveTransportation(trip.id, payload, files);
+      const saved = (await saveTransportation(trip.id, payload, files)) as { id?: string } | undefined;
+      const savedId = saved?.id || transportation?.id;
+      const day = (value?: string | Date) => (value ? dayjs(value).format('YYYY-MM-DD') : undefined);
+      const number = (value?: string) => (value || '').replace(/\s/g, '').toUpperCase();
+      const stillPicked =
+        picked &&
+        number(values.flightNumber) === number(picked.flightNumber) &&
+        (!picked.departureTime || day(values.departureTime) === day(picked.departureTime));
+      if (picked && stillPicked && savedId) {
+        // The flight is saved either way; the person hears when it could not be linked
+        const state = await linkAirTrailFlight(trip.id, savedId, picked.airtrailId)
+          .then((answer) => answer.state)
+          .catch(() => 'unreachable' as const);
+        if (state !== 'ok') {
+          showErrorNotification({
+            error: state,
+            title: t('airtrail_title', 'AirTrail'),
+            message: `${t('airtrail_link_failed', 'The flight is saved, but not linked to AirTrail. Fill it in from there again to link it.')} ${airTrailProblem(state, t)}`,
+          });
+        }
+        await queryClient.invalidateQueries({ queryKey: airTrailLinksKey(trip.id) });
+        await queryClient.invalidateQueries({ queryKey: ['airtrailFlights', trip.id] });
+      }
       onSuccess();
     } catch (error) {
       showSaveErrorNotification({ error, title: t('flight_creation_failed', 'Unable to save flight') });
@@ -175,6 +233,15 @@ export const FlightForm = ({
   return (
     <form onSubmit={form.onSubmit((values) => handleFormSubmit(values))}>
       <Stack>
+        <AirTrailSuggestions
+          tripId={trip.id}
+          transportationId={transportation?.id}
+          day={
+            transportation?.departureTime?.slice(0, 10) ||
+            (trip.startDay ? dayString(trip.startDay) : dayjs(trip.startDate).format('YYYY-MM-DD'))
+          }
+          onPick={fillFromAirTrail}
+        />
         <Grid>
           <Grid.Col span={{ base: 12, md: 6 }}>
             <TextInput

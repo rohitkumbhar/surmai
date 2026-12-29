@@ -36,4 +36,6 @@ export type SiteSettings = {
   pushNotificationsEnabled?: boolean;
   /** Albums of an Immich server can be added to trips */
   photosEnabled?: boolean;
+  /** People can connect their AirTrail account */
+  airtrailEnabled?: boolean;
 };

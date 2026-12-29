@@ -233,3 +233,15 @@ export {
   checkImmichServer,
   type ImmichServerCheck,
 } from '@src/lib/api/pocketbase/photos.ts';
+
+export {
+  getAirTrailStatus,
+  connectAirTrail,
+  disconnectAirTrail,
+  listAirTrailFlights,
+  addFlightToAirTrail,
+  listAirTrailLinks,
+  linkAirTrailFlight,
+  checkAirTrailServer,
+  type AirTrailServerCheck,
+} from '@src/lib/api/pocketbase/airtrail.ts';
