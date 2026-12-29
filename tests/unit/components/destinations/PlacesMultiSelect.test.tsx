@@ -8,7 +8,6 @@ import * as api from '@src/lib/api';
 
 import type { Place } from '@src/types/trips';
 
-
 // Mock the API module
 vi.mock('@src/lib/api', () => ({
   searchPlaces: vi.fn(),
@@ -88,7 +87,7 @@ describe('PlacesMultiSelect', () => {
     await user.type(input, 'San');
 
     await waitFor(() => {
-      expect(api.searchPlaces).toHaveBeenCalledWith('San', 1, 20);
+      expect(api.searchPlaces).toHaveBeenCalledWith('San', 1);
     });
   });
 
@@ -100,7 +99,7 @@ describe('PlacesMultiSelect', () => {
     await user.type(input, 'San');
 
     await waitFor(() => {
-      expect(api.searchPlaces).toHaveBeenCalledWith('San', 1, 20);
+      expect(api.searchPlaces).toHaveBeenCalledWith('San', 1);
     });
 
     // Wait for dropdown to appear and select an option
@@ -118,7 +117,7 @@ describe('PlacesMultiSelect', () => {
     await user.type(input, 'New Destination');
 
     await waitFor(() => {
-      expect(api.searchPlaces).toHaveBeenCalledWith('New Destination', 1, 20);
+      expect(api.searchPlaces).toHaveBeenCalledWith('New Destination', 1);
     });
 
     // Wait for dropdown to appear and select "Create New Entry"
@@ -130,6 +129,43 @@ describe('PlacesMultiSelect', () => {
     expect(setFieldValueCall[0]).toBe('destinations');
     expect(setFieldValueCall[1][0].name).toBe('New Destination');
     expect(setFieldValueCall[1][0].id).toContain('create_new_');
+  });
+
+  it('says which name a place was found by, and saves the main one', async () => {
+    const user = userEvent.setup();
+    const city = { id: '4', name: 'Ho Chi Minh City', countryName: 'Vietnam' };
+    (api.searchPlaces as any).mockResolvedValue({
+      items: [{ ...city, translations: { other: ['Saigon'] } }],
+      more: false,
+    });
+    renderWithMantine(<PlaceMultiSelect propName="destinations" form={mockForm as any} />);
+
+    await user.type(screen.getByRole('textbox'), 'sai');
+    await user.click(await screen.findByText('Ho Chi Minh City (Saigon)'));
+
+    expect(screen.queryByText(/, Vietnam/)).not.toBeInTheDocument();
+    expect(mockForm.setFieldValue).toHaveBeenCalledWith('destinations', [city]);
+  });
+
+  it('ignores a late answer to what was typed before', async () => {
+    const user = userEvent.setup();
+    let answerFirst: (found: unknown) => void = () => {};
+    (api.searchPlaces as any).mockImplementation((text: string) =>
+      text === 'Sa'
+        ? new Promise((resolve) => (answerFirst = resolve))
+        : Promise.resolve({ items: [mockPlaces[1]], more: false })
+    );
+    renderWithMantine(<PlaceMultiSelect propName="destinations" form={mockForm as any} />);
+
+    await user.type(screen.getByRole('textbox'), 'Sa');
+    await waitFor(() => expect(api.searchPlaces).toHaveBeenCalledWith('Sa', 1));
+    await user.type(screen.getByRole('textbox'), 'n Fr');
+    await screen.findByText('San Francisco');
+    answerFirst({ items: [mockPlaces[2]], more: false });
+    await Promise.resolve();
+
+    expect(screen.getByText('San Francisco')).toBeInTheDocument();
+    expect(screen.queryByText('San Diego')).not.toBeInTheDocument();
   });
 
   it.skip('removes a destination when remove button is clicked', async () => {

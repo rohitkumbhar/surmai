@@ -143,6 +143,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		se.Router.GET("/api/surmai/expenses/summary", R.GetExpenseSummary).Bind(apis.RequireAuth("users"))
 
 		// General Utility Routes
+		se.Router.GET("/api/surmai/places", R.FindPlaces).Bind(apis.RequireAuth())
 		se.Router.GET("/api/surmai/flight-route/{flightNumber}",
 			func(e *core.RequestEvent) error {
 				return R.GetFlightRoute(e, surmai.TimezoneFinder)

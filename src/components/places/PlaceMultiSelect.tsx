@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { PlaceOption } from '@src/components/places/PlaceOption.tsx';
 import { searchPlaces } from '@src/lib/api';
 
 import type { UseFormReturnType } from '@mantine/form';
@@ -29,29 +30,28 @@ export function PlaceMultiSelect({ propName, form }: { propName: string; form: U
   const dropdownRef = useClickOutside(() => combobox.closeDropdown());
 
   useEffect(() => {
+    let outdated = false;
     if (search?.length > 1) {
       setLoading(true);
-      searchPlaces(search, page, 20).then((results) => {
-        setSearchResults(results.items as unknown as Place[]);
-        setHasNextPage(page < (results.totalPages || 0));
+      searchPlaces(search, page).then(({ items, more }) => {
+        // Answers can come in another order than the letters were typed
+        if (outdated) return;
+        setSearchResults(items);
+        setHasNextPage(more);
         setLoading(false);
         combobox.openDropdown();
       });
     }
+    return () => {
+      outdated = true;
+    };
     // The combobox store from useCombobox() is rebuilt on every render, so
     // declaring it here would re-run this effect in a loop and the dropdown
     // would never settle long enough to be clicked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, page]);
 
-  const options = searchResults.map((item) => (
-    <Combobox.Option value={item.id} key={item.id}>
-      <Group gap={'xs'}>
-        <Text size={'sm'}>{item.name}</Text>
-        <Text size={'xs'} c={'dimmed'}>{`${item.stateName}, ${item.countryName}`}</Text>
-      </Group>
-    </Combobox.Option>
-  ));
+  const options = searchResults.map((item) => <PlaceOption place={item} typed={search} key={item.id} />);
 
   const handleValueSelect = (val: string) => {
     if (inputRef?.current) {
@@ -66,7 +66,9 @@ export function PlaceMultiSelect({ propName, form }: { propName: string; form: U
       const selection = searchResults.find((item) => item.id === val);
       const existing = values.find((v) => v.id === val);
       if (!existing && selection) {
-        const updatedValues = [...values, { ...selection }];
+        // The names it was found by are only for the search
+        const { translations: _, ...place } = selection;
+        const updatedValues = [...values, place as Place];
         setValues(updatedValues);
         form.setFieldValue(propName, updatedValues);
       }

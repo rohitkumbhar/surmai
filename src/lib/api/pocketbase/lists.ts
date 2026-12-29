@@ -3,6 +3,7 @@ import { readWithFallback } from '@src/lib/offline/readWithFallback.ts';
 import { getSavedTrips } from '@src/lib/offline/savedData.ts';
 
 import type { SavedTrip } from '@src/lib/offline/savedData.ts';
+import type { Place } from '@src/types/trips.ts';
 import type { ListResult, RecordModel } from 'pocketbase';
 
 export const loadDataset = (name: string) => {
@@ -66,17 +67,17 @@ const searchSaved = async (query: string, pick: (saved: SavedTrip) => unknown[])
   } as unknown as ListResult<RecordModel>;
 };
 
-export const searchPlaces = (query: string, page: number = 1, itemsPerPage: number = 20) => {
+/** Cities and towns by any of their names, the best match first, a page at a time. */
+export const searchPlaces = (query: string, page: number = 1): Promise<{ items: Place[]; more: boolean }> => {
   return readWithFallback(
-    () =>
-      pb.collection('places').getList(page, itemsPerPage, {
-        filter: `name~"${query}" || asciiName~"${query}"`,
-      }),
-    () =>
-      searchSaved(query, (saved) => [
+    () => pb.send('/api/surmai/places', { query: { query, page }, requestKey: null }),
+    async () => {
+      const { items } = await searchSaved(query, (saved) => [
         ...(saved.trip.destinations || []),
         ...[...saved.lodgings, ...saved.activities, ...saved.transportations].map((entry) => entry.metadata?.place),
-      ])
+      ]);
+      return { items: items as unknown as Place[], more: false };
+    }
   );
 };
 
