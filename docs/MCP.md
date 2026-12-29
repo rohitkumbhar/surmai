@@ -150,7 +150,11 @@ until you answer:
 - the trip ends before it starts, or is in the past, which is often a wrong year
 - there are several places with a destination's name, such as Paris in France and in Texas. Adding the state or country,
   by name or code, usually settles it
-- Surmai does not know a place. You can correct it, or keep it as it is, without a time zone or a place on the map
+- Surmai does not know a place. You can correct it, or keep it as it is, without a time zone or a place on the map. The
+  answer says which destinations that goes for
+
+It needs the list of places, which an administrator loads under **Site Settings → Datasets**. Without the list it creates
+nothing and says so, since no destination would be on the map or have a time zone.
 
 An assistant that supports MCP elicitation and the protocol version 2026-07-28 shows the questions as a form, filled in
 with what is known. Any other assistant is told what to ask you in the conversation, and calls the tool again with your

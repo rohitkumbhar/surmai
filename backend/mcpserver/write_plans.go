@@ -283,6 +283,7 @@ type AddActivityInput struct {
 type AddActivityOutput struct {
 	TripId   string   `json:"tripId"`
 	Activity Activity `json:"activity"`
+	Warnings []string `json:"warnings,omitempty" jsonschema:"what to tell the user about the activity"`
 }
 
 func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivityOutput, error) {
@@ -391,7 +392,12 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 	if err != nil {
 		return AddActivityOutput{}, err
 	}
-	return AddActivityOutput{TripId: trip.Id, Activity: saved}, nil
+	out := AddActivityOutput{TripId: trip.Id, Activity: saved}
+	if saved.Timezone == "" {
+		out.Warnings = []string{"Surmai does not know where this is, so it is not on the map and its times have no time zone. " +
+			"That works once the trip has a destination that Surmai knows and the activity is at it, which the user can set in Surmai."}
+	}
+	return out, nil
 }
 
 // activityTimes reads the times of an activity and keeps them to the trip's

@@ -54,8 +54,14 @@ type CreateTripInput struct {
 }
 
 type CreateTripOutput struct {
-	Trip TripSummary `json:"trip"`
+	Trip     TripSummary `json:"trip"`
+	Warnings []string    `json:"warnings,omitempty" jsonschema:"what to tell the user about the trip"`
 }
+
+// errNoPlaces stops a trip whose destinations could not be found. They would
+// only have a name, and the map and the time zones need to know where they are.
+var errNoPlaces = errors.New("no trip was created: this Surmai server has no list of places yet, so the trip would have no map or time zones. " +
+	"Tell the user that an administrator has to load the places on the settings page first, and that you can create the trip after that")
 
 // newTrip is a trip to create, as far as it is known.
 type newTrip struct {
@@ -83,6 +89,12 @@ func createTrip(ctx context.Context, c *caller, in CreateTripInput) (CreateTripO
 
 	if len(in.Destinations) > maxDestinations {
 		return CreateTripOutput{}, fmt.Errorf("a trip can be created with at most %d destinations", maxDestinations)
+	}
+
+	if loaded, err := c.hasDataset("places"); err != nil {
+		return CreateTripOutput{}, err
+	} else if !loaded {
+		return CreateTripOutput{}, errNoPlaces
 	}
 
 	canAsk := c.canAskUser()
@@ -151,7 +163,23 @@ func createTrip(ctx context.Context, c *caller, in CreateTripInput) (CreateTripO
 	if err != nil {
 		return CreateTripOutput{}, err
 	}
-	return CreateTripOutput{Trip: c.summarize(record, zone(c.user), time.Now())}, nil
+	out := CreateTripOutput{Trip: c.summarize(record, zone(c.user), time.Now())}
+	for _, destination := range trip.destinations {
+		if !destination.known {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai does not know where %q is, so it is not on the map and its times have no time zone. "+
+				"The user can choose another place for it by editing the trip in Surmai.", destination.text))
+		}
+	}
+	return out, nil
+}
+
+// hasDataset reports whether an administrator loaded the list in a collection.
+func (c *caller) hasDataset(collectionName string) (bool, error) {
+	var some []string
+	if err := c.app.DB().Select("id").From(collectionName).Limit(1).Column(&some); err != nil {
+		return false, fmt.Errorf("could not read the %s: %w", collectionName, err)
+	}
+	return len(some) > 0, nil
 }
 
 // checkNewTrip finds what is still to be asked about a trip. confirmed is

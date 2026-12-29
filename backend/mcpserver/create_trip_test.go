@@ -52,7 +52,7 @@ func TestCreateTrip(t *testing.T) {
 		Id: out.Trip.Id, Name: "Temples and noodles", StartDate: "2097-04-10", EndDate: "2097-04-20", Status: "upcoming",
 		Destinations: []string{"Kyoto, Japan", "Paris, France"}, Role: "owner", CanEdit: true,
 	}
-	if out.Trip.Id == "" || !reflect.DeepEqual(out.Trip, want) {
+	if out.Trip.Id == "" || !reflect.DeepEqual(out.Trip, want) || len(out.Warnings) != 0 {
 		t.Fatalf("unexpected trip %s", pretty(out))
 	}
 
@@ -142,8 +142,31 @@ func TestCreateTripWithoutForms(t *testing.T) {
 	s.ok(tokens["owner"], "create_trip", map[string]any{
 		"name": "Back then", "startDate": "2007-04-10", "endDate": "2007-04-10", "destinations": []string{"Grandma's farm"}, "confirmed": true,
 	}, &out)
-	if out.Trip.Status != "past" || !reflect.DeepEqual(out.Trip.Destinations, []string{"Grandma's farm"}) {
+	if out.Trip.Status != "past" || !reflect.DeepEqual(out.Trip.Destinations, []string{"Grandma's farm"}) ||
+		len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], `does not know where "Grandma's farm" is`) {
 		t.Fatalf("unexpected trip %s", pretty(out))
+	}
+
+	// what is planned there has no time zone, which is said as well
+	var planned mcpserver.AddActivityOutput
+	s.ok(tokens["owner"], "add_activity", map[string]any{"tripId": out.Trip.Id, "name": "Feed the hens", "start": "2007-04-10T10:00"}, &planned)
+	if len(planned.Warnings) != 1 || !strings.Contains(planned.Warnings[0], "no time zone") {
+		t.Fatalf("unexpected activity %s", pretty(planned))
+	}
+}
+
+// Without the list of places no destination would be on the map, so nothing is
+// created, whatever the assistant or the user confirms.
+func TestCreateTripNeedsThePlaces(t *testing.T) {
+	s := newWritingServer(t)
+	before := s.tripCount()
+	args := map[string]any{"name": "Spring", "startDate": "2097-04-10", "endDate": "2097-04-20", "destinations": []string{"Kyoto"}, "confirmed": true}
+	s.expectToolError(tokens["owner"], "create_trip", args, "administrator has to load the places")
+	if result, _ := s.createWithForms(args); !result.IsError || !strings.Contains(pretty(result), "administrator has to load the places") {
+		t.Fatalf("unexpected result %s", pretty(result))
+	}
+	if after := s.tripCount(); after != before {
+		t.Fatalf("no trip should have been created, went from %d to %d", before, after)
 	}
 }
 

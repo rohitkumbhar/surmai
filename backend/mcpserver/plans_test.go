@@ -502,7 +502,7 @@ func TestAddActivity(t *testing.T) {
 		Id: out.Activity.Id, Name: "Boat tour", Description: "Bring a jacket", Address: "Pont Neuf", Start: "2096-06-03T10:00", End: "2096-06-03T11:30",
 		Timezone: "Europe/Paris", ConfirmationCode: "BT-1", Link: "https://example.com/boat", Cost: &mcpserver.Money{Amount: 45, Currency: "EUR"},
 	}
-	if out.Activity.Id == "" || !reflect.DeepEqual(out.Activity, want) {
+	if out.Activity.Id == "" || !reflect.DeepEqual(out.Activity, want) || len(out.Warnings) != 0 {
 		t.Fatalf("unexpected activity %s", pretty(out))
 	}
 
