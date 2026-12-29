@@ -121,6 +121,7 @@ func (adsb AdsbDbCom) GetFlightRoute(flightNumber string, config *flights.Flight
 
 	airline := types.Airline{
 		Name: result.Response.FlightRoute.Airline.Name,
+		Code: result.Response.FlightRoute.Airline.IATA,
 	}
 
 	// Create flight route
