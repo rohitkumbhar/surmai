@@ -386,6 +386,10 @@ describe('Destination explorer settings', () => {
     await userEvent.clear(address);
     await userEvent.type(address, `${publicGazetteer}/`);
     expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /run a Gazetteer of your own/ })).toHaveAttribute(
+      'href',
+      'https://surmai.app/documentation/configuration/gazetteer'
+    );
   });
 });
 
