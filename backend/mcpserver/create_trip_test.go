@@ -112,13 +112,13 @@ func TestCreateTripWithoutForms(t *testing.T) {
 		contains string
 		args     map[string]any
 	}{
-		{"needs a name", trip(map[string]any{"name": " "})},
+		{"What do you want to call the trip?", trip(map[string]any{"name": " "})},
 		{"at most 100 characters", trip(map[string]any{"name": strings.Repeat("é", 101)})},
-		{"needs its last day", trip(map[string]any{"endDate": ""})},
-		{`"next week", is not a date`, trip(map[string]any{"startDate": "next week"})},
-		{"ends on 2097-04-09, before it starts", trip(map[string]any{"endDate": "2097-04-09"})},
+		{"What is the last day of the trip?", trip(map[string]any{"endDate": ""})},
+		{`could not read the date "next week"`, trip(map[string]any{"startDate": "next week"})},
+		{"would end on April 9, 2097, before it starts on April 10, 2097", trip(map[string]any{"endDate": "2097-04-09"})},
 		{"in the past", trip(map[string]any{"startDate": "2007-04-10", "endDate": "2007-04-20"})},
-		{"at least one destination", trip(map[string]any{"destinations": []string{" "}})},
+		{"Where does the trip go?", trip(map[string]any{"destinations": []string{" "}})},
 		{"Paris, Île-de-France, France; Paris, Texas, United States?", trip(map[string]any{"destinations": []string{"Paris"}})},
 		{"Paris, Île-de-France, France; Paris, Texas, United States?", trip(map[string]any{"destinations": []string{"Paris, Italy"}})},
 		{"Illinois, United States; Springfield, Ohio", trip(map[string]any{"destinations": []string{"Springfield, United States"}, "confirmed": true})},
@@ -250,7 +250,7 @@ func TestCreateTripAsksTheUser(t *testing.T) {
 	}
 
 	first := forms[0]
-	for _, part := range []string{"needs a name", "in the past", `Which "Paris"`} {
+	for _, part := range []string{"Creating your trip\n- What do you want to call the trip?", "in the past", `Which "Paris"`} {
 		if !strings.Contains(first.Message, part) {
 			t.Errorf("%q should ask %q", first.Message, part)
 		}
@@ -262,7 +262,7 @@ func TestCreateTripAsksTheUser(t *testing.T) {
 		t.Errorf("unexpected form %s", pretty(first))
 	}
 	second := forms[1]
-	if !strings.Contains(second.Message, "before it starts") || strings.Contains(second.Message, "Paris") ||
+	if !strings.Contains(second.Message, "before it starts") || strings.Contains(second.Message, "Paris") || !strings.HasPrefix(second.Message, `Creating your trip "Spring"`) ||
 		second.Schema.Properties["name"].Default != "Spring" || second.Schema.Properties["destination2"].Default != "Paris, Texas, United States" {
 		t.Errorf("the second form should keep the answers and ask about the dates only, got %s", pretty(second))
 	}

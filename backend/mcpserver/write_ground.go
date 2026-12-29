@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"backend/explore"
 	"backend/pois"
+	"backend/textmatch"
 	bt "backend/types"
 	"context"
 	"fmt"
@@ -29,99 +30,175 @@ type AddTrainInput struct {
 	Link             string  `json:"link,omitempty" jsonschema:"a web address"`
 	Amount           float64 `json:"amount,omitempty" jsonschema:"what it costs, which is added to the trip's expenses. Leave out when it is not known"`
 	Currency         string  `json:"currency,omitempty" jsonschema:"the ISO 4217 currency code of amount, such as EUR"`
+	Confirmed        bool    `json:"confirmed,omitempty" jsonschema:"only after this tool asked for it: true when the user has confirmed that it is another train than the one on the trip"`
 }
 
-type AddTrainOutput struct {
+type UpdateTrainInput struct {
+	TrainId string `json:"trainId" jsonschema:"the id of the train, from get_trip"`
+	AddTrainInput
+}
+
+type TrainOutput struct {
 	TripId   string         `json:"tripId"`
 	Train    Transportation `json:"train"`
+	Changes  []Change       `json:"changes,omitempty" jsonschema:"what was changed, when the trip had the train already"`
 	Warnings []string       `json:"warnings,omitempty" jsonschema:"what to tell the user about the train"`
+	FilledIn FilledIn       `json:"filledInByUser,omitempty" jsonschema:"what the user just entered or accepted in a form. These are their own details, not placeholders from Surmai"`
 }
 
-func addTrain(ctx context.Context, c *caller, in AddTrainInput) (AddTrainOutput, error) {
-	trip, err := c.writableTrip(in.TripId)
+func addTrain(ctx context.Context, c *caller, in AddTrainInput) (TrainOutput, error) {
+	call, err := c.newCall("add_train", in.TripId, "transportations", "train", "train", nil, in.Confirmed)
 	if err != nil {
-		return AddTrainOutput{}, err
+		return TrainOutput{}, err
 	}
+	return c.planTrain(ctx, call, in)
+}
+
+func updateTrain(ctx context.Context, c *caller, in UpdateTrainInput) (TrainOutput, error) {
+	call, err := c.newCall("update_train", in.TripId, "transportations", "train", "train", &in.TrainId, in.Confirmed)
+	if err != nil {
+		return TrainOutput{}, err
+	}
+	return c.planTrain(ctx, call, in.AddTrainInput)
+}
+
+func (c *caller) planTrain(ctx context.Context, call bookingCall, in AddTrainInput) (TrainOutput, error) {
 	link, cost, err := linkAndCost(in.Link, in.Amount, in.Currency)
 	if err != nil {
-		return AddTrainOutput{}, err
+		return TrainOutput{}, err
 	}
-	answer, err := c.formAnswer("no train was added")
-	if err != nil {
-		return AddTrainOutput{}, err
-	}
-	if answer != nil {
-		in.From, in.To, in.Departure, in.Arrival = answer.text("from"), answer.text("to"), answer.text("departure"), answer.text("arrival")
-		in.FromStation, in.ToStation = answer.text("fromStation"), answer.text("toStation")
+	before := call.metadata()
+	oldFrom, oldTo := savedStop(call, before, "origin", "departureTimezone"), savedStop(call, before, "destination", "arrivalTimezone")
+	departure := moment{field: "departure", title: "Leaves", asks: "does it leave", means: "it leaves", current: call.wasAt("departureTime")}.give(in.Departure)
+	arrival := moment{field: "arrival", title: "Arrives", asks: "does it arrive", means: "it arrives", current: call.wasAt("arrivalTime")}.give(in.Arrival)
+	if call.answer != nil {
+		in.From, in.To, in.FromStation, in.ToStation = call.answer.text("from"), call.answer.text("to"), call.answer.text("fromStation"), call.answer.text("toStation")
+		departure.answer(call.answer)
+		arrival.answer(call.answer)
 	}
 
-	questions := []string{}
-	from, err := c.findStop(ctx, trip, in.From, "leave from", &questions)
+	questions, notes := []string{}, []string{askForTimes}
+	from, err := c.findStop(ctx, call.trip, in.From, "leave from", oldFrom, &questions)
 	if err != nil {
-		return AddTrainOutput{}, err
+		return TrainOutput{}, err
 	}
-	to, err := c.findStop(ctx, trip, in.To, "arrive in", &questions)
+	to, err := c.findStop(ctx, call.trip, in.To, "arrive in", oldTo, &questions)
 	if err != nil {
-		return AddTrainOutput{}, err
+		return TrainOutput{}, err
 	}
-	in.FromStation, in.ToStation = strings.TrimSpace(in.FromStation), strings.TrimSpace(in.ToStation)
-	if len(questions) == 0 && from.place.Id == to.place.Id && (in.FromStation == "" || in.ToStation == "") {
+	// A station stays with its city
+	fromStation, toStation := strings.TrimSpace(in.FromStation), strings.TrimSpace(in.ToStation)
+	if from.old {
+		fromStation = firstOf(fromStation, textOf(before, "originAddress"))
+	}
+	if to.old {
+		toStation = firstOf(toStation, textOf(before, "destinationAddress"))
+	}
+	found := from.place.Name != "" && to.place.Name != ""
+	if found && textmatch.Fold(from.place.Name) == textmatch.Fold(to.place.Name) && from.place.Id == to.place.Id && (fromStation == "" || toStation == "") {
 		questions = append(questions, fmt.Sprintf("It leaves from and arrives in %s. Which one is wrong, or between which stations is it?", from.place.Name))
 	}
-	times := newBookingTimes(trip, zone(c.user), &questions)
-	departure := times.read("leave", in.Departure)
-	arrival := times.read("arrive", in.Arrival)
-	if len(questions) == 0 {
-		if length, known := journeyLength(from.place.TimeZone, to.place.TimeZone, departure, arrival); known && length <= 0 {
+
+	var asked []formField
+	asking := false
+	if call.current == nil && found {
+		asking, err = c.findSame(&call, alike{
+			what: "train between these cities", updateTool: "update_train", idName: "trainId", collection: "transportations",
+			where:     dbx.HashExp{"type": "train", "origin": from.place.Name, "destination": to.place.Name},
+			timeField: "departureTime", at: departure,
+			describe: func(r *core.Record) string {
+				description := "the one that leaves at " + r.GetDateTime("departureTime").Time().Format(c.clockLayout())
+				if provider := textOf(bookingCall{current: r}.metadata(), "provider"); provider != "" {
+					description += " (" + provider + ")"
+				}
+				return description
+			},
+		}, &questions, &asked, &notes)
+		if err != nil {
+			return TrainOutput{}, err
+		}
+		if call.current != nil {
+			call.kept = asked
+			return c.planTrain(ctx, call, in)
+		}
+	}
+	asked = append(call.kept, asked...)
+
+	times := c.bookingTimes(call.trip, &questions)
+	leaves, arrives := times.read(departure), times.read(arrival)
+	if err := times.missing(call.outcome("train")); err != nil && !asking {
+		return TrainOutput{}, err
+	}
+	if len(questions) == 0 && (!from.old || !to.old || !leaves.Equal(departure.current) || !arrives.Equal(arrival.current)) {
+		if length, known := journeyLength(from.zone(), to.zone(), leaves, arrives); known && length <= 0 {
 			questions = append(questions, "It arrives before it leaves, once the time zones are counted. Is it another day?")
 		}
 	}
 	if len(questions) > 0 {
-		return AddTrainOutput{}, c.ask("add_train", "no train was added", questions, []formField{
-			from.field("from", "From"), {name: "fromStation", title: "From station", value: in.FromStation},
-			to.field("to", "To"), {name: "toStation", title: "To station", value: in.ToStation},
-			{name: "departure", title: "Leaves", description: "Local time there, as YYYY-MM-DDTHH:MM", value: in.Departure, required: true},
-			{name: "arrival", title: "Arrives", description: "Local time there, as YYYY-MM-DDTHH:MM", value: in.Arrival, required: true},
+		about := "train"
+		if name := firstOf(from.place.Name, from.text); name != "" {
+			about += " from " + name
+		}
+		if name := firstOf(to.place.Name, to.text); name != "" {
+			about += " to " + name
+		}
+		const stationHint = "Leave it empty if you do not know it"
+		fields := append(asked,
+			from.field("from", "From"), formField{name: "fromStation", title: "From station", description: stationHint, value: fromStation},
+			to.field("to", "To"), formField{name: "toStation", title: "To station", description: stationHint, value: toStation})
+		fields = append(fields, departure.fields(c.clockLayout())...)
+		return TrainOutput{}, c.ask(form{
+			tool: call.tool, outcome: call.outcome("train"), about: call.about(about), questions: questions,
+			hint: "Times are local to each city.", fields: append(fields, arrival.fields(c.clockLayout())...), notes: notes,
 		})
 	}
 
-	out := AddTrainOutput{TripId: trip.Id}
-	metadata := map[string]any{
-		"origin": from.place, "destination": to.place, "provider": strings.TrimSpace(in.Provider),
-		"reservation": strings.TrimSpace(in.ConfirmationCode), "notes": strings.TrimSpace(in.Notes),
+	b := booking{
+		collection: "transportations",
+		same:       dbx.HashExp{"type": "train", "origin": from.place.Name, "destination": to.place.Name, "departureTime": leaves.Format(types.DefaultDateLayout)},
+		duplicate:  "the trip already has a train between these places at this time",
+		fields:     map[string]any{"type": "train", "departureTime": leaves, "arrivalTime": arrives},
+		metadata:   map[string]any{},
+		cost:       cost, costName: "Transportation: " + from.place.Name + " -> " + to.place.Name, category: "transportation", on: leaves,
 	}
-	for _, end := range []struct{ key, station string }{{"origin", in.FromStation}, {"destination", in.ToStation}} {
-		if end.station == "" {
+	put(b.fields, "link", link)
+	put(b.metadata, "provider", in.Provider)
+	put(b.metadata, "reservation", in.ConfirmationCode)
+	put(b.metadata, "notes", in.Notes)
+
+	out := TrainOutput{TripId: call.trip.Id, FilledIn: filledIn(call.answer)}
+	for _, end := range []struct {
+		key, station string
+		stop         stop
+	}{{"origin", fromStation, from}, {"destination", toStation, to}} {
+		if !end.stop.old {
+			b.fields[end.key], b.metadata[end.key] = end.stop.place.Name, end.stop.place
+			b.metadata[end.key+"Address"], b.metadata[end.key+"Location"] = nil, nil
+		}
+		if end.station == "" || end.stop.old && end.station == textOf(before, end.key+"Address") {
 			continue
 		}
-		city := metadata[end.key].(bt.Destination)
-		address := end.station
-		if spot := c.findSpot(city, explore.Question{Text: end.station, Stations: true}); spot != nil {
-			address = spot.Name
-			if spot.Address != "" && !strings.Contains(spot.Name, spot.Address) {
-				address += ", " + spot.Address
-			}
-			metadata[end.key+"Location"] = locationOf(spot, address)
-		} else {
-			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai did not find where the station %s is, so the map shows it in the middle of %s. The user can pick the station in Surmai.", end.station, city.Name))
+		b.metadata[end.key+"Address"], b.metadata[end.key+"Location"] = end.station, nil
+		at := c.findSpots(end.stop.place, explore.Question{Text: end.station, Stations: true})
+		switch {
+		case at.one != nil:
+			address := spotLabel(at.one)
+			b.metadata[end.key+"Address"], b.metadata[end.key+"Location"] = address, locationOf(at.one, address)
+		case at.preparing:
+			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai is still getting its map of %s, so the station %s is shown in the middle of the city for now. The user can pick the station in Surmai.", end.stop.place.Name, end.station))
+		default:
+			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai did not find where the station %s is, so the map shows it in the middle of %s. The user can pick the station in Surmai.", end.station, end.stop.place.Name))
 		}
-		metadata[end.key+"Address"] = address
 	}
 
-	record, index, err := c.saveBooking(trip, booking{
-		collection: "transportations",
-		same:       dbx.HashExp{"type": "train", "origin": from.place.Name, "destination": to.place.Name, "departureTime": departure.Format(types.DefaultDateLayout)},
-		duplicate:  "the trip already has a train between these places at this time",
-		fields: map[string]any{
-			"type": "train", "origin": from.place.Name, "destination": to.place.Name, "departureTime": departure, "arrivalTime": arrival,
-			"link": link, "metadata": metadata,
-		},
-		cost: cost, costName: "Transportation: " + from.place.Name + " -> " + to.place.Name, category: "transportation", on: departure,
-	})
+	result, err := c.saveBooking(call, b)
 	if err != nil {
-		return AddTrainOutput{}, err
+		return TrainOutput{}, err
 	}
-	out.Train = toTransportation(record, index)
+	out.Train, out.Changes = toTransportation(result.after, result.costAfter), changesOf(result, toTransportation)
+	if result.before != nil && len(out.Changes) == 0 {
+		out.Warnings = append(out.Warnings, nothingChanged)
+	}
 	return out, nil
 }
 
@@ -130,7 +207,22 @@ type stop struct {
 	text    string
 	place   bt.Destination
 	choices []string
+	old     bool   // it is where the train that is changed goes already
+	saved   string // the time zone the booking has for it
 }
+
+// savedStop is an end of the train that is changed.
+func savedStop(call bookingCall, metadata map[string]any, end, zoneField string) stop {
+	name := call.was(end)
+	if name == "" {
+		return stop{}
+	}
+	place := asDestination(placeOf(metadata, end))
+	place.Name = firstOf(place.Name, name)
+	return stop{text: name, place: place, old: true, saved: call.was(zoneField)}
+}
+
+func (s stop) zone() string { return firstOf(s.saved, s.place.TimeZone) }
 
 func (s stop) field(name, title string) formField {
 	return formField{name: name, title: title, description: "A city or town, with its state or country", value: s.text, choices: s.choices, required: true}
@@ -138,8 +230,12 @@ func (s stop) field(name, title string) formField {
 
 // findStop finds a city by its name, among the trip's destinations first, and
 // adds a question when it takes one. what is what the journey does there.
-func (c *caller) findStop(ctx context.Context, trip *core.Record, text, what string, questions *[]string) (stop, error) {
+// Without a text it is where the train goes already.
+func (c *caller) findStop(ctx context.Context, trip *core.Record, text, what string, old stop, questions *[]string) (stop, error) {
 	text = strings.Join(strings.Fields(text), " ")
+	if old.old && (text == "" || textmatch.Fold(text) == textmatch.Fold(old.text)) {
+		return old, nil
+	}
 	if text == "" {
 		*questions = append(*questions, fmt.Sprintf("Which city does it %s?", what))
 		return stop{}, nil
@@ -188,81 +284,147 @@ type AddCarRentalInput struct {
 	Link             string  `json:"link,omitempty" jsonschema:"a web address"`
 	Amount           float64 `json:"amount,omitempty" jsonschema:"what the whole rental costs, which is added to the trip's expenses. Leave out when it is not known"`
 	Currency         string  `json:"currency,omitempty" jsonschema:"the ISO 4217 currency code of amount, such as EUR"`
+	Confirmed        bool    `json:"confirmed,omitempty" jsonschema:"only after this tool asked for it: true when the user has confirmed that it is another rental than the one on the trip"`
 }
 
-type AddCarRentalOutput struct {
+type UpdateCarRentalInput struct {
+	RentalId string `json:"rentalId" jsonschema:"the id of the car rental, from get_trip"`
+	AddCarRentalInput
+}
+
+type CarRentalOutput struct {
 	TripId   string         `json:"tripId"`
 	Rental   Transportation `json:"rental" jsonschema:"departure and arrival are when it is picked up and returned"`
+	Changes  []Change       `json:"changes,omitempty" jsonschema:"what was changed, when the trip had the rental already"`
 	Warnings []string       `json:"warnings,omitempty" jsonschema:"what to tell the user about the rental"`
+	FilledIn FilledIn       `json:"filledInByUser,omitempty" jsonschema:"what the user just entered or accepted in a form. These are their own details, not placeholders from Surmai"`
 }
 
-func addCarRental(_ context.Context, c *caller, in AddCarRentalInput) (AddCarRentalOutput, error) {
-	trip, err := c.writableTrip(in.TripId)
+func addCarRental(_ context.Context, c *caller, in AddCarRentalInput) (CarRentalOutput, error) {
+	call, err := c.newCall("add_car_rental", in.TripId, "transportations", "rental_car", "car rental", nil, in.Confirmed)
 	if err != nil {
-		return AddCarRentalOutput{}, err
+		return CarRentalOutput{}, err
 	}
+	return c.planCarRental(call, in)
+}
+
+func updateCarRental(_ context.Context, c *caller, in UpdateCarRentalInput) (CarRentalOutput, error) {
+	call, err := c.newCall("update_car_rental", in.TripId, "transportations", "rental_car", "car rental", &in.RentalId, in.Confirmed)
+	if err != nil {
+		return CarRentalOutput{}, err
+	}
+	return c.planCarRental(call, in.AddCarRentalInput)
+}
+
+func (c *caller) planCarRental(call bookingCall, in AddCarRentalInput) (CarRentalOutput, error) {
 	link, cost, err := linkAndCost(in.Link, in.Amount, in.Currency)
 	if err != nil {
-		return AddCarRentalOutput{}, err
+		return CarRentalOutput{}, err
 	}
-	answer, err := c.formAnswer("no car rental was added")
-	if err != nil {
-		return AddCarRentalOutput{}, err
-	}
-	if answer != nil {
-		in.Company, in.Pickup, in.DropOff = answer.text("company"), answer.text("pickup"), answer.text("dropOff")
-		in.PickupLocation, in.DropOffLocation = answer.text("pickupLocation"), answer.text("dropOffLocation")
-		in.Destination = firstOf(answer.text("destination"), in.Destination)
+	pickup := moment{field: "pickup", title: "Picked up", asks: "do you pick the car up", means: "they pick the car up", current: call.wasAt("departureTime")}.give(in.Pickup)
+	dropOff := moment{field: "dropOff", title: "Returned", asks: "do you return the car", means: "they return the car", current: call.wasAt("arrivalTime")}.give(in.DropOff)
+	if call.answer != nil {
+		in.Company, in.PickupLocation, in.DropOffLocation = call.answer.text("company"), call.answer.text("pickupLocation"), call.answer.text("dropOffLocation")
+		in.Destination = firstOf(call.answer.text("destination"), in.Destination)
+		pickup.answer(call.answer)
+		dropOff.answer(call.answer)
 	}
 
-	questions := []string{}
-	company, pickupLocation := strings.TrimSpace(in.Company), strings.TrimSpace(in.PickupLocation)
-	dropOffLocation := firstOf(strings.TrimSpace(in.DropOffLocation), pickupLocation)
-	if company == "" {
+	questions, notes := []string{}, []string{askForTimes}
+	before := call.metadata()
+	oldPickup, oldDropOff := call.was("origin"), call.was("destination")
+	company := firstOf(strings.TrimSpace(in.Company), textOf(before, "rentalCompany"))
+	pickupLocation := firstOf(strings.TrimSpace(in.PickupLocation), oldPickup)
+	dropOffLocation := strings.TrimSpace(in.DropOffLocation)
+	if dropOffLocation == "" && oldDropOff != oldPickup {
+		dropOffLocation = oldDropOff
+	}
+	if company == "" && call.current == nil {
 		questions = append(questions, "Which company is the car from?")
 	}
 	if pickupLocation == "" {
-		questions = append(questions, "Where is the car picked up?")
-	}
-	times := newBookingTimes(trip, zone(c.user), &questions)
-	pickup := times.read("begin", in.Pickup)
-	dropOff := times.read("end", in.DropOff)
-	if !pickup.IsZero() && !dropOff.IsZero() && !dropOff.After(pickup) {
-		questions = append(questions, "The rental ends before it begins. Is it another day?")
-	}
-	place, placeFields := tripPlace(trip, in.Destination, &questions)
-	if len(questions) > 0 {
-		return AddCarRentalOutput{}, c.ask("add_car_rental", "no car rental was added", questions, append([]formField{
-			{name: "company", title: "Rental company", value: company, required: true},
-			{name: "pickupLocation", title: "Picked up at", value: pickupLocation, required: true},
-			{name: "pickup", title: "Picked up", description: "Local time there, as YYYY-MM-DDTHH:MM", value: in.Pickup, required: true},
-			{name: "dropOffLocation", title: "Returned to", description: "When that is somewhere else", value: strings.TrimSpace(in.DropOffLocation)},
-			{name: "dropOff", title: "Returned", description: "Local time there, as YYYY-MM-DDTHH:MM", value: in.DropOff, required: true},
-		}, placeFields...))
+		questions = append(questions, "Where do you pick the car up?")
 	}
 
-	metadata := map[string]any{
-		"rentalCompany": company, "confirmationCode": strings.TrimSpace(in.ConfirmationCode), "notes": strings.TrimSpace(in.Notes),
+	var asked []formField
+	adding := call.current == nil
+	asking, err := c.findSame(&call, alike{
+		what: "car rental", updateTool: "update_car_rental", idName: "rentalId", collection: "transportations",
+		where: dbx.HashExp{"type": "rental_car"}, timeField: "departureTime", at: pickup,
+		describe: func(r *core.Record) string {
+			return strings.Join(strings.Fields(fmt.Sprintf("the %s car picked up at %s", textOf(bookingCall{current: r}.metadata(), "rentalCompany"),
+				r.GetDateTime("departureTime").Time().Format(c.clockLayout()))), " ")
+		},
+		repeats: func(r *core.Record) bool { return r.GetString("origin") == pickupLocation },
+	}, &questions, &asked, &notes)
+	if err != nil {
+		return CarRentalOutput{}, err
 	}
-	if place != nil {
-		metadata["place"] = place
+	if adding && call.current != nil {
+		call.kept = asked
+		return c.planCarRental(call, in)
 	}
-	record, index, err := c.saveBooking(trip, booking{
+	asked = append(call.kept, asked...)
+
+	times := c.bookingTimes(call.trip, &questions)
+	begins, ends := times.read(pickup), times.read(dropOff)
+	if err := times.missing(call.outcome("car rental")); err != nil && !asking {
+		return CarRentalOutput{}, err
+	}
+	if !begins.IsZero() && !ends.IsZero() && !ends.After(begins) {
+		questions = append(questions, "You return the car before you pick it up. Is it another day?")
+	}
+	var place *bt.Destination
+	var placeFields []formField
+	if call.current == nil || in.Destination != "" {
+		place, placeFields = tripPlace(call.trip, in.Destination, &questions)
+	}
+	if len(questions) > 0 {
+		about := "car rental"
+		if company != "" {
+			about += " from " + company
+		}
+		fields := append(asked,
+			formField{name: "company", title: "Rental company", value: company, required: true},
+			formField{name: "pickupLocation", title: "Pick up at", value: pickupLocation, required: true})
+		fields = append(fields, pickup.fields(c.clockLayout())...)
+		fields = append(fields, formField{name: "dropOffLocation", title: "Return to", description: "Only when that is somewhere else", value: dropOffLocation})
+		fields = append(fields, dropOff.fields(c.clockLayout())...)
+		return CarRentalOutput{}, c.ask(form{
+			tool: call.tool, outcome: call.outcome("car rental"), about: call.about(about), questions: questions,
+			hint: "The times are local.", fields: append(fields, placeFields...), notes: notes,
+		})
+	}
+
+	b := booking{
 		collection: "transportations",
-		same:       dbx.HashExp{"type": "rental_car", "origin": pickupLocation, "departureTime": pickup.Format(types.DefaultDateLayout)},
+		same:       dbx.HashExp{"type": "rental_car", "origin": pickupLocation, "departureTime": begins.Format(types.DefaultDateLayout)},
 		duplicate:  "the trip already has a car rental from there at this time",
 		fields: map[string]any{
-			"type": "rental_car", "origin": pickupLocation, "destination": dropOffLocation, "departureTime": pickup, "arrivalTime": dropOff,
-			"link": link, "metadata": metadata,
+			"type": "rental_car", "origin": pickupLocation, "destination": firstOf(dropOffLocation, pickupLocation), "departureTime": begins, "arrivalTime": ends,
 		},
-		cost: cost, costName: "Car Rental: " + company, category: "transportation", on: pickup,
-	})
-	if err != nil {
-		return AddCarRentalOutput{}, err
+		metadata: map[string]any{},
+		cost:     cost, costName: "Car Rental: " + company, category: "transportation", on: begins,
 	}
-	out := AddCarRentalOutput{TripId: trip.Id, Rental: toTransportation(record, index)}
+	put(b.fields, "link", link)
+	put(b.metadata, "rentalCompany", company)
+	put(b.metadata, "confirmationCode", in.ConfirmationCode)
+	put(b.metadata, "notes", in.Notes)
+	if place != nil {
+		b.metadata["place"] = place
+	}
+	result, err := c.saveBooking(call, b)
+	if err != nil {
+		return CarRentalOutput{}, err
+	}
+	out := CarRentalOutput{
+		TripId: call.trip.Id, Rental: toTransportation(result.after, result.costAfter), Changes: changesOf(result, toTransportation), FilledIn: filledIn(call.answer),
+	}
 	if out.Rental.OriginTimezone == "" {
-		out.Warnings = []string{noPlaceWarning}
+		out.Warnings = append(out.Warnings, noPlaceWarning)
+	}
+	if result.before != nil && len(out.Changes) == 0 {
+		out.Warnings = append(out.Warnings, nothingChanged)
 	}
 	return out, nil
 }

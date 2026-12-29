@@ -61,7 +61,7 @@ func TestAddFlight(t *testing.T) {
 		"confirmationCode": "XK42", "seats": "12A", "notes": "Window", "amount": 640, "currency": "eur", "link": "https://example.com/flight",
 	}
 
-	var out mcpserver.AddFlightOutput
+	var out mcpserver.FlightOutput
 	s.ok(tokens["collaborator"], "add_flight", args, &out)
 	want := mcpserver.Transportation{
 		Id: out.Flight.Id, Type: "flight", Origin: "CDG", Destination: "SEA", Departure: "2096-06-05T10:30", Arrival: "2096-06-05T11:55",
@@ -91,11 +91,11 @@ func TestAddFlight(t *testing.T) {
 		t.Fatalf("the cost should be there once, found %d", len(expenses))
 	}
 
-	out = mcpserver.AddFlightOutput{}
+	out = mcpserver.FlightOutput{}
 	s.ok(tokens["owner"], "add_flight", map[string]any{
 		"tripId": tripId, "from": "NCE", "to": "Orly", "departure": "2096-06-02T10:30", "arrival": "2096-06-02T12:00", "airline": "Air Nowhere",
 	}, &out)
-	if out.Flight.Destination != "ORY" || len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "Air Nowhere") {
+	if out.Flight.Destination != "ORY" || len(out.Warnings) != 2 || !strings.Contains(out.Warnings[0], "Air Nowhere") {
 		t.Fatalf("an unknown airline should be mentioned, got %s", pretty(out))
 	}
 }
@@ -120,13 +120,15 @@ func TestAddFlightAsksWhatIsUnclear(t *testing.T) {
 		// named after the city, then near it, then what few people fly to
 		{"Paris-Orly Airport (ORY); Charles de Gaulle International Airport (Paris) (CDG); Cox Field (Paris, Texas) (PRX); Tillé Airport (BVA); Paris Seaplane Base (PSB)?", map[string]any{"to": "Paris"}},
 		{"same airport", map[string]any{"to": "Seattle, United States"}},
-		{"When does it land", map[string]any{"arrival": ""}},
-		{"At what time does it leave on 2096-06-01", map[string]any{"departure": "2096-06-01"}},
-		{"without a UTC offset", map[string]any{"departure": "2096-06-01T14:00-07:00"}},
-		{"the trip is from 2096-06-01 to 2096-06-05", map[string]any{"departure": "2095-06-01T14:00"}},
+		{"What day and time does it land?", map[string]any{"arrival": ""}},
+		{"What time does it leave on June 1, 2096?", map[string]any{"departure": "2096-06-01"}},
+		{"could not read the time \"14:00-07:00\"", map[string]any{"departure": "2096-06-01T14:00-07:00"}},
+		{"June 1, 2095 is not within the trip, which is from June 1, 2096 to June 5, 2096", map[string]any{"departure": "2095-06-01T14:00"}},
 		// 17:00 in Paris is only an hour after 14:00 in Seattle the day before
 		{"lands before it leaves", map[string]any{"arrival": "2096-06-01T17:00"}},
 		{"would take 34 hours", map[string]any{"arrival": "2096-06-03T09:00"}},
+		// two hours for 8,000 km
+		{"only 2 hours, once the time zones are counted, which is too short for 80", map[string]any{"departure": "2096-06-01T05:00", "arrival": "2096-06-01T16:00"}},
 	} {
 		s.expectToolError(tokens["owner"], "add_flight", flight(c.changes), c.contains)
 	}
@@ -136,16 +138,22 @@ func TestAddFlightAsksWhatIsUnclear(t *testing.T) {
 	}
 
 	result, forms := s.callWithForms("add_flight", map[string]any{"tripId": tripId, "from": "Seattle", "to": "Paris", "departure": "2096-06-01"},
-		accept(map[string]any{"from": "Seattle–Tacoma International Airport (SEA)", "to": "Paris-Orly Airport (ORY)", "departure": "2096-06-01T14:00", "arrival": "2096-06-02T09:00"}))
+		accept(map[string]any{"from": "Seattle–Tacoma International Airport (SEA)", "to": "Paris-Orly Airport (ORY)", "flightNumber": "af 337", "confirmationCode": "XK42",
+			"departureDay": "2096-06-01", "departureTime": "2 pm", "arrivalDay": "2096-06-02", "arrivalTime": "9:00"}))
 	if result.IsError {
 		t.Fatalf("add_flight failed: %s", pretty(result))
 	}
 	fields := forms[0].Schema.Properties
-	if len(fields["to"].Enum) != 5 || fields["from"].Default != "Seattle–Tacoma International Airport (SEA)" || fields["departure"].Default != "2096-06-01" {
+	if len(fields["to"].Enum) != 5 || fields["from"].Default != "Seattle–Tacoma International Airport (SEA)" || fields["departureDay"].Default != "2096-06-01" ||
+		!strings.HasPrefix(forms[0].Message, "Adding your flight from SEA to Paris to the trip \"Paris in June\"\n- ") {
 		t.Fatalf("unexpected form %s", pretty(forms))
 	}
-	if _, err := s.app.FindFirstRecordByFilter("transportations", "origin = 'SEA' && destination = 'ORY' && departureTimezone = 'America/Los_Angeles'"); err != nil {
+	if _, err := s.app.FindFirstRecordByFilter("transportations", "origin = 'SEA' && destination = 'ORY' && departureTimezone = 'America/Los_Angeles' && departureTime = '2096-06-01 14:00:00.000Z' && metadata.flightNumber = 'AF337'"); err != nil {
 		t.Fatalf("the flight should have been added: %v", err)
+	}
+	// the assistant does not see the form, so it is told what was in it
+	if text := pretty(result.StructuredContent); !strings.Contains(text, `"departureTime": "2 pm"`) || strings.Contains(text, "no flight number") {
+		t.Fatalf("the answer should have what the user filled in, got %s", text)
 	}
 }
 
@@ -195,7 +203,7 @@ func TestAddLodging(t *testing.T) {
 	}
 
 	// without the places explorer it is at the trip's destination
-	var out mcpserver.AddLodgingOutput
+	var out mcpserver.LodgingOutput
 	s.ok(tokens["collaborator"], "add_lodging", args, &out)
 	want := mcpserver.Lodging{
 		Id: out.Lodging.Id, Type: "hotel", Name: "Hotel Regina Louvre", Address: "Paris", CheckIn: "2096-06-04T15:00", CheckOut: "2096-06-05T11:00",
@@ -217,11 +225,11 @@ func TestAddLodging(t *testing.T) {
 func TestAddLodgingFindsWhereItIs(t *testing.T) {
 	s := newBookingServer(t)
 	withHotels(t, s)
-	stay := func(name, address string) mcpserver.AddLodgingOutput {
+	stay := func(name, address string) mcpserver.LodgingOutput {
 		t.Helper()
-		var out mcpserver.AddLodgingOutput
+		var out mcpserver.LodgingOutput
 		s.ok(tokens["owner"], "add_lodging", map[string]any{
-			"tripId": tripId, "name": name, "address": address, "checkIn": "2096-06-04T15:00", "checkOut": "2096-06-05T11:00",
+			"tripId": tripId, "name": name, "address": address, "checkIn": "2096-06-04T15:00", "checkOut": "2096-06-05T11:00", "confirmed": true,
 		}, &out)
 		return out
 	}
@@ -234,7 +242,10 @@ func TestAddLodgingFindsWhereItIs(t *testing.T) {
 		"Hotel Regina Louvre": {"", "2 Place des Pyramides, Paris", "way/9"},
 		"Regina Louvre":       {"", "2 Place des Pyramides, Paris", "way/9"}, // only one hotel fits
 		"Hôtel du Louvre":     {"By the museum", "By the museum", "way/10"},
-		"Louvre":              {"", "Paris", ""}, // either of them
+		// the map does not have the city in the name
+		"Regina Louvre, Paris, France": {"", "2 Place des Pyramides, Paris", "way/9"},
+		"The Regina Inn":               {"", "2 Place des Pyramides, Paris", "way/9"},
+		"Hotel Paris":                  {"", "Paris", ""}, // which would be any hotel
 	} {
 		out := stay(name, want.given)
 		location, _ := metadataOf(t, s, "lodgings", out.Lodging.Id)["location"].(map[string]any)
@@ -250,22 +261,22 @@ func TestAddLodgingFindsWhereItIs(t *testing.T) {
 func TestAddLodgingAsksWhatIsUnclear(t *testing.T) {
 	s := newBookingServer(t)
 	stay := func(changes map[string]any) map[string]any {
-		args := map[string]any{"tripId": tripId, "name": "Ritz", "checkIn": "2096-06-01T15:00", "checkOut": "2096-06-03T11:00"}
+		args := map[string]any{"tripId": tripId, "name": "Ritz", "checkIn": "2096-06-01T15:00", "checkOut": "2096-06-03T11:00", "confirmed": true}
 		for k, v := range changes {
 			args[k] = v
 		}
 		return args
 	}
 	for contains, changes := range map[string]map[string]any{
-		"name is required":                          {"name": " "},
-		"type must be one of":                       {"type": "castle"},
-		"web address":                               {"link": "javascript:alert(1)"},
-		"When does it begin":                        {"checkIn": ""},
-		"At what time does it end":                  {"checkOut": "2096-06-03"},
-		"ends before it begins":                     {"checkOut": "2096-06-01T11:00"},
-		"the trip is from 2096-06-01":               {"checkOut": "2096-06-08T11:00"},
-		`"Rome" is not a destination of`:            {"destination": "Rome"},
-		"Which destination is it in: Paris, France": {"destination": "Rome"},
+		"What is the name of the place":               {"name": " "},
+		"type must be one of":                         {"type": "castle"},
+		"web address":                                 {"link": "javascript:alert(1)"},
+		"What day and time do you check in?":          {"checkIn": ""},
+		"What time do you check out on June 3, 2096?": {"checkOut": "2096-06-03"},
+		"check out before you check in":               {"checkOut": "2096-06-01T11:00"},
+		"June 8, 2096 is not within the trip":         {"checkOut": "2096-06-08T11:00"},
+		`"Rome" is not a destination of`:              {"destination": "Rome"},
+		"Which destination is it in: Paris, France":   {"destination": "Rome"},
 	} {
 		s.expectToolError(tokens["owner"], "add_lodging", stay(changes), contains)
 	}
@@ -279,14 +290,14 @@ func TestAddLodgingAsksWhatIsUnclear(t *testing.T) {
 	if err := s.app.Save(trip); err != nil {
 		t.Fatal(err)
 	}
-	result, forms := s.callWithForms("add_lodging", map[string]any{"tripId": tripId, "name": "Ritz", "checkIn": "2096-06-01", "checkOut": "2096-06-03", "destination": "Rome"},
-		accept(map[string]any{"checkIn": "2096-06-01T15:00", "checkOut": "2096-06-01T11:00", "destination": "Seattle, United States"}),
-		accept(map[string]any{"checkIn": "2096-06-01T15:00", "checkOut": "2096-06-03T11:00", "destination": "Seattle, United States"}))
+	result, forms := s.callWithForms("add_lodging", map[string]any{"tripId": tripId, "name": "Ritz", "checkIn": "2096-06-02", "checkOut": "2096-06-03", "destination": "Rome"},
+		accept(map[string]any{"name": "Ritz", "checkInDay": "2096-06-02", "checkInTime": "15:00", "checkOutDay": "2096-06-02", "checkOutTime": "11:00", "destination": "Seattle, United States"}),
+		accept(map[string]any{"name": "Ritz", "checkInDay": "2096-06-02", "checkInTime": "15:00", "checkOutDay": "2096-06-03", "checkOutTime": "11:00", "destination": "Seattle, United States"}))
 	if result.IsError {
 		t.Fatalf("add_lodging failed: %s", pretty(result))
 	}
 	first, second := forms[0].Schema.Properties, forms[1].Schema.Properties
-	if first["checkIn"].Default != "2096-06-01T15:00" || first["checkOut"].Default != "2096-06-03T11:00" || len(first["destination"].Enum) != 2 ||
+	if first["checkInDay"].Default != "2096-06-02" || first["checkInTime"].Default != "15:00" || first["checkOutTime"].Default != "11:00" || first["name"].Default != "Ritz" || len(first["destination"].Enum) != 2 ||
 		second["destination"].Default != "Seattle, United States" {
 		t.Fatalf("unexpected forms %s", pretty(forms))
 	}
@@ -308,12 +319,12 @@ func TestAddTrain(t *testing.T) {
 		"departure": "2096-06-05T10:00", "arrival": "2096-06-05T10:30", "provider": "Eurostar 9014", "confirmationCode": "TR-5", "amount": 88, "currency": "EUR",
 	}
 	// the first question about Paris has its places fetched
-	s.ok(tokens["owner"], "add_lodging", map[string]any{"tripId": tripId, "name": "Fetch", "checkIn": "2096-06-01T15:00", "checkOut": "2096-06-02T11:00"}, nil)
+	s.ok(tokens["owner"], "add_lodging", map[string]any{"tripId": tripId, "name": "Fetch", "checkIn": "2096-06-02T15:00", "checkOut": "2096-06-03T11:00"}, nil)
 	if err := pois.Run(s.app, time.Now); err != nil {
 		t.Fatal(err)
 	}
 
-	var out mcpserver.AddTrainOutput
+	var out mcpserver.TrainOutput
 	s.ok(tokens["collaborator"], "add_train", args, &out)
 	want := mcpserver.Transportation{
 		Id: out.Train.Id, Type: "train", Origin: "Paris", Destination: "London", Departure: "2096-06-05T10:00", Arrival: "2096-06-05T10:30",
@@ -324,7 +335,7 @@ func TestAddTrain(t *testing.T) {
 		},
 	}
 	// the station in London is not known
-	if !reflect.DeepEqual(out.Train, want) || len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "in the middle of London") {
+	if !reflect.DeepEqual(out.Train, want) || len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "its map of London, so the station St Pancras") {
 		t.Fatalf("unexpected train %s", pretty(out))
 	}
 	metadata := metadataOf(t, s, "transportations", out.Train.Id)
@@ -348,9 +359,9 @@ func TestAddTrainAsksWhatIsUnclear(t *testing.T) {
 		"does not know the place \"Atlantis\"":                         {"to": "Atlantis"},
 		"London, Westminster, United Kingdom; London, Ontario, Canada": {"to": "London"},
 		"between which stations":                                       {"to": "Paris"},
-		"At what time does it arrive":                                  {"arrival": "2096-06-05"},
+		"What time does it arrive on June 5, 2096?":                    {"arrival": "2096-06-05"},
 		"arrives before it leaves":                                     {"to": "London, United Kingdom", "arrival": "2096-06-05T08:59"},
-		"the trip is from 2096-06-01 to":                               {"departure": "2095-06-05T10:00"},
+		"June 5, 2095 is not within the trip":                          {"departure": "2095-06-05T10:00"},
 	} {
 		args := map[string]any{"tripId": tripId, "from": "Paris", "to": "Seattle", "departure": "2096-06-05T10:00", "arrival": "2096-06-05T12:00"}
 		for k, v := range changes {
@@ -360,7 +371,8 @@ func TestAddTrainAsksWhatIsUnclear(t *testing.T) {
 	}
 
 	result, forms := s.callWithForms("add_train", map[string]any{"tripId": tripId, "from": "Paris", "to": "London", "toStation": "St Pancras", "departure": "2096-06-05T10:00", "arrival": "2096-06-05T10:30"},
-		accept(map[string]any{"from": "Paris", "to": "London, Westminster, United Kingdom", "fromStation": "", "toStation": "St Pancras", "departure": "2096-06-05T10:00", "arrival": "2096-06-05T10:30"}))
+		accept(map[string]any{"from": "Paris", "to": "London, Westminster, United Kingdom", "fromStation": "", "toStation": "St Pancras",
+			"departureDay": "2096-06-05", "departureTime": "10:00", "arrivalDay": "2096-06-05", "arrivalTime": "10.30 am"}))
 	if result.IsError || len(forms[0].Schema.Properties["to"].Enum) != 2 || forms[0].Schema.Properties["toStation"].Default != "St Pancras" {
 		t.Fatalf("unexpected result %s after %s", pretty(result), pretty(forms))
 	}
@@ -384,7 +396,7 @@ func TestAddCarRental(t *testing.T) {
 		"tripId": tripId, "company": "Hertz", "pickupLocation": "Gare de Lyon", "pickup": "2096-06-02T09:00", "dropOff": "2096-06-04T18:00",
 		"confirmationCode": "HZ-1", "amount": 150, "currency": "EUR", "notes": "Automatic",
 	}
-	var out mcpserver.AddCarRentalOutput
+	var out mcpserver.CarRentalOutput
 	s.ok(tokens["collaborator"], "add_car_rental", args, &out)
 	want := mcpserver.Transportation{
 		// returned to where it was picked up, when nothing else is said
@@ -404,7 +416,7 @@ func TestAddCarRental(t *testing.T) {
 	s.expectToolError(tokens["owner"], "add_car_rental", args, "already has a car rental")
 
 	// a trip without a destination has nothing to put it on the map with
-	out = mcpserver.AddCarRentalOutput{}
+	out = mcpserver.CarRentalOutput{}
 	s.ok(tokens["owner"], "add_car_rental", map[string]any{"tripId": pastTripId, "company": "Hertz", "pickupLocation": "Termini", "pickup": "2001-03-01T09:00", "dropOff": "2001-03-02T18:00"}, &out)
 	if len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "no time zone") {
 		t.Fatalf("unexpected rental %s", pretty(out))
@@ -414,12 +426,12 @@ func TestAddCarRental(t *testing.T) {
 func TestAddCarRentalAsksWhatIsUnclear(t *testing.T) {
 	s := newBookingServer(t)
 	for contains, changes := range map[string]map[string]any{
-		"Which company":                    {"company": " "},
-		"Where is the car picked up":       {"pickupLocation": ""},
-		"At what time does it begin":       {"pickup": "2096-06-02"},
-		"ends before it begins":            {"dropOff": "2096-06-02T08:00"},
-		"the trip is from 2096-06-01 to":   {"dropOff": "2096-06-09T08:00"},
-		"\"Rome\" is not a destination of": {"destination": "Rome"},
+		"Which company":                                     {"company": " "},
+		"Where do you pick the car up":                      {"pickupLocation": ""},
+		"What time do you pick the car up on June 2, 2096?": {"pickup": "2096-06-02"},
+		"return the car before you pick it up":              {"dropOff": "2096-06-02T08:00"},
+		"June 9, 2096 is not within":                        {"dropOff": "2096-06-09T08:00"},
+		"\"Rome\" is not a destination of":                  {"destination": "Rome"},
 	} {
 		args := map[string]any{"tripId": tripId, "company": "Hertz", "pickupLocation": "Gare de Lyon", "pickup": "2096-06-02T09:00", "dropOff": "2096-06-04T18:00"}
 		for k, v := range changes {
@@ -429,8 +441,31 @@ func TestAddCarRentalAsksWhatIsUnclear(t *testing.T) {
 	}
 
 	result, forms := s.callWithForms("add_car_rental", map[string]any{"tripId": tripId, "pickup": "2096-06-02", "dropOff": "2096-06-04T18:00"},
-		accept(map[string]any{"company": "Sixt", "pickupLocation": "Orly", "dropOffLocation": "Gare de Lyon", "pickup": "2096-06-02T09:00", "dropOff": "2096-06-04T18:00"}))
-	if result.IsError || !strings.Contains(pretty(result), "Gare de Lyon") || forms[0].Schema.Properties["pickup"].Default != "2096-06-02" {
+		accept(map[string]any{"company": "Sixt", "pickupLocation": "Orly", "dropOffLocation": "Gare de Lyon",
+			"pickupDay": "2096-06-02", "pickupTime": "9am", "dropOffDay": "2096-06-04", "dropOffTime": "18:00"}))
+	if result.IsError || !strings.Contains(pretty(result), "Gare de Lyon") || forms[0].Schema.Properties["pickupDay"].Default != "2096-06-02" || forms[0].Schema.Properties["pickupTime"].Default != "" {
 		t.Fatalf("unexpected result %s after %s", pretty(result), pretty(forms))
+	}
+}
+
+// Codes are used again, so a flight gets the airline that had it on the day.
+func TestAddFlightWithAnAirlineCodeThatWasUsedAgain(t *testing.T) {
+	s := newBookingServer(t)
+	testutil.CreateRecord(t, s.app, "airlines", map[string]any{"code": "AZ", "name": "Alitalia", "until": "2096-06-03"})
+	testutil.CreateRecord(t, s.app, "airlines", map[string]any{"code": "AZ", "name": "ITA Airways"})
+	testutil.CreateRecord(t, s.app, "airlines", map[string]any{"code": "AA", "name": "American Airlines"})
+
+	for _, c := range []struct{ day, number, airline string }{
+		{"2096-06-03", "AZ610", "Alitalia"}, {"2096-06-04", "AZ610", "ITA Airways"}, {"2096-06-05", "AAL100", ""},
+	} {
+		var out mcpserver.FlightOutput
+		s.ok(tokens["owner"], "add_flight", map[string]any{
+			"tripId": tripId, "from": "NCE", "to": "ORY", "flightNumber": c.number, "departure": c.day + "T14:00", "arrival": c.day + "T15:30",
+		}, &out)
+		provider, _ := metadataOf(t, s, "transportations", out.Flight.Id)["provider"].(map[string]any)
+		name, _ := provider["name"].(string)
+		if _, kept := provider["until"]; name != c.airline || kept {
+			t.Errorf("%s on %s has the airline %s, want %q", c.number, c.day, pretty(provider), c.airline)
+		}
 	}
 }

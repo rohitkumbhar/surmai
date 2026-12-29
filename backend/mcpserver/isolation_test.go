@@ -18,14 +18,18 @@ var tripTools = map[string]map[string]any{
 	"add_expense":   {"name": "Sneaky", "amount": 1, "currency": "EUR"},
 	"add_trip_note": {"text": "Sneaky"},
 
-	"check_trip":      {},
-	"add_list_items":  {"list": "todo", "items": []map[string]any{{"name": "Sneaky"}}},
-	"check_list_item": {"itemId": "todo00000000001", "done": true},
-	"add_activity":    {"name": "Sneaky", "start": "2096-06-02T10:00"},
-	"add_flight":      {"from": "SEA", "to": "LHR", "departure": "2096-06-02T10:00", "arrival": "2096-06-03T06:00", "notes": "Sneaky"},
-	"add_train":       {"from": "Paris", "to": "Lyon", "departure": "2096-06-02T10:00", "arrival": "2096-06-02T12:00"},
-	"add_car_rental":  {"company": "Sneaky", "pickupLocation": "x", "pickup": "2096-06-02T10:00", "dropOff": "2096-06-03T10:00"},
-	"add_lodging":     {"name": "Sneaky", "checkIn": "2096-06-02T15:00", "checkOut": "2096-06-03T10:00"},
+	"check_trip":        {},
+	"add_list_items":    {"list": "todo", "items": []map[string]any{{"name": "Sneaky"}}},
+	"check_list_item":   {"itemId": "todo00000000001", "done": true},
+	"add_activity":      {"name": "Sneaky", "start": "2096-06-02T10:00"},
+	"add_flight":        {"from": "SEA", "to": "LHR", "departure": "2096-06-02T10:00", "arrival": "2096-06-03T06:00", "notes": "Sneaky"},
+	"add_train":         {"from": "Paris", "to": "Lyon", "departure": "2096-06-02T10:00", "arrival": "2096-06-02T12:00"},
+	"add_car_rental":    {"company": "Sneaky", "pickupLocation": "x", "pickup": "2096-06-02T10:00", "dropOff": "2096-06-03T10:00"},
+	"update_flight":     {"flightId": transportId, "notes": "Sneaky"},
+	"update_train":      {"trainId": transportId, "notes": "Sneaky"},
+	"update_car_rental": {"rentalId": transportId, "notes": "Sneaky"},
+	"update_lodging":    {"lodgingId": lodgingId, "name": "Sneaky"},
+	"add_lodging":       {"name": "Sneaky", "checkIn": "2096-06-02T15:00", "checkOut": "2096-06-03T10:00"},
 }
 
 func withTrip(args map[string]any, id string) map[string]any {
@@ -81,11 +85,11 @@ func TestToolsDoNotReachOtherUsersTrips(t *testing.T) {
 	if sneaky, _ := s.app.FindRecordsByFilter("trip_list_items", "name = 'Sneaky' || done = true", "", 0, 0); len(sneaky) != 0 {
 		t.Fatalf("no list entry should have been added or ticked, found %d", len(sneaky))
 	}
-	if flights, _ := s.app.FindAllRecords("transportations"); len(flights) != 1 {
-		t.Fatalf("no transportation should have been added, found %d", len(flights))
+	if flights, _ := s.app.FindAllRecords("transportations"); len(flights) != 1 || strings.Contains(flights[0].GetString("metadata"), "Sneaky") {
+		t.Fatalf("no transportation should have been added or changed, found %d", len(flights))
 	}
-	if stays, _ := s.app.FindAllRecords("lodgings"); len(stays) != 1 {
-		t.Fatalf("no stay should have been added, found %d", len(stays))
+	if stays, _ := s.app.FindAllRecords("lodgings"); len(stays) != 1 || stays[0].GetString("name") != "Hotel Paris" {
+		t.Fatalf("no stay should have been added or changed, found %d", len(stays))
 	}
 	if sneaky, _ := s.app.FindRecordsByFilter("activities", "name = 'Sneaky'", "", 0, 0); len(sneaky) != 0 {
 		t.Fatalf("no activity should have been added, found %d", len(sneaky))
@@ -159,6 +163,9 @@ func TestTravellerCannotUseWriteTools(t *testing.T) {
 	s.expectToolError(tokens["traveller"], "add_train", map[string]any{"tripId": tripId}, "can view this trip but not change it")
 	s.expectToolError(tokens["traveller"], "add_car_rental", map[string]any{"tripId": tripId}, "can view this trip but not change it")
 	s.expectToolError(tokens["traveller"], "add_lodging", map[string]any{"tripId": tripId, "name": "x"}, "can view this trip but not change it")
+	for tool, id := range map[string]string{"update_flight": "flightId", "update_train": "trainId", "update_car_rental": "rentalId", "update_lodging": "lodgingId"} {
+		s.expectToolError(tokens["traveller"], tool, map[string]any{"tripId": tripId, id: "x"}, "can view this trip but not change it")
+	}
 	s.expectToolError(tokens["traveller"], "add_list_items",
 		map[string]any{"tripId": tripId, "list": "todo", "items": []map[string]any{{"name": "x"}}}, "can view this trip but not change it")
 	s.expectToolError(tokens["traveller"], "add_activity",
@@ -199,7 +206,7 @@ func TestWriteToolsAreOffUnlessTurnedOn(t *testing.T) {
 	}
 
 	setSettings(t, s.app, mcpserver.Settings{Enabled: true, WriteToolsEnabled: true})
-	if got := names(); got != "add_activity,add_car_rental,add_expense,add_flight,add_list_items,add_lodging,add_train,add_trip_note,check_list_item,check_trip,create_trip,get_itinerary,get_trip,list_expenses,list_trips,search_trips" {
+	if got := names(); got != "add_activity,add_car_rental,add_expense,add_flight,add_list_items,add_lodging,add_train,add_trip_note,check_list_item,check_trip,create_trip,get_itinerary,get_trip,list_expenses,list_trips,search_trips,update_car_rental,update_flight,update_lodging,update_train" {
 		t.Fatalf("expected the read and write tools, got %s", got)
 	}
 }

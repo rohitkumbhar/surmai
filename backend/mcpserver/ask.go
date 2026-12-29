@@ -2,7 +2,9 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -81,9 +83,12 @@ type formField struct {
 func (field formField) schema() *jsonschema.Schema {
 	schema := &jsonschema.Schema{Type: "string", Title: field.title, Description: field.description, Format: field.format}
 	if len(field.choices) > 0 {
-		// nothing is filled in, so that the user does choose
 		for _, choice := range field.choices {
 			schema.Enum = append(schema.Enum, choice)
+		}
+		// only what they chose before is filled in, so that the user does choose
+		if slices.Contains(field.choices, field.value) {
+			schema.Default, _ = json.Marshal(field.value)
 		}
 		return schema
 	}
@@ -99,25 +104,64 @@ func (field formField) schema() *jsonschema.Schema {
 	return schema
 }
 
+// form is what a tool has to ask before it can do its work.
+type form struct {
+	tool    string
+	outcome string // what did not happen because of it, such as "no trip was created"
+	// about says what the user is being asked about. The form is all they see:
+	// not what they told the assistant, nor which of several calls it is for.
+	about     string
+	questions []string
+	hint      string
+	fields    []formField
+	// notes are for an assistant that asks the questions itself
+	notes []string
+}
+
 // ask puts questions to the user, with a form to answer them in, or has the
 // assistant ask them. The error it gives is for the tool to return.
-func (c *caller) ask(tool, outcome string, questions []string, fields []formField) error {
-	list := "\n- " + strings.Join(questions, "\n- ")
+func (c *caller) ask(form form) error {
+	list := "\n- " + strings.Join(form.questions, "\n- ")
 	if !c.canAskUser() {
-		return fmt.Errorf("%s yet. Ask the user about this, and call %s again with their answers:%s", outcome, tool, list)
+		message := fmt.Sprintf("%s yet. Ask the user about this, and call %s again with their answers:%s", form.outcome, form.tool, list)
+		for _, note := range form.notes {
+			message += "\n" + note
+		}
+		return errors.New(message)
 	}
 
 	schema := &jsonschema.Schema{Type: "object", Properties: map[string]*jsonschema.Schema{}}
-	for _, field := range fields {
+	for _, field := range form.fields {
 		schema.Properties[field.name] = field.schema()
 		schema.PropertyOrder = append(schema.PropertyOrder, field.name)
 		if field.required {
 			schema.Required = append(schema.Required, field.name)
 		}
 	}
+	message := form.about + list
+	if form.hint != "" {
+		message += "\n" + form.hint
+	}
 	return needsInput{mcp.InputRequestMap{formId: &mcp.ElicitParams{
 		Mode:            "form",
-		Message:         "Surmai needs to know this first:" + list,
+		Message:         message,
 		RequestedSchema: schema,
 	}}}
+}
+
+// FilledIn tells the assistant, which does not see the form, what the user
+// put in it.
+type FilledIn map[string]string
+
+func filledIn(answer formContent) FilledIn {
+	filled := FilledIn{}
+	for name := range answer {
+		if value := answer.text(name); value != "" {
+			filled[name] = value
+		}
+	}
+	if len(filled) == 0 {
+		return nil
+	}
+	return filled
 }

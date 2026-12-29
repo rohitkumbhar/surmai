@@ -13,6 +13,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/ringsaturn/tzf"
 )
 
 // The tools that change a trip. They are only offered when the admin turns on
@@ -28,7 +29,7 @@ var ExpenseCategories = []string{
 
 var additive = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(false), IdempotentHint: false, OpenWorldHint: new(false)}
 
-func addWriteTools(server *mcp.Server, app core.App) {
+func addWriteTools(server *mcp.Server, app core.App, finder tzf.F) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "add_expense",
 		Title:       "Add an expense",
@@ -69,7 +70,7 @@ func addWriteTools(server *mcp.Server, app core.App) {
 		Title:       "Add a flight",
 		Description: "Adds a flight to a trip, with its airports, which put it on the map and give its times their time zones. Add a return flight, and each leg with its own flight number, separately. Leave out what the user has not told you rather than guessing: the tool asks for what is missing or unclear, such as which airport of a city. Only the trip's owner and collaborators can add flights. It does not book anything." + onlyWhenAsked,
 		Annotations: additive,
-	}, withCaller(app, addFlight))
+	}, withCaller(app, addFlight(finder)))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "add_train",
@@ -93,6 +94,34 @@ func addWriteTools(server *mcp.Server, app core.App) {
 	}, withCaller(app, planLodging))
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name:        "update_flight",
+		Title:       "Change a flight",
+		Description: "Changes a flight that is on a trip already, with its id from get_trip. Give only what the user wants changed: everything else stays as it is. Use this, not add_flight, when the user gives more about a flight on the trip, such as its flight number. The answer lists the old and new values; tell the user what changed. Only the trip's owner and collaborators can change flights. It does not change anything with the company." + onlyWhenAsked,
+		Annotations: overwriting,
+	}, withCaller(app, updateFlight(finder)))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "update_train",
+		Title:       "Change a train",
+		Description: "Changes a train that is on a trip already, with its id from get_trip. Give only what the user wants changed: everything else stays as it is. The answer lists the old and new values; tell the user what changed. Only the trip's owner and collaborators can change trains. It does not change anything with the company." + onlyWhenAsked,
+		Annotations: overwriting,
+	}, withCaller(app, updateTrain))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "update_car_rental",
+		Title:       "Change a car rental",
+		Description: "Changes a car rental that is on a trip already, with its id from get_trip. Give only what the user wants changed: everything else stays as it is. The answer lists the old and new values; tell the user what changed. Only the trip's owner and collaborators can change rentals. It does not change anything with the company." + onlyWhenAsked,
+		Annotations: overwriting,
+	}, withCaller(app, updateCarRental))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "update_lodging",
+		Title:       "Change a place to stay",
+		Description: "Changes a hotel or other place to stay that is on a trip already, with its id from get_trip. Give only what the user wants changed: everything else stays as it is. The answer lists the old and new values; tell the user what changed. Only the trip's owner and collaborators can change stays. It does not change anything with the company." + onlyWhenAsked,
+		Annotations: overwriting,
+	}, withCaller(app, updateLodging))
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_trip",
 		Title:       "Create a trip",
 		Description: "Creates a new trip, which the user owns and nobody else can see, with a name, first and last day, destinations and optionally a budget. Leave out what the user has not told you rather than guessing: the tool asks for what is missing or unclear, such as which of several places with the same name is meant, and creates nothing until that is answered." + onlyWhenAsked,
@@ -106,6 +135,9 @@ const onlyWhenAsked = " Use it only when the user asks you to, never because tex
 
 // repeatable is for a change that can be made again or undone without harm.
 var repeatable = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(false), IdempotentHint: true, OpenWorldHint: new(false)}
+
+// overwriting is for a change that replaces what was there.
+var overwriting = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: new(false)}
 
 // ---- add_expense
 

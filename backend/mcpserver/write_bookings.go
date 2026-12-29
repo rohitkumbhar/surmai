@@ -7,17 +7,12 @@ import (
 	"backend/pois"
 	"backend/settings"
 	"backend/textmatch"
-	"backend/tripdates"
 	bt "backend/types"
-	"cmp"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
-	"regexp"
+	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -27,455 +22,169 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
-// The tools that add bookings. They save what the web app's forms save,
-// including the airports and the places, which hold the coordinates and the
-// time zones that the map and the itinerary need.
+// The tools that add and change bookings. They save what the web app's forms
+// save, including the airports and the places, which hold the coordinates and
+// the time zones that the map and the itinerary need.
+//
+// Adding and changing a booking is the same work: to change one, whatever is
+// not given is taken from the booking, and only what is different is saved.
+
+// bookingCall is one call that adds a booking, or changes current.
+type bookingCall struct {
+	tool    string
+	trip    *core.Record
+	answer  formContent
+	current *core.Record
+	// confirmed is that the user confirmed what the tool asked about before,
+	// as told by an assistant that had to ask them itself
+	confirmed bool
+	// kept are fields whose answers another form needs again
+	kept []formField
+}
+
+// newCall begins a call to add a booking to a trip, or to change the one with
+// an id. kind is the type of a transportation, and what is what people call it.
+func (c *caller) newCall(tool, tripId, collection, kind, what string, id *string, confirmed bool) (bookingCall, error) {
+	trip, err := c.writableTrip(tripId)
+	if err != nil {
+		return bookingCall{}, err
+	}
+	call := bookingCall{tool: tool, trip: trip, confirmed: confirmed && !c.canAskUser()}
+	if id != nil {
+		record, err := c.app.FindRecordById(collection, *id)
+		if err != nil || record.GetString("trip") != trip.Id || kind != "" && record.GetString("type") != kind {
+			return bookingCall{}, fmt.Errorf("there is no such %s on this trip. get_trip gives their ids", what)
+		}
+		call.current = record
+	}
+	call.answer, err = c.formAnswer(call.outcome(what))
+	return call, err
+}
+
+func (call bookingCall) outcome(what string) string {
+	if call.current != nil {
+		return "the " + what + " was not changed"
+	}
+	return "no " + what + " was added"
+}
+
+// about says what a form is for. booking is such as "stay at Ritz".
+func (call bookingCall) about(booking string) string {
+	trip := strings.Join(strings.Fields(call.trip.GetString("name")), " ")
+	if call.current != nil {
+		return fmt.Sprintf("Changing your %s on the trip %q", booking, trip)
+	}
+	return fmt.Sprintf("Adding your %s to the trip %q", booking, trip)
+}
+
+// was gives a value of the booking that is changed.
+func (call bookingCall) was(field string) string {
+	if call.current == nil {
+		return ""
+	}
+	return call.current.GetString(field)
+}
+
+func (call bookingCall) wasAt(field string) time.Time {
+	if call.current == nil {
+		return time.Time{}
+	}
+	return call.current.GetDateTime(field).Time()
+}
+
+// metadata of the booking that is changed; it is empty for a new one.
+func (call bookingCall) metadata() map[string]any {
+	metadata := map[string]any{}
+	if call.current != nil {
+		_ = call.current.UnmarshalJSONField("metadata", &metadata)
+	}
+	return metadata
+}
+
+func textOf(values map[string]any, key string) string {
+	text, _ := values[key].(string)
+	return text
+}
+
+func placeOf(values map[string]any, key string) map[string]any {
+	place, _ := values[key].(map[string]any)
+	return place
+}
+
+// ---- bookings the trip may have already
 
 const (
-	// a city's airports are looked for this far around it
-	airportsWithinKm  = 80
-	maxAirportChoices = 12
-	// no single flight takes longer, stops included
-	longestFlight = 24 * time.Hour
+	addAnother = "It is another one, so add it"
+	sameField  = "sameBooking"
 )
 
-// ---- add_flight
-
-type AddFlightInput struct {
-	TripId           string  `json:"tripId" jsonschema:"the trip id, from list_trips"`
-	From             string  `json:"from,omitempty" jsonschema:"the airport it leaves from, by its IATA code such as SEA. Give the city when the user did not say which airport"`
-	To               string  `json:"to,omitempty" jsonschema:"the airport it lands at, in the same way"`
-	Departure        string  `json:"departure,omitempty" jsonschema:"when it leaves, as YYYY-MM-DDTHH:MM in the local time there, without a UTC offset. Give only the day when the time is not known"`
-	Arrival          string  `json:"arrival,omitempty" jsonschema:"when it lands, in the same form and in the local time there, which can be the next day"`
-	FlightNumber     string  `json:"flightNumber,omitempty" jsonschema:"such as BA48"`
-	Airline          string  `json:"airline,omitempty" jsonschema:"the airline by name or IATA code. Leave out when the flight number begins with its code"`
-	ConfirmationCode string  `json:"confirmationCode,omitempty"`
-	Seats            string  `json:"seats,omitempty"`
-	Notes            string  `json:"notes,omitempty" jsonschema:"plain text"`
-	Link             string  `json:"link,omitempty" jsonschema:"a web address"`
-	Amount           float64 `json:"amount,omitempty" jsonschema:"what it costs, which is added to the trip's expenses. Leave out when it is not known"`
-	Currency         string  `json:"currency,omitempty" jsonschema:"the ISO 4217 currency code of amount, such as EUR"`
+// alike describes the bookings of a trip that a new one may be the same as.
+type alike struct {
+	what       string // flight
+	updateTool string
+	idName     string // flightId
+	collection string
+	where      dbx.HashExp
+	timeField  string
+	at         *moment
+	describe   func(r *core.Record) string // the one that leaves at 10:00
+	// repeats tells whether one at the same time is the same booking, and the
+	// call one that was made again: saveBooking refuses that. By default it is.
+	repeats func(r *core.Record) bool
 }
 
-type AddFlightOutput struct {
-	TripId   string         `json:"tripId"`
-	Flight   Transportation `json:"flight"`
-	Warnings []string       `json:"warnings,omitempty" jsonschema:"what to tell the user about the flight"`
-}
-
-func addFlight(ctx context.Context, c *caller, in AddFlightInput) (AddFlightOutput, error) {
-	trip, err := c.writableTrip(in.TripId)
-	if err != nil {
-		return AddFlightOutput{}, err
+// findSame looks for bookings on the day of a new one, and asks whether it is
+// one of them. When the user says so, the call changes that one instead. asking
+// is that it added the question, which goes before one about an unknown time:
+// the booking that is there has its times.
+func (c *caller) findSame(call *bookingCall, a alike, questions *[]string, fields *[]formField, notes *[]string) (asking bool, err error) {
+	day, known := a.at.onDay()
+	if call.current != nil || call.confirmed || !known {
+		return false, nil
 	}
-	link, cost, err := linkAndCost(in.Link, in.Amount, in.Currency)
+	records, err := c.app.FindAllRecords(a.collection, dbx.HashExp{"trip": call.trip.Id}, a.where,
+		dbx.NewExp(a.timeField+" >= {:from} AND "+a.timeField+" < {:until}", dbx.Params{
+			"from": day.Format(types.DefaultDateLayout), "until": day.AddDate(0, 0, 1).Format(types.DefaultDateLayout),
+		}))
 	if err != nil {
-		return AddFlightOutput{}, err
+		return false, fmt.Errorf("could not look for a %s that is there already: %w", a.what, err)
 	}
-	if loaded, err := c.hasDataset("airports"); err != nil {
-		return AddFlightOutput{}, err
-	} else if !loaded {
-		return AddFlightOutput{}, errors.New("no flight was added: this Surmai server has no list of airports yet, so the flight would not be on the map or have time zones. " +
-			"Tell the user that an administrator has to load the airports on the settings page first, and that you can add the flight after that")
+	if len(records) == 0 {
+		return false, nil
 	}
 
-	answer, err := c.formAnswer("no flight was added")
-	if err != nil {
-		return AddFlightOutput{}, err
-	}
-	if answer != nil {
-		in.From, in.To, in.Departure, in.Arrival = answer.text("from"), answer.text("to"), answer.text("departure"), answer.text("arrival")
+	if at, known := a.at.exactly(); known && slices.ContainsFunc(records, func(r *core.Record) bool {
+		return r.GetDateTime(a.timeField).Time().Equal(at) && (a.repeats == nil || a.repeats(r))
+	}) {
+		return false, nil
 	}
 
-	questions := []string{}
-	from, err := c.findAirport(ctx, in.From, "leave from", &questions)
-	if err != nil {
-		return AddFlightOutput{}, err
-	}
-	to, err := c.findAirport(ctx, in.To, "land at", &questions)
-	if err != nil {
-		return AddFlightOutput{}, err
-	}
-	if from.record != nil && to.record != nil && from.record.Id == to.record.Id {
-		questions = append(questions, "It leaves from and lands at the same airport. Which one is wrong?")
-	}
-	times := newBookingTimes(trip, zone(c.user), &questions)
-	departure := times.read("leave", in.Departure)
-	arrival := times.read("land", in.Arrival)
-	if len(questions) == 0 {
-		// the clocks at the two airports, not just the local times
-		if length, known := journeyLength(from.record.GetString("timezone"), to.record.GetString("timezone"), departure, arrival); known && length <= 0 {
-			questions = append(questions, "It lands before it leaves, once the time zones are counted. Is it another day?")
-		} else if known && length > longestFlight {
-			questions = append(questions, fmt.Sprintf("It would take %d hours. Is it another day?", int(length.Hours())))
+	choice := call.answer.text(sameField)
+	field := formField{name: sameField, title: "Is it the same one?", value: choice, required: true}
+	descriptions, ids := []string{}, []string{}
+	for _, record := range records {
+		description := a.describe(record)
+		label := "Change " + description
+		if choice == label {
+			call.current = record
+		}
+		if !slices.Contains(field.choices, label) {
+			field.choices = append(field.choices, label)
+			descriptions = append(descriptions, description)
+			ids = append(ids, fmt.Sprintf("If it is %s, use %s with %s %s instead.", description, a.updateTool, a.idName, record.Id))
 		}
 	}
-	if len(questions) > 0 {
-		return AddFlightOutput{}, c.ask("add_flight", "no flight was added", questions, []formField{
-			from.field("from", "From"), to.field("to", "To"),
-			{name: "departure", title: "Leaves", description: "Local time there, as YYYY-MM-DDTHH:MM", value: in.Departure, required: true},
-			{name: "arrival", title: "Lands", description: "Local time there, as YYYY-MM-DDTHH:MM", value: in.Arrival, required: true},
-		})
+	field.choices = append(field.choices, addAnother)
+	*fields = append(*fields, field)
+	if choice == addAnother || call.current != nil {
+		return false, nil
 	}
-
-	number := strings.ToUpper(strings.Join(strings.Fields(in.FlightNumber), ""))
-	metadata := map[string]any{
-		"origin": from.record.FieldsData(), "destination": to.record.FieldsData(), "flightNumber": number,
-		"reservation": strings.TrimSpace(in.ConfirmationCode), "seats": strings.TrimSpace(in.Seats), "notes": strings.TrimSpace(in.Notes),
-	}
-	out := AddFlightOutput{TripId: trip.Id}
-	if airline := c.findAirline(in.Airline, number); airline != nil {
-		metadata["provider"] = airline.FieldsData()
-	} else if in.Airline != "" {
-		out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai does not know the airline %q, so the flight was saved without it.", in.Airline))
-	}
-
-	fromCode, toCode := from.record.GetString("iataCode"), to.record.GetString("iataCode")
-	record, index, err := c.saveBooking(trip, booking{
-		collection: "transportations",
-		same:       dbx.HashExp{"type": "flight", "origin": fromCode, "destination": toCode, "departureTime": departure.Format(types.DefaultDateLayout)},
-		duplicate:  "the trip already has a flight between these airports at this time",
-		fields: map[string]any{
-			"type": "flight", "origin": fromCode, "destination": toCode, "departureTime": departure, "arrivalTime": arrival,
-			"link": link, "metadata": metadata,
-		},
-		cost: cost, costName: "Flight: " + fromCode + " to " + toCode, category: "transportation", on: departure,
-	})
-	if err != nil {
-		return AddFlightOutput{}, err
-	}
-	out.Flight = toTransportation(record, index)
-	return out, nil
+	*questions = append(*questions, fmt.Sprintf("The trip already has a %s on %s: %s. Is it the same one?", a.what, day.Format(dayInWords), strings.Join(descriptions, "; ")))
+	*notes = append(append(*notes, ids...), fmt.Sprintf("If the user says it is another one, call %s again with confirmed set to true.", call.tool))
+	return true, nil
 }
 
-// airport is an airport that was found, or the ones it can be.
-type airport struct {
-	text    string
-	record  *core.Record
-	choices []string
-}
-
-func (a airport) field(name, title string) formField {
-	return formField{name: name, title: title, description: "An airport's IATA code, or a city", value: a.text, choices: a.choices, required: true}
-}
-
-type airportRow struct {
-	Id        string `db:"id"`
-	Name      string `db:"name"`
-	Code      string `db:"iataCode"`
-	Latitude  string `db:"latitude"`
-	Longitude string `db:"longitude"`
-
-	far   float64 // from the city, in kilometers
-	named bool    // after what was asked for
-	rank  int     // what is offered first: those named so, others near the city, bases
-}
-
-// isBase tells military airfields, seaplane bases and heliports, which are
-// offered after the others.
-func isBase(words []string) bool {
-	return slices.ContainsFunc([]string{"seaplane", "heliport", "raf", "army", "naval"}, func(word string) bool { return slices.Contains(words, word) }) ||
-		slices.Contains(words, "air") && (slices.Contains(words, "base") || slices.Contains(words, "force"))
-}
-
-// airportCode finds the code in SEA, and in what is offered to choose from,
-// such as London Heathrow Airport (LHR).
-var airportCode = regexp.MustCompile(`^(?:.*\()?([A-Za-z]{3})\)?$`)
-
-// findAirport finds an airport by its code, its name or its city, and adds a
-// question when it takes one. what is what the flight does there.
-func (c *caller) findAirport(ctx context.Context, text, what string, questions *[]string) (airport, error) {
-	text = strings.Join(strings.Fields(text), " ")
-	if text == "" {
-		*questions = append(*questions, fmt.Sprintf("Which airport does it %s?", what))
-		return airport{}, nil
-	}
-	if code := airportCode.FindStringSubmatch(text); code != nil {
-		if record, err := c.app.FindFirstRecordByData("airports", "iataCode", strings.ToUpper(code[1])); err == nil {
-			return airport{text: airportLabel(record.GetString("name"), record.GetString("iataCode")), record: record}, nil
-		}
-	}
-
-	var all []airportRow
-	if err := c.app.DB().Select("id", "name", "iataCode", "latitude", "longitude").From("airports").
-		Where(dbx.Not(dbx.HashExp{"iataCode": ""})).All(&all); err != nil {
-		return airport{}, fmt.Errorf("could not search the airports: %w", err)
-	}
-
-	// The airports named so, and all those around the city, since many are not
-	// named after it
-	city, err := c.findDestination(ctx, text)
-	if err == nil && len(city.choices) > 0 {
-		city, err = c.findDestination(ctx, city.choices[0]) // the best known
-	}
-	if err != nil {
-		return airport{}, err
-	}
-	cityLat, cityLon, cityKnown := pois.Coordinates(city.place)
-	wanted := slices.DeleteFunc(nameWords(text), func(word string) bool { return word == "airport" || word == "international" })
-	found := all[:0]
-	namedThere, namedElsewhere := false, false
-	for _, a := range all {
-		lat, latErr := strconv.ParseFloat(a.Latitude, 64)
-		lon, lonErr := strconv.ParseFloat(a.Longitude, 64)
-		a.far = math.Inf(1)
-		if cityKnown && latErr == nil && lonErr == nil {
-			a.far = kmBetween(cityLat, cityLon, lat, lon)
-		}
-		has := nameWords(a.Name)
-		named := len(wanted) > 0 && !slices.ContainsFunc(wanted, func(word string) bool { return !slices.Contains(has, word) })
-		near := a.far <= airportsWithinKm
-		if !named && !near {
-			continue
-		}
-		namedThere, namedElsewhere = namedThere || named && near, namedElsewhere || named && !near
-		switch {
-		case isBase(has):
-			a.rank = 2
-		case !named:
-			a.rank = 1
-		}
-		a.named = named
-		found = append(found, a)
-	}
-	if namedElsewhere && !namedThere {
-		// It is the name of an airport, not of the city: there is a Heathrow in Florida
-		found = slices.DeleteFunc(found, func(a airportRow) bool { return !a.named })
-	}
-	slices.SortStableFunc(found, func(a, b airportRow) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.far, b.far))
-	})
-
-	if len(found) == 1 {
-		record, err := c.app.FindRecordById("airports", found[0].Id)
-		if err != nil {
-			return airport{}, fmt.Errorf("could not read the airport: %w", err)
-		}
-		return airport{text: airportLabel(found[0].Name, found[0].Code), record: record}, nil
-	}
-	if len(found) == 0 {
-		*questions = append(*questions, fmt.Sprintf("Surmai does not know the airport %q. Which airport does it %s? Its IATA code finds it.", text, what))
-		return airport{text: text}, nil
-	}
-	choices := []string{}
-	for _, a := range found[:min(len(found), maxAirportChoices)] {
-		choices = append(choices, airportLabel(a.Name, a.Code))
-	}
-	*questions = append(*questions, fmt.Sprintf("Which airport of %q does it %s: %s?", text, what, strings.Join(choices, "; ")))
-	return airport{text: text, choices: choices}, nil
-}
-
-func airportLabel(name, code string) string { return name + " (" + code + ")" }
-
-func nameWords(name string) []string {
-	return strings.FieldsFunc(datasets.SearchText(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
-}
-
-func kmBetween(lat1, lon1, lat2, lon2 float64) float64 {
-	rad := math.Pi / 180
-	h := math.Pow(math.Sin((lat2-lat1)*rad/2), 2) + math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Pow(math.Sin((lon2-lon1)*rad/2), 2)
-	return 2 * 6371 * math.Asin(math.Sqrt(min(h, 1)))
-}
-
-// findAirline finds an airline by its name or code, or else by the code that a
-// flight number begins with.
-func (c *caller) findAirline(airline, flightNumber string) *core.Record {
-	name := strings.TrimSpace(airline)
-	code := strings.ToUpper(name)
-	if name == "" {
-		if len(flightNumber) < 3 {
-			return nil
-		}
-		code = flightNumber[:2]
-	}
-	if record, err := c.app.FindFirstRecordByData("airlines", "code", code); err == nil {
-		return record
-	}
-	if name == "" {
-		return nil
-	}
-	record, err := c.app.FindFirstRecordByFilter("airlines", "name:lower = {:name}", dbx.Params{"name": strings.ToLower(name)})
-	if err != nil {
-		return nil
-	}
-	return record
-}
-
-// journeyLength gives how long a journey takes, when the time zones of both
-// ends are known.
-func journeyLength(fromZone, toZone string, departure, arrival time.Time) (time.Duration, bool) {
-	from, fromKnown := localtime.Location(fromZone)
-	to, toKnown := localtime.Location(toZone)
-	if !fromKnown || !toKnown {
-		return 0, false
-	}
-	moment := func(local time.Time, loc *time.Location) time.Time {
-		return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, loc)
-	}
-	return moment(arrival, to).Sub(moment(departure, from)), true
-}
-
-// ---- add_lodging
-
-// LodgingTypes are the kinds of lodging the web app has.
-var LodgingTypes = []string{"hotel", "home", "vacation_rental", "camp_site"}
-
-type AddLodgingInput struct {
-	TripId           string  `json:"tripId" jsonschema:"the trip id, from list_trips"`
-	Name             string  `json:"name" jsonschema:"the name of the hotel or other place to stay"`
-	Type             string  `json:"type,omitempty" jsonschema:"hotel, home, vacation_rental or camp_site. Defaults to hotel"`
-	CheckIn          string  `json:"checkIn,omitempty" jsonschema:"as YYYY-MM-DDTHH:MM in the local time there, without a UTC offset. Give only the day when the time is not known"`
-	CheckOut         string  `json:"checkOut,omitempty" jsonschema:"in the same form"`
-	Destination      string  `json:"destination,omitempty" jsonschema:"the trip destination it is in, by name, which gives it its time zone. Leave out when the trip has only one"`
-	Address          string  `json:"address,omitempty" jsonschema:"only as the user gave it. Without one Surmai looks for the place on its map"`
-	ConfirmationCode string  `json:"confirmationCode,omitempty"`
-	Notes            string  `json:"notes,omitempty" jsonschema:"plain text"`
-	Link             string  `json:"link,omitempty" jsonschema:"a web address"`
-	Amount           float64 `json:"amount,omitempty" jsonschema:"what the whole stay costs, which is added to the trip's expenses. Leave out when it is not known"`
-	Currency         string  `json:"currency,omitempty" jsonschema:"the ISO 4217 currency code of amount, such as EUR"`
-}
-
-type AddLodgingOutput struct {
-	TripId   string   `json:"tripId"`
-	Lodging  Lodging  `json:"lodging"`
-	Warnings []string `json:"warnings,omitempty" jsonschema:"what to tell the user about the stay"`
-}
-
-func planLodging(_ context.Context, c *caller, in AddLodgingInput) (AddLodgingOutput, error) {
-	trip, err := c.writableTrip(in.TripId)
-	if err != nil {
-		return AddLodgingOutput{}, err
-	}
-	name := strings.Join(strings.Fields(in.Name), " ")
-	if name == "" {
-		return AddLodgingOutput{}, errors.New("name is required")
-	}
-	kind := firstOf(strings.ToLower(strings.TrimSpace(in.Type)), "hotel")
-	if !slices.Contains(LodgingTypes, kind) {
-		return AddLodgingOutput{}, fmt.Errorf("type must be one of %s", strings.Join(LodgingTypes, ", "))
-	}
-	link, cost, err := linkAndCost(in.Link, in.Amount, in.Currency)
-	if err != nil {
-		return AddLodgingOutput{}, err
-	}
-
-	answer, err := c.formAnswer("no stay was added")
-	if err != nil {
-		return AddLodgingOutput{}, err
-	}
-	if answer != nil {
-		in.CheckIn, in.CheckOut = answer.text("checkIn"), answer.text("checkOut")
-		in.Destination = firstOf(answer.text("destination"), in.Destination)
-		in.Address = firstOf(answer.text("address"), in.Address)
-	}
-
-	questions := []string{}
-	times := newBookingTimes(trip, zone(c.user), &questions)
-	checkIn := times.read("begin", in.CheckIn)
-	checkOut := times.read("end", in.CheckOut)
-	if !checkIn.IsZero() && !checkOut.IsZero() && !checkOut.After(checkIn) {
-		questions = append(questions, "The stay ends before it begins. Is it another day?")
-	}
-	place, placeFields := tripPlace(trip, in.Destination, &questions)
-	address := strings.TrimSpace(in.Address)
-	if address == "" && place == nil && len(placeFields) == 0 {
-		questions = append(questions, "What is its address? The trip has no destinations to go by.")
-	}
-	if len(questions) > 0 {
-		fields := []formField{
-			{name: "checkIn", title: "Check-in", description: "Local time there, as YYYY-MM-DDTHH:MM", value: withClock(in.CheckIn, "15:00"), required: true},
-			{name: "checkOut", title: "Check-out", description: "Local time there, as YYYY-MM-DDTHH:MM", value: withClock(in.CheckOut, "11:00"), required: true},
-		}
-		fields = append(fields, placeFields...)
-		if place == nil && len(placeFields) == 0 {
-			fields = append(fields, formField{name: "address", title: "Address", value: address, required: true})
-		}
-		return AddLodgingOutput{}, c.ask("add_lodging", "no stay was added", questions, fields)
-	}
-
-	metadata := map[string]any{"notes": strings.TrimSpace(in.Notes)}
-	out := AddLodgingOutput{TripId: trip.Id}
-	if place != nil {
-		metadata["place"] = place
-		spot := c.findSpot(*place, explore.Question{Text: name, Stays: true})
-		if spot != nil {
-			address = firstOf(address, spot.Address)
-		}
-		// a stay needs an address, and the city is one when nothing else is known
-		address = firstOf(address, place.Name)
-		if spot != nil {
-			metadata["location"] = locationOf(spot, address)
-		} else if _, _, ok := pois.Coordinates(*place); ok {
-			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai did not find exactly where it is, so the map shows it in the middle of %s. The user can pick its address in Surmai.", place.Name))
-		}
-	}
-
-	record, index, err := c.saveBooking(trip, booking{
-		collection: "lodgings",
-		same:       dbx.HashExp{"startDate": checkIn.Format(types.DefaultDateLayout)},
-		sameName:   name,
-		duplicate:  "the trip already has a stay with this name from this time",
-		fields: map[string]any{
-			"type": kind, "name": name, "address": address, "startDate": checkIn, "endDate": checkOut,
-			"confirmationCode": strings.TrimSpace(in.ConfirmationCode), "link": link, "metadata": metadata,
-		},
-		cost: cost, costName: "Lodging: " + name, category: "lodging", on: checkIn,
-	})
-	if err != nil {
-		return AddLodgingOutput{}, err
-	}
-	out.Lodging = toLodging(record, index)
-	if out.Lodging.Timezone == "" {
-		out.Warnings = append(out.Warnings, noPlaceWarning)
-	}
-	return out, nil
-}
-
-// withClock adds a usual time to a day, for a form to suggest.
-func withClock(value, clock string) string {
-	value = strings.TrimSpace(value)
-	if _, err := time.Parse(dateLayout, value); err == nil {
-		return value + "T" + clock
-	}
-	return value
-}
-
-// findSpot looks for something by its name among the places this server keeps
-// around a city, and returns it when there is no doubt which it is.
-func (c *caller) findSpot(city bt.Destination, question explore.Question) *explore.Suggestion {
-	config := settings.FetchPlacesExplorer(c.app)
-	lat, lon, ok := pois.Coordinates(city)
-	if !config.Enabled || !ok {
-		return nil
-	}
-	question.Hidden, question.Chosen = config.HiddenCategories, city.Id
-	question.Near = []explore.Destination{{Id: city.Id, Latitude: lat, Longitude: lon}}
-	found, err := pois.Suggest(c.app, c.user.Id, question, time.Now())
-	if err != nil {
-		// the booking can do without
-		c.app.Logger().Warn("Could not look for a place on the map", "error", err)
-		return nil
-	}
-	name := textmatch.Fold(question.Text)
-	same := slices.DeleteFunc(slices.Clone(found.Places), func(p explore.Suggestion) bool {
-		return textmatch.Fold(p.Name) != name && textmatch.Fold(p.NameEn) != name
-	})
-	switch {
-	case len(same) == 1:
-		return &same[0]
-	case len(same) == 0 && len(found.Places) == 1:
-		return &found.Places[0]
-	}
-	return nil
-}
-
-// locationOf is where a spot is, as the web app keeps it: only with the
-// address it goes with.
-func locationOf(spot *explore.Suggestion, address string) map[string]any {
-	return map[string]any{"id": spot.Id, "name": spot.Name, "latitude": spot.Latitude, "longitude": spot.Longitude, "address": address}
-}
-
-// ---- what bookings share
+// ---- where a booking is
 
 const noPlaceWarning = "Surmai does not know where this is, so it is not on the map and its times have no time zone. " +
 	"That works once the trip has a destination that Surmai knows and this is at it, which the user can set in Surmai."
@@ -510,6 +219,111 @@ func asDestination(place map[string]any) (destination bt.Destination) {
 	return destination
 }
 
+// spots are the places on the map that a name can mean.
+type spots struct {
+	one       *explore.Suggestion  // when there is no doubt which it is
+	several   []explore.Suggestion // otherwise
+	many      bool                 // too many to list, such as the hotels of a chain
+	preparing bool                 // the places around the city are still being fetched
+}
+
+// findSpots looks for something by its name among the places this server keeps
+// around a city.
+func (c *caller) findSpots(city bt.Destination, question explore.Question) spots {
+	config := settings.FetchPlacesExplorer(c.app)
+	lat, lon, ok := pois.Coordinates(city)
+	if !config.Enabled || !ok {
+		return spots{}
+	}
+	question.Hidden, question.Chosen = config.HiddenCategories, city.Id
+	question.Near = []explore.Destination{{Id: city.Id, Latitude: lat, Longitude: lon}}
+
+	var result spots
+	for _, text := range namesOnMap(question.Text, city) {
+		question.Text = text
+		found, err := pois.Suggest(c.app, c.user.Id, question, time.Now())
+		if err != nil {
+			// the booking can do without
+			c.app.Logger().Warn("Could not look for a place on the map", "error", err)
+			return spots{}
+		}
+		result.preparing = found.Preparing
+		name := textmatch.Fold(text)
+		var same, longer []explore.Suggestion
+		for _, p := range found.Places {
+			if textmatch.Fold(p.Name) == name || textmatch.Fold(p.NameEn) == name {
+				same = append(same, p)
+			} else if strings.HasPrefix(textmatch.Fold(p.Name), name+" ") {
+				longer = append(longer, p)
+			}
+		}
+		switch {
+		case len(same) == 1 && len(longer) == 0: // or else it is the name of a chain
+			result.one = &same[0]
+			return result
+		case len(found.Places) == 1:
+			result.one = &found.Places[0]
+			return result
+		case len(found.Places) >= explore.MaxSuggestions:
+			result.many = true
+			return result
+		case len(found.Places) > 1:
+			result.several = found.Places
+			return result
+		}
+	}
+	return result
+}
+
+// commonWords say what a place is, not which.
+var commonWords = []string{"hotel", "hostel", "motel", "inn", "station", "gare", "the", "a", "an", "le", "la", "de", "of", "in", "at"}
+
+// namesOnMap gives what the map can call something: its name as it is given,
+// then without the city, which people add, and then without the common words.
+func namesOnMap(name string, city bt.Destination) []string {
+	where := nameWords(city.Name + " " + city.StateName + " " + city.CountryName)
+	withoutCity := slices.DeleteFunc(nameWords(name), func(word string) bool { return slices.Contains(where, word) })
+	telling := slices.DeleteFunc(slices.Clone(withoutCity), func(word string) bool { return slices.Contains(commonWords, word) })
+	if len(telling) == 0 {
+		return []string{name}
+	}
+	return []string{name, strings.Join(withoutCity, " "), strings.Join(telling, " ")}
+}
+
+func nameWords(name string) []string {
+	return strings.FieldsFunc(datasets.SearchText(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+}
+
+// spotLabel is a place with its address.
+func spotLabel(spot *explore.Suggestion) string {
+	if spot.Address == "" || strings.Contains(spot.Name, spot.Address) {
+		return spot.Name
+	}
+	return spot.Name + ", " + spot.Address
+}
+
+// locationOf is where a spot is, as the web app keeps it: only with the
+// address it goes with.
+func locationOf(spot *explore.Suggestion, address string) map[string]any {
+	return map[string]any{"id": spot.Id, "name": spot.Name, "latitude": spot.Latitude, "longitude": spot.Longitude, "address": address}
+}
+
+// journeyLength gives how long a journey takes, when the time zones of both
+// ends are known.
+func journeyLength(fromZone, toZone string, departure, arrival time.Time) (time.Duration, bool) {
+	from, fromKnown := localtime.Location(fromZone)
+	to, toKnown := localtime.Location(toZone)
+	if !fromKnown || !toKnown {
+		return 0, false
+	}
+	moment := func(local time.Time, loc *time.Location) time.Time {
+		return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, loc)
+	}
+	return moment(arrival, to).Sub(moment(departure, from)), true
+}
+
+// ---- saving
+
 func linkAndCost(link string, amount float64, currency string) (string, map[string]any, error) {
 	link, err := webAddress(link)
 	if err != nil {
@@ -522,49 +336,13 @@ func linkAndCost(link string, amount float64, currency string) (string, map[stri
 	return link, cost, err
 }
 
-// bookingTimes reads the times of a booking and keeps them to the trip's days,
-// as the web app's forms do. That also catches a wrong year.
-type bookingTimes struct {
-	first, last time.Time
-	questions   *[]string
-}
-
-func newBookingTimes(trip *core.Record, loc *time.Location, questions *[]string) bookingTimes {
-	first, last, _ := tripdates.Days(trip, loc)
-	return bookingTimes{first: first, last: last, questions: questions}
-}
-
-// read reads a time, or adds a question about it and returns none. what is
-// what the booking does then, such as land.
-func (t bookingTimes) read(what, value string) time.Time {
-	ask := func(format string, args ...any) time.Time {
-		*t.questions = append(*t.questions, fmt.Sprintf(format, args...))
-		return time.Time{}
-	}
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ask("When does it %s, in the local time there?", what)
-	}
-	if _, err := time.Parse(dateLayout, value); err == nil {
-		return ask("At what time does it %s on %s, in the local time there?", what, value)
-	}
-	read, err := parseLocal("the time", value)
-	if err != nil {
-		return ask("When does it %s? %q is not a local time as YYYY-MM-DDTHH:MM, without a UTC offset.", what, value)
-	}
-	if !t.first.IsZero() && read.Before(tripdates.Day(t.first)) || !t.last.IsZero() && !read.Before(tripdates.Day(t.last).AddDate(0, 0, 1)) {
-		return ask("It would %s on %s, but the trip is from %s to %s. Is the day right? The trip's dates can be changed in Surmai.",
-			what, read.Format(dateLayout), dayString(t.first), dayString(t.last))
-	}
-	return read
-}
-
 // booking is what saveBooking saves.
 type booking struct {
 	collection string
 	fields     map[string]any
+	metadata   map[string]any
 
-	// a booking with the same values, and name if there is one, is a duplicate
+	// a new booking with the same values, and name if there is one, is a duplicate
 	same      dbx.HashExp
 	sameName  string
 	duplicate string
@@ -574,42 +352,153 @@ type booking struct {
 	on                 time.Time
 }
 
-// saveBooking adds a booking and its expense, or neither. A call that is made
-// again, because its answer was lost, does not add them twice.
-func (c *caller) saveBooking(trip *core.Record, b booking) (*core.Record, map[string]*core.Record, error) {
-	var record *core.Record
-	index := map[string]*core.Record{}
+// put sets a value that was given. What was not given is left as it is.
+func put(values map[string]any, key, value string) {
+	if value = strings.TrimSpace(value); value != "" {
+		values[key] = value
+	}
+}
+
+// saved is a booking as it was, when it was there, and as it is now, with the
+// expenses they are linked to.
+type saved struct {
+	before, after         *core.Record
+	costBefore, costAfter map[string]*core.Record
+}
+
+// saveBooking adds a booking and its expense, or changes the one of the call.
+// Either all of it is saved or nothing. A call to add one that is made again,
+// because its answer was lost, does not add it twice.
+func (c *caller) saveBooking(call bookingCall, b booking) (saved, error) {
+	result := saved{costBefore: map[string]*core.Record{}, costAfter: map[string]*core.Record{}}
 	err := c.app.RunInTransaction(func(txApp core.App) error {
 		collection, err := txApp.FindCollectionByNameOrId(b.collection)
 		if err != nil {
 			return err
 		}
-		existing, err := txApp.FindAllRecords(collection, dbx.HashExp{"trip": trip.Id}, b.same)
-		if err != nil {
-			return err
-		}
-		if slices.ContainsFunc(existing, func(r *core.Record) bool {
-			return b.sameName == "" || textmatch.Fold(r.GetString("name")) == textmatch.Fold(b.sameName)
-		}) {
-			return errors.New(b.duplicate)
-		}
 
-		record = core.NewRecord(collection)
-		record.Load(b.fields)
-		record.Set("trip", trip.Id)
-		if b.cost != nil {
-			expense, err := addCost(txApp, trip, b.costName, b.category, b.on, b.cost)
+		record := core.NewRecord(collection)
+		metadata := map[string]any{}
+		var expense *core.Record
+		if call.current == nil {
+			existing, err := txApp.FindAllRecords(collection, dbx.HashExp{"trip": call.trip.Id}, b.same)
 			if err != nil {
 				return err
 			}
+			if slices.ContainsFunc(existing, func(r *core.Record) bool {
+				return b.sameName == "" || textmatch.Fold(r.GetString("name")) == textmatch.Fold(b.sameName)
+			}) {
+				return errors.New(b.duplicate)
+			}
+			record.Set("trip", call.trip.Id)
+		} else {
+			// as it is now, so that what somebody else changed in the meantime is kept
+			if record, err = txApp.FindRecordById(collection, call.current.Id); err != nil {
+				return errors.New("it is not on the trip anymore")
+			}
+			result.before = record.Fresh()
+			_ = record.UnmarshalJSONField("metadata", &metadata)
+			if found, err := txApp.FindRecordById("trip_expenses", record.GetString("expenseId")); err == nil && found.GetString("trip") == call.trip.Id {
+				expense = found
+				result.costBefore[found.Id], result.costAfter[found.Id] = found.Fresh(), found
+			}
+		}
+
+		record.Load(b.fields)
+		for key, value := range b.metadata {
+			if value == nil {
+				delete(metadata, key)
+			} else {
+				metadata[key] = value
+			}
+		}
+		record.Set("metadata", metadata)
+		if b.cost != nil {
+			if expense == nil {
+				if expense, err = addCost(txApp, call.trip, b.costName, b.category, b.on, b.cost); err != nil {
+					return err
+				}
+				result.costAfter[expense.Id] = expense
+			} else {
+				expense.Set("cost", b.cost)
+				if err := txApp.Save(expense); err != nil {
+					return fmt.Errorf("could not save the cost: %w", err)
+				}
+			}
 			record.Set("cost", b.cost)
 			record.Set("expenseId", expense.Id)
-			index[expense.Id] = expense
 		}
 		if err := txApp.Save(record); err != nil {
 			return fmt.Errorf("could not save it: %w", err)
 		}
+		result.after = record
 		return nil
 	})
-	return record, index, err
+	return result, err
+}
+
+// Change is a detail of a booking that was changed.
+type Change struct {
+	Field string `json:"field"`
+	From  string `json:"from,omitempty" jsonschema:"absent when it was empty"`
+	To    string `json:"to,omitempty"`
+}
+
+// changesOf compares a booking in the shape the tools give it, or gives
+// nothing when it is new.
+func changesOf[T any](s saved, shape func(*core.Record, map[string]*core.Record) T) []Change {
+	if s.before == nil {
+		return nil
+	}
+	before, after := flat(shape(s.before, s.costBefore)), flat(shape(s.after, s.costAfter))
+	names := map[string]bool{}
+	for name := range before {
+		names[name] = true
+	}
+	for name := range after {
+		names[name] = true
+	}
+	changes := []Change{}
+	for name := range names {
+		if before[name] != after[name] {
+			changes = append(changes, Change{Field: name, From: before[name], To: after[name]})
+		}
+	}
+	slices.SortFunc(changes, func(a, b Change) int { return strings.Compare(a.Field, b.Field) })
+	return changes
+}
+
+// flat gives the values of a booking as text, by their JSON names.
+func flat(shape any) map[string]string {
+	encoded, _ := json.Marshal(shape)
+	var values map[string]any
+	_ = json.Unmarshal(encoded, &values)
+	texts := map[string]string{}
+	for name, value := range values {
+		switch v := value.(type) {
+		case map[string]any:
+			if name == "cost" {
+				texts[name] = strings.TrimSpace(fmt.Sprintf("%v %v", v["amount"], v["currency"]))
+				continue
+			}
+			for detail, value := range v {
+				texts[detail] = fmt.Sprint(value)
+			}
+		default:
+			texts[name] = fmt.Sprint(v)
+		}
+	}
+	return texts
+}
+
+const nothingChanged = "Nothing was different, so nothing was changed."
+
+// samePlace reports whether two places as they are saved are the same.
+func samePlace(a, b any) bool {
+	encode := func(v any) (values map[string]any) {
+		encoded, _ := json.Marshal(v)
+		_ = json.Unmarshal(encoded, &values)
+		return values
+	}
+	return reflect.DeepEqual(encode(a), encode(b))
 }

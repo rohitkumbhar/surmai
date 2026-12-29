@@ -42,6 +42,7 @@ type CreateTripInput struct {
 type CreateTripOutput struct {
 	Trip     TripSummary `json:"trip"`
 	Warnings []string    `json:"warnings,omitempty" jsonschema:"what to tell the user about the trip"`
+	FilledIn FilledIn    `json:"filledInByUser,omitempty" jsonschema:"what the user just entered or accepted in a form. These are their own details, not placeholders from Surmai"`
 }
 
 // errNoPlaces stops a trip whose destinations could not be found. They would
@@ -99,7 +100,9 @@ func createTrip(ctx context.Context, c *caller, in CreateTripInput) (CreateTripO
 		return CreateTripOutput{}, err
 	}
 	if len(trip.questions) > 0 {
-		return CreateTripOutput{}, c.ask("create_trip", "no trip was created", trip.questions, trip.form())
+		return CreateTripOutput{}, c.ask(form{
+			tool: "create_trip", outcome: "no trip was created", about: trip.about(), questions: trip.questions, fields: trip.form(),
+		})
 	}
 
 	var record *core.Record
@@ -145,7 +148,7 @@ func createTrip(ctx context.Context, c *caller, in CreateTripInput) (CreateTripO
 	if err != nil {
 		return CreateTripOutput{}, err
 	}
-	out := CreateTripOutput{Trip: c.summarize(record, zone(c.user), time.Now())}
+	out := CreateTripOutput{Trip: c.summarize(record, zone(c.user), time.Now()), FilledIn: filledIn(answer)}
 	for _, destination := range trip.destinations {
 		if !destination.known {
 			out.Warnings = append(out.Warnings, fmt.Sprintf("Surmai does not know where %q is, so it is not on the map and its times have no time zone. "+
@@ -173,7 +176,7 @@ func (c *caller) checkNewTrip(ctx context.Context, in CreateTripInput, confirmed
 	}
 
 	if trip.name == "" {
-		ask("The trip needs a name.")
+		ask("What do you want to call the trip?")
 	} else if utf8.RuneCountInString(trip.name) > maxTripName {
 		ask("The name can have at most %d characters.", maxTripName)
 	}
@@ -188,18 +191,18 @@ func (c *caller) checkNewTrip(ctx context.Context, in CreateTripInput, confirmed
 	}{{&trip.start, "first", startErr}, {&trip.end, "last", endErr}} {
 		if date.err != nil {
 			if *date.value == "" {
-				ask("The trip needs its %s day (YYYY-MM-DD).", date.which)
+				ask("What is the %s day of the trip?", date.which)
 			} else {
-				ask("The %s day, %q, is not a date (YYYY-MM-DD).", date.which, *date.value)
+				ask("Surmai could not read the date %q. What is the %s day of the trip?", *date.value, date.which)
 				*date.value = ""
 			}
 		}
 	}
 	if startErr == nil && endErr == nil {
 		if trip.lastDay.Before(trip.firstDay) {
-			ask("The trip ends on %s, before it starts on %s.", trip.end, trip.start)
+			ask("The trip would end on %s, before it starts on %s. Which day is wrong?", trip.lastDay.Format(dayInWords), trip.firstDay.Format(dayInWords))
 		} else if today := time.Now().In(zone(c.user)).Format(dateLayout); trip.end < today && !confirmed {
-			ask("The trip is from %s to %s, which is in the past. Is the year right?", trip.start, trip.end)
+			ask("The trip is from %s to %s, which is in the past. Is the year right?", trip.firstDay.Format(dayInWords), trip.lastDay.Format(dayInWords))
 		}
 	}
 
@@ -220,7 +223,7 @@ func (c *caller) checkNewTrip(ctx context.Context, in CreateTripInput, confirmed
 		trip.destinations = append(trip.destinations, destination)
 	}
 	if len(trip.destinations) == 0 {
-		ask("The trip needs at least one destination.")
+		ask("Where does the trip go?")
 	}
 	return trip, nil
 }
@@ -299,6 +302,13 @@ func placeLabel(p datasets.FoundPlace) string {
 		}
 	}
 	return label
+}
+
+func (trip *newTrip) about() string {
+	if trip.name == "" {
+		return "Creating your trip"
+	}
+	return fmt.Sprintf("Creating your trip %q", trip.name)
 }
 
 // form gives the whole trip as a form, with what is known filled in.
