@@ -126,6 +126,9 @@ export const Datasets = () => {
           <>
             {t('airport_dataset_info', 'A list of medium and large airports around the world.')}
             {loaded(airportCount, t('airports_available_suffix', 'Airports Available'), 'airports')}
+            <Text size="xs" c="dimmed">
+              {t('airports_credit', 'Airports from OurAirports contributors')}
+            </Text>
           </>
         }
         control={
@@ -140,6 +143,9 @@ export const Datasets = () => {
           <>
             {t('airline_dataset_info', 'A list of airlines around the world.')}
             {loaded(airlineCount, t('airlines_available_suffix', 'Airlines Available'), 'airlines')}
+            <Text size="xs" c="dimmed">
+              {t('airlines_credit', 'Airlines from OpenTravelData contributors')}
+            </Text>
           </>
         }
         control={

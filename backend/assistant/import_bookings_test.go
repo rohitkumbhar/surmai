@@ -330,3 +330,34 @@ func TestBookingsFromACollaborator(t *testing.T) {
 		t.Errorf("trip = %q, want the shared trip %q", got, trip.Id)
 	}
 }
+
+// Codes are used again: the airline is the one that had the code on that day.
+func TestFlightsGetTheAirlineOfTheirDay(t *testing.T) {
+	for _, c := range []struct{ departure, name, want string }{
+		{"2011-06-01T18:00:00", "", "Alitalia"},
+		{"2024-06-01T18:00:00", "", "ITA Airways"},
+		{"2024-06-01T18:00:00", "Alitalia", "Alitalia"},
+	} {
+		app := testutil.NewApp(t)
+		user := testutil.CreateUser(t, app, "traveller@example.com")
+		testutil.CreateTrip(t, app, user, map[string]any{
+			"name": "Rome", "startDate": "2011-01-01 00:00:00.000Z", "endDate": "2024-12-31 00:00:00.000Z", "destinations": []any{},
+		})
+		testutil.CreateRecord(t, app, "airlines", map[string]any{"name": "ITA Airways", "code": "AZ"})
+		testutil.CreateRecord(t, app, "airlines", map[string]any{"name": "Alitalia", "code": "AZ", "until": "2021-10-15"})
+
+		assistant.ProcessFlights(app, bookingEmail(), user, []*bt.EmailFlightInfo{{
+			FlightNumber: "AZ610", DepartureAirportCode: "FCO", ArrivalAirportCode: "JFK", DepartureDate: c.departure, ArrivalDate: c.departure, Airline: bt.Airline{Name: c.name, Code: "AZ"},
+		}})
+
+		var metadata struct {
+			Provider map[string]any `json:"provider"`
+		}
+		if err := onlyRecord(t, app, "transportations").UnmarshalJSONField("metadata", &metadata); err != nil {
+			t.Fatal(err)
+		}
+		if _, saved := metadata.Provider["until"]; metadata.Provider["name"] != c.want || saved {
+			t.Errorf("%q on %s gives %v, want %s", c.name, c.departure, metadata.Provider, c.want)
+		}
+	}
+}

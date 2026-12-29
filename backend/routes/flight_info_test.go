@@ -139,6 +139,7 @@ func TestFlightRouteLookupFindsTheAirline(t *testing.T) {
 		{"by the flight number", "adsbdb", "IB788", strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, `{"name": "IBE"}`, 1), `"name":"Iberia Airlines","code":"IB"`},
 		{"by the flight number before the operator", "flightaware", "AS2101", flightAware("ASA2101", "QX"), `"name":"Alaska Airlines","code":"AS"`},
 		{"by the operator without an IATA flight number", "flightaware", "ASA2101", flightAware("ASA2101", "QX"), `"name":"Horizon Air","code":"QX"`},
+		{"that has the code today", "adsbdb", "AZ610", strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, `{"name": "ITY"}`, 1), `"name":"ITA Airways","code":"AZ"}`},
 		{"not at all", "adsbdb", "ZZ1", strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, `{"name": "Unknown Air"}`, 1), `"name":"Unknown Air","code":""`},
 	}
 	for _, c := range cases {
@@ -149,6 +150,8 @@ func TestFlightRouteLookupFindsTheAirline(t *testing.T) {
 			for code, name := range names {
 				testutil.CreateRecord(t, app, "airlines", map[string]any{"name": name, "code": code})
 			}
+			testutil.CreateRecord(t, app, "airlines", map[string]any{"name": "Alitalia", "code": "AZ", "until": "2021-10-15"})
+			testutil.CreateRecord(t, app, "airlines", map[string]any{"name": "ITA Airways", "code": "AZ"})
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_, _ = w.Write([]byte(c.answer))
 			}))

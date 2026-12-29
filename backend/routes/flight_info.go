@@ -2,6 +2,7 @@ package routes
 
 import (
 	"backend/cache"
+	"backend/datasets"
 	"backend/settings"
 	"backend/types"
 	"fmt"
@@ -50,7 +51,8 @@ var airlineDesignator = regexp.MustCompile(`^([A-Z0-9]{2})\s*\d`)
 // is the airline on the ticket, else by the code the provider gives, which is
 // the airline that flies the plane. Providers give at most a name, so without
 // it the airline would be kept as text that matches nothing. An airline Surmai
-// does not have stays as the provider gives it.
+// does not have stays as the provider gives it. The lookup is sent no date, so it
+// is the one that has the code today.
 func knownAirline(app core.App, airline types.Airline, flightNumber string) types.Airline {
 	var codes []string
 	if found := airlineDesignator.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(flightNumber))); found != nil {
@@ -58,10 +60,7 @@ func knownAirline(app core.App, airline types.Airline, flightNumber string) type
 	}
 	codes = append(codes, strings.ToUpper(strings.TrimSpace(airline.Code)))
 	for _, code := range codes {
-		if code == "" {
-			continue
-		}
-		if record, err := app.FindFirstRecordByData("airlines", "code", code); err == nil {
+		if record := datasets.FindAirline(app, code, ""); record != nil {
 			return types.Airline{Id: record.Id, Name: record.GetString("name"), Code: record.GetString("code")}
 		}
 	}

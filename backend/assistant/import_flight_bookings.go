@@ -1,11 +1,14 @@
 package assistant
 
 import (
+	"backend/datasets"
 	bt "backend/types"
 	"fmt"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
 func ProcessFlights(app core.App, msg *bt.Email, user *core.Record, flights []*bt.EmailFlightInfo) {
@@ -43,7 +46,7 @@ func buildFlightMetadata(app Reader, msg *bt.Email, flight *bt.EmailFlightInfo) 
 		"reservation":  flight.ConfirmationCode,
 	}
 
-	if provider := lookupAirline(app, flight.Airline.Code, flight.Airline.Name); provider != nil {
+	if provider := lookupAirline(app, flight.Airline.Code, flight.Airline.Name, flight.DepartureDate); provider != nil {
 		metadata["provider"] = provider
 	}
 
@@ -68,16 +71,25 @@ func buildFlightMetadata(app Reader, msg *bt.Email, flight *bt.EmailFlightInfo) 
 	return metadata
 }
 
-func lookupAirline(app Reader, code, name string) map[string]interface{} {
-	airlinesCollection, _ := app.FindCollectionByNameOrId("airlines")
-	record, err := app.FindRecordsByFilter(airlinesCollection, "code = {:code} || name = {:name}", "code", 1, 0, dbx.Params{
-		"code": code,
-		"name": name,
-	})
-	if err == nil && len(record) == 1 {
-		return record[0].FieldsData()
+// lookupAirline finds the airline with this code and name, else the one that had
+// the code when the flight left, else the one with the name.
+func lookupAirline(app Reader, code, name, departure string) map[string]interface{} {
+	day := ""
+	if left, err := types.ParseDateTime(departure); err == nil && !left.IsZero() {
+		day = left.Time().Format(time.DateOnly)
 	}
-	return nil
+	airline, err := app.FindFirstRecordByFilter("airlines", "code = {:code} && name = {:name}", dbx.Params{"code": code, "name": name})
+	if err != nil {
+		airline = datasets.FindAirline(app, code, day)
+	}
+	if airline == nil {
+		if airline, err = app.FindFirstRecordByFilter("airlines", "name = {:name}", dbx.Params{"name": name}); err != nil {
+			return nil
+		}
+	}
+	fields := airline.FieldsData()
+	delete(fields, "until")
+	return fields
 }
 
 func lookupAirport(app Reader, iataCode string) map[string]interface{} {
