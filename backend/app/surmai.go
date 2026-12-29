@@ -212,6 +212,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordAfterDeleteSuccess("invitations").BindFunc(hooks.SettleDeletedInvitation)
 
 	app.OnRecordValidate("users").BindFunc(hooks.CheckAccountEmail)
+	app.OnRecordAuthWithOAuth2Request("users").BindFunc(hooks.UseProviderEmail)
 	app.OnRecordCreate("users").BindFunc(hooks.AssignTravellerProfileOnUserCreate)
 	app.OnRecordCreate("users").BindFunc(hooks.CreateNotificationsForNewUser)
 	app.OnRecordUpdate("users").BindFunc(hooks.AssignTravellerProfileOnUserVerified)

@@ -70,6 +70,15 @@ export const disableUserSignups = () => {
   });
 };
 
+/** Lets an account be made by signing in through SSO, but not with the registration form. */
+export const SSO_SIGNUP_RULE = '@request.context = "oauth2"';
+
+export const enableSsoSignups = () => {
+  return pbAdmin.collections.update('users', {
+    createRule: SSO_SIGNUP_RULE,
+  });
+};
+
 export const enableUserSignups = () => {
   return pbAdmin.collections.update('users', {
     createRule: '',

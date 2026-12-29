@@ -74,6 +74,8 @@ export {
   areSignupsEnabled,
   disableUserSignups,
   enableUserSignups,
+  enableSsoSignups,
+  SSO_SIGNUP_RULE,
   setEmailVerificationRequired,
   disablePasswordAuth,
   enablePasswordAuth,

@@ -67,6 +67,37 @@ export const SignIn = () => {
       });
   };
 
+  const signInWithProvider = ({ name, displayName }: { name: string; displayName: string }) => {
+    setApiError(undefined);
+    startOAuthFlow(name)
+      .then(() => navigate('/'))
+      .catch((err) => {
+        if (err.status === 403) {
+          // Signups are off, and there is no account to sign in to
+          setApiError(
+            t(
+              'sso_no_account',
+              'There is no account for you here yet. Ask an administrator of this server to invite you.'
+            )
+          );
+        } else if (err.response?.data?.email?.code === 'validation_required') {
+          setApiError(
+            t(
+              'sso_email_not_verified',
+              '{{ name }} has not verified your email address, so no account could be created.',
+              {
+                name: displayName,
+              }
+            )
+          );
+        } else {
+          setApiError(
+            t('sso_failed', 'Signing in with {{ name }} did not work. Please try again.', { name: displayName })
+          );
+        }
+      });
+  };
+
   const resendVerification = (email: string) => {
     requestEmailVerification(email)
       .then(() => {
@@ -173,7 +204,12 @@ export const SignIn = () => {
       </Modal>
       <AuthCard title={t('welcome_to_surmai', 'Welcome to Surmai')}>
         {apiError && (
-          <Notification withBorder color="red" title={t('unable_to_sign_in', 'Unable to sign in')} onClose={() => setApiError(undefined)}>
+          <Notification
+            withBorder
+            color="red"
+            title={t('unable_to_sign_in', 'Unable to sign in')}
+            onClose={() => setApiError(undefined)}
+          >
             {apiError}
           </Notification>
         )}
@@ -277,11 +313,7 @@ export const SignIn = () => {
                   fullWidth={true}
                   justify={'flex-start'}
                   leftSection={oauthIcons[oa.name]}
-                  onClick={() => {
-                    startOAuthFlow(oa.name).then(() => {
-                      navigate('/');
-                    });
-                  }}
+                  onClick={() => signInWithProvider(oa)}
                 >
                   {t('sign_in_with', 'Sign In With {{ name }}', { name: oa.displayName })}
                 </Button>

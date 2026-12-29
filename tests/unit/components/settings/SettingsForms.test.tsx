@@ -23,6 +23,8 @@ vi.mock('@src/lib/api', () => ({
   triggerImportBookingsJob: vi.fn(),
   enableUserSignups: vi.fn(),
   disableUserSignups: vi.fn(),
+  enableSsoSignups: vi.fn(),
+  SSO_SIGNUP_RULE: 'sso-only',
 }));
 
 vi.mock('@src/lib/notifications.tsx', () => ({
@@ -40,6 +42,7 @@ const { FlightInfoProviderSettings } = await import('@src/components/settings/Fl
 const { OpenAIEndpointConfiguration } = await import('@src/components/settings/OpenAIEndpointConfiguration.tsx');
 const { ImportBookingsConfiguration } = await import('@src/components/settings/ImportBookingsConfiguration.tsx');
 const { NewUserSignups } = await import('@src/components/settings/NewUserSignups.tsx');
+const { SsoSignups } = await import('@src/components/settings/SsoSignups.tsx');
 const { RequireVerifiedEmail } = await import('@src/components/settings/RequireVerifiedEmail.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 const { PlacesExplorerSettingsCard } = await import('@src/components/settings/PlacesExplorerSettings.tsx');
@@ -429,6 +432,48 @@ describe('New user signups', () => {
     ['the settings are still loading', undefined],
   ])('does not warn when %s', (_, userModel) => {
     show(userModel);
+    expect(warning()).toBeNull();
+  });
+});
+
+describe('Signups through SSO', () => {
+  const warning = () => screen.queryByText(/can create an account/);
+  const show = (createRule: string | null, provider = 'oidc') =>
+    renderSetting(
+      <SsoSignups
+        userModel={{ createRule, oauth2: { enabled: true, providers: [{ name: provider }] } } as never}
+        refetch={vi.fn()}
+      />
+    );
+
+  it('is turned on and off without the registration form', async () => {
+    vi.mocked(api.enableSsoSignups).mockResolvedValue(undefined as never);
+    vi.mocked(api.disableUserSignups).mockResolvedValue(undefined as never);
+
+    const { unmount } = show(null);
+    expect(screen.getByRole('switch')).not.toBeChecked();
+    await userEvent.click(screen.getByRole('switch'));
+    expect(api.enableSsoSignups).toHaveBeenCalledOnce();
+    unmount();
+
+    show('sso-only');
+    expect(screen.getByRole('switch')).toBeChecked();
+    await userEvent.click(screen.getByRole('switch'));
+    expect(api.disableUserSignups).toHaveBeenCalledOnce();
+  });
+
+  it('is on, and cannot be turned off alone, while everyone can sign up', () => {
+    show('');
+    expect(screen.getByRole('switch')).toBeChecked();
+    expect(screen.getByRole('switch')).toBeDisabled();
+  });
+
+  it('warns about a provider where anyone can have an account', () => {
+    const { unmount } = show('sso-only', 'google');
+    expect(warning()).not.toBeNull();
+    unmount();
+
+    show('sso-only', 'oidc');
     expect(warning()).toBeNull();
   });
 });
