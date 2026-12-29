@@ -242,6 +242,7 @@ export {
   addFlightToAirTrail,
   listAirTrailLinks,
   linkAirTrailFlight,
+  unlinkAirTrailFlight,
   checkAirTrailServer,
   type AirTrailServerCheck,
 } from '@src/lib/api/pocketbase/airtrail.ts';

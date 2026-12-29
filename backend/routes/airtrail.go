@@ -5,6 +5,7 @@ import (
 	"backend/cache"
 	"backend/localtime"
 	"backend/settings"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -216,12 +217,11 @@ func surmaiRecord(app core.App, collection, filter string, params dbx.Params) ma
 	return fields
 }
 
-// A link holds for the AirTrail account it was made with: another account, or
-// the same one on another server, is another log.
+// A link holds for the AirTrail account it was made with: another account is
+// another log. The server is left out, so that the links still hold when the
+// administrator changes AirTrail's address.
 func linkedFor(link, account *core.Record) bool {
-	return link != nil && account != nil &&
-		link.GetString("server") == account.GetString("server") &&
-		link.GetString("airtrailUser") == account.GetString("airtrailUser")
+	return link != nil && account != nil && link.GetString("airtrailUser") == account.GetString("airtrailUser")
 }
 
 // linkedFlights maps the flights of the trip the user linked to the AirTrail
@@ -232,9 +232,8 @@ func linkedFlights(app core.App, account *core.Record, tripId string) map[string
 		return linked
 	}
 	records, err := app.FindRecordsByFilter(airTrailFlights,
-		"user = {:user} && server = {:server} && airtrailUser = {:airtrailUser} && transportation.trip = {:trip}", "", 0, 0,
-		dbx.Params{"user": account.GetString("user"), "server": account.GetString("server"),
-			"airtrailUser": account.GetString("airtrailUser"), "trip": tripId})
+		"user = {:user} && airtrailUser = {:airtrailUser} && transportation.trip = {:trip}", "", 0, 0,
+		dbx.Params{"user": account.GetString("user"), "airtrailUser": account.GetString("airtrailUser"), "trip": tripId})
 	if err != nil {
 		return linked
 	}
@@ -269,16 +268,15 @@ func linkFlight(app core.App, account *core.Record, transportationId string, air
 		record.Set("transportation", transportationId)
 	}
 	record.Set("airtrailId", airtrailId)
-	record.Set("server", account.GetString("server"))
 	record.Set("airtrailUser", account.GetString("airtrailUser"))
 	return app.Save(record)
 }
 
-// flightNumber is a flight number without spaces, as LH123.
 // airlineOfNumber is the airline's part of a flight number, such as IB in
 // IB788.
 var airlineOfNumber = regexp.MustCompile(`^([A-Z0-9]{2})\d`)
 
+// flightNumber is a flight number without spaces, as LH123.
 func flightNumber(number string) string {
 	return strings.ToUpper(strings.Join(strings.Fields(number), ""))
 }
@@ -348,6 +346,24 @@ func LinkAirTrailFlight(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{"state": airTrailOk, "airtrailId": payload.AirtrailId})
 }
 
+// UnlinkAirTrailFlight forgets which flight in AirTrail a flight of the trip is,
+// after the wrong one was picked or the flight was rebooked. The flight stays
+// in AirTrail.
+func UnlinkAirTrailFlight(e *core.RequestEvent) error {
+	record := tripFlight(e, e.Request.PathValue("transportationId"))
+	if record == nil {
+		return e.NotFoundError("There is no such flight on this trip.", nil)
+	}
+	unlock := lockFlight(e.Auth.Id, record.Id)
+	defer unlock()
+	if link := linkedFlight(e.App, e.Auth.Id, record.Id); link != nil {
+		if err := e.App.Delete(link); err != nil {
+			return e.InternalServerError("Could not unlink the flight.", nil)
+		}
+	}
+	return e.JSON(http.StatusOK, map[string]any{"state": airTrailOk})
+}
+
 // ListAirTrailFlights suggests the user's AirTrail flights on a day, for the
 // flight form.
 func ListAirTrailFlights(e *core.RequestEvent) error {
@@ -388,9 +404,10 @@ func ListAirTrailFlights(e *core.RequestEvent) error {
 			suggestion.FlightNumber = flightNumber(*flight.FlightNumber)
 		}
 		if flight.From != nil {
-			departure := flight.Departure
+			// The times it was booked for, as a flight in Surmai has them
+			departure := flight.DepartureScheduled
 			if departure == nil {
-				departure = flight.DepartureScheduled
+				departure = flight.Departure
 			}
 			suggestion.DepartureTime = airtrail.Wall(departure, flight.From.Timezone)
 			if flight.From.Iata != "" {
@@ -398,9 +415,9 @@ func ListAirTrailFlights(e *core.RequestEvent) error {
 			}
 		}
 		if flight.To != nil {
-			arrival := flight.Arrival
+			arrival := flight.ArrivalScheduled
 			if arrival == nil {
-				arrival = flight.ArrivalScheduled
+				arrival = flight.Arrival
 			}
 			suggestion.ArrivalTime = airtrail.Wall(arrival, flight.To.Timezone)
 			if flight.To.Iata != "" {
@@ -465,7 +482,9 @@ func AddFlightToAirTrail(e *core.RequestEvent) error {
 		return e.JSON(http.StatusOK, map[string]any{"state": airTrailAlready, "airtrailId": linked.GetInt("airtrailId")})
 	}
 	client := airTrailClient(config, account)
-	ctx := e.Request.Context()
+	// Finished even when the page is closed or the answer is lost, so that a
+	// flight AirTrail took is linked and not added again
+	ctx := context.WithoutCancel(e.Request.Context())
 	failed := func(err error) error {
 		e.App.Logger().Warn("Could not add a flight to AirTrail", "user", e.Auth.Id, "flight", record.Id, "error", err)
 		return e.JSON(http.StatusOK, map[string]any{"state": airTrailState(err)})

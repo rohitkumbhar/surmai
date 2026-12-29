@@ -1,5 +1,4 @@
-import { Button, Group, Paper, Stack, Text } from '@mantine/core';
-import { IconPlaneTilt } from '@tabler/icons-react';
+import { Button, Fieldset, Group, Stack, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -59,28 +58,20 @@ const Suggestions = ({ tripId, transportationId, day: startDay, onPick }: Props)
   }
 
   return (
-    <Paper withBorder p="sm" radius="md" data-testid="airtrail-suggestions">
+    <Fieldset legend={t('airtrail_title', 'AirTrail')} p="sm" radius="md" data-testid="airtrail-suggestions">
       <Stack gap="xs">
-        <Group gap="sm" align="flex-end" wrap="wrap">
-          <Group gap={6} wrap="nowrap" style={{ alignSelf: 'center' }}>
-            <IconPlaneTilt size={16} />
-            <Text size="sm" fw={600}>
-              {t('airtrail_fill_from', 'Fill in from AirTrail')}
-            </Text>
-          </Group>
-          <DatePickerInput
-            size="xs"
-            valueFormat="ll"
-            label={t('airtrail_day', 'Day of the flight')}
-            value={day}
-            onChange={(value) => {
-              setDay(value ? dayjs(value).format('YYYY-MM-DD') : null);
-              setPicked(undefined);
-            }}
-            clearable
-            style={{ minWidth: 160 }}
-          />
-        </Group>
+        <DatePickerInput
+          size="xs"
+          valueFormat="ll"
+          aria-label={t('airtrail_day', 'Day of the flight')}
+          value={day}
+          onChange={(value) => {
+            setDay(value ? dayjs(value).format('YYYY-MM-DD') : null);
+            setPicked(undefined);
+          }}
+          clearable
+          style={{ maxWidth: 200 }}
+        />
         {isFetching && (
           <Text size="xs" c="dimmed">
             {t('airtrail_looking', 'Looking in AirTrail…')}
@@ -117,6 +108,6 @@ const Suggestions = ({ tripId, transportationId, day: startDay, onPick }: Props)
           </Group>
         )}
       </Stack>
-    </Paper>
+    </Fieldset>
   );
 };

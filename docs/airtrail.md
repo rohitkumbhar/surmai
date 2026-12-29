@@ -34,9 +34,10 @@ again, Surmai still knows which of your flights are in it.
 
 ## Filling in a flight
 
-When you add a flight to a trip, the form shows **Fill in from AirTrail** with your flights in AirTrail on the day of the
+When you add a flight to a trip, the form shows an **AirTrail** box with your flights in AirTrail on the day of the
 flight, or the first day of the trip. Pick another day to see other flights. Picking one fills in the flight number,
-the airports, the airline, the times at both airports and your seat.
+the airports, the airline, the scheduled times at both airports and your seat. A flight that left late is filled in
+with the times it was booked for, when AirTrail has them.
 
 Once the flight is saved, it is linked to that flight in AirTrail, as long as it is still the same flight: if the flight
 number or the day was changed after picking it, it is not linked. A flight already on the trip
@@ -45,12 +46,19 @@ is marked **Already on this trip**.
 ## Adding a flight you took
 
 Once a flight has landed (that is, by the landing airport's local time), its card on the trip
-shows **Add to AirTrail**.
+shows **Add to AirTrail**. When a flight data provider shows the flight's live status on the card, the button waits
+until that says it has landed, and does not show for a cancelled flight.
 Pressing it adds the flight to your log, with you as its passenger, and your seat number, when the flight has one, such as
 `17F`. The card then shows **In AirTrail**, with a link to the flight there.
 
 A flight is added once for each person. Everyone on the trip, including travellers with
-read-only access, can add the flight to their own Airtrail log. Currently Surmai sends the planned time of the flight.
+read-only access, can add the flight to their own Airtrail log. Surmai sends the planned times of the flight.
+
+## Unlinking a flight
+
+After picking the wrong flight, or when a flight was rebooked, press **Unlink** next to **In AirTrail** on its card.
+The flight stays in AirTrail; Surmai only forgets which one it is. You can then pick another one in the flight's form,
+or add the flight again.
 
 ## Who sees what
 
@@ -65,7 +73,7 @@ read-only access, can add the flight to their own Airtrail log. Currently Surmai
 ## What Surmai does not see
 
 - **A flight deleted in AirTrail** still shows **In AirTrail** in Surmai, and its link opens nothing. Surmai does not
-  notice, and it does not offer to add the flight again.
+  notice. **Unlink** it to add it again.
 - **A flight changed in AirTrail**, or in Surmai after it was added, is not changed on the other side.
 - **Delays**: when a flight data provider is set up, Surmai shows delays, but still sends the planned times to AirTrail.
 
@@ -80,5 +88,6 @@ read-only access, can add the flight to their own Airtrail log. Currently Surmai
 | AirTrail does not answer                        | Try **Check the connection** in the settings. The server's log has the reason    |
 | AirTrail does not know one of the airports      | Add the airport in AirTrail, or check its code on the flight in Surmai           |
 | AirTrail did not take the flight                | Check the times of the flight in Surmai                                          |
-| The flight is saved, but not linked to AirTrail | Open the flight, and pick it again under **Fill in from AirTrail**               |
+| The flight is saved, but not linked to AirTrail | Open the flight, and pick it again under **AirTrail**                            |
+| Surmai did not hear back from AirTrail          | Look in AirTrail first: the flight may be there. If it is not, try again         |
 | No flights of yours in AirTrail on this day     | Pick another day. AirTrail flights saved with only a month or a year do not show |

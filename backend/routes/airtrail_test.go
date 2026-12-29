@@ -2,12 +2,15 @@ package routes_test
 
 import (
 	"backend/testutil"
+	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 )
@@ -137,6 +140,9 @@ func TestSuggestingAirTrailFlights(t *testing.T) {
 	f.fake.Flights = []map[string]any{testutil.AirTrailFlight(74, "2026-08-08"), testutil.AirTrailFlight(73, "2026-08-06")}
 	// As someone may have typed it in AirTrail
 	f.fake.Flights[1]["flightNumber"] = " lg 9474"
+	// It left and landed late; the form takes the times it was booked for
+	f.fake.Flights[1]["departureScheduled"], f.fake.Flights[1]["arrivalScheduled"] = f.fake.Flights[1]["departure"], f.fake.Flights[1]["arrival"]
+	f.fake.Flights[1]["departure"], f.fake.Flights[1]["arrival"] = "2026-08-06T19:50:00.000+00:00", "2026-08-06T21:20:00.000+00:00"
 
 	answer := f.send(http.MethodGet, path, nil, f.owner)
 	flights, _ := answer["flights"].([]any)
@@ -335,15 +341,80 @@ func TestLinksGoWithTheAccountTheyWereMadeWith(t *testing.T) {
 		t.Errorf("add after connecting again: %v, %d added", answer, len(f.fake.Added))
 	}
 
-	// Another AirTrail server: the flight is not in that log
-	other := testutil.NewFakeAirTrail(t)
-	writeSetting(t, f.app, "airtrail", map[string]any{"url": other.URL})
+	// AirTrail at a new address: the same account, so the same log
+	moved := testutil.NewFakeAirTrail(t)
+	writeSetting(t, f.app, "airtrail", map[string]any{"url": moved.URL})
 	f.connect(testutil.AirTrailKey)
-	if links := f.links(f.owner); len(links) != 0 {
-		t.Errorf("links from the other server: %v", links)
+	if links := f.links(f.owner); links[f.flight.Id] != float64(101) {
+		t.Errorf("links after AirTrail moved: %v", links)
 	}
-	if answer := f.send(http.MethodPost, path, body, f.owner); answer["state"] != "ok" || len(other.Added) != 1 {
-		t.Errorf("add on the new server: %v", answer)
+	if answer := f.send(http.MethodPost, path, body, f.owner); answer["state"] != "already" || len(moved.Added) != 0 {
+		t.Errorf("add after AirTrail moved: %v, %d added", answer, len(moved.Added))
+	}
+
+	// Another account is another log
+	link, err := f.app.FindFirstRecordByFilter("airtrail_flights", "user = {:user}", dbx.Params{"user": f.owner.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link.Set("airtrailUser", "someone-else")
+	if err := f.app.Save(link); err != nil {
+		t.Fatal(err)
+	}
+	if links := f.links(f.owner); len(links) != 0 {
+		t.Errorf("links of another account: %v", links)
+	}
+	if answer := f.send(http.MethodPost, path, body, f.owner); answer["state"] != "ok" || len(moved.Added) != 1 {
+		t.Errorf("add for another account: %v", answer)
+	}
+}
+
+func TestUnlinkingAFlight(t *testing.T) {
+	f := newAirTrailFixture(t)
+	f.connect(testutil.AirTrailKey)
+	f.connectAs(testutil.AirTrailKey, f.traveller)
+	link := map[string]any{"transportationId": f.flight.Id, "airtrailId": 73}
+	f.send(http.MethodPost, "/api/surmai/trip/"+f.trip.Id+"/airtrail/links", link, f.owner)
+	f.send(http.MethodPost, "/api/surmai/trip/"+f.trip.Id+"/airtrail/links", link, f.traveller)
+	path := "/api/surmai/trip/" + f.trip.Id + "/airtrail/links/" + f.flight.Id
+
+	if recorder := f.client.Request(http.MethodDelete, path, "", f.stranger); recorder.Code != http.StatusForbidden && recorder.Code != http.StatusNotFound {
+		t.Errorf("someone without the trip: %d", recorder.Code)
+	}
+	other := testutil.CreateTrip(t, f.app, f.stranger, nil)
+	if recorder := f.client.Request(http.MethodDelete, "/api/surmai/trip/"+other.Id+"/airtrail/links/"+f.flight.Id, "", f.stranger); recorder.Code != http.StatusNotFound {
+		t.Errorf("a flight of another trip: %d", recorder.Code)
+	}
+	if answer := f.send(http.MethodDelete, path, nil, f.traveller); answer["state"] != "ok" {
+		t.Fatalf("unlink: %v", answer)
+	}
+	if links := f.links(f.traveller); len(links) != 0 {
+		t.Errorf("still linked: %v", links)
+	}
+	if links := f.links(f.owner); links[f.flight.Id] != float64(73) {
+		t.Errorf("the owner's link went too: %v", links)
+	}
+	// It can be added once more
+	if answer := f.send(http.MethodPost, "/api/surmai/trip/"+f.trip.Id+"/airtrail/flights", map[string]string{"transportationId": f.flight.Id}, f.traveller); answer["state"] != "ok" {
+		t.Errorf("add after unlinking: %v", answer)
+	}
+}
+
+func TestAFlightIsLinkedWhenThePageIsClosedWhileAdding(t *testing.T) {
+	f := newAirTrailFixture(t)
+	f.connect(testutil.AirTrailKey)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	request := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/surmai/trip/"+f.trip.Id+"/airtrail/flights",
+		strings.NewReader(`{"transportationId":"`+f.flight.Id+`"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", testutil.AuthToken(t, f.owner))
+	f.client.Serve(request)
+	if len(f.fake.Added) != 1 {
+		t.Fatalf("added %d times", len(f.fake.Added))
+	}
+	if links := f.links(f.owner); links[f.flight.Id] != float64(101) {
+		t.Errorf("links = %v", links)
 	}
 }
 

@@ -45,6 +45,12 @@ export const linkAirTrailFlight = (tripId: string, transportationId: string, air
     sendJson('POST', { transportationId, airtrailId })
   );
 
+/** Forgets which flight in AirTrail a flight of the trip is. It stays in AirTrail. */
+export const unlinkAirTrailFlight = (tripId: string, transportationId: string) =>
+  pb.send<{ state: AirTrailState }>(`/api/surmai/trip/${tripId}/airtrail/links/${transportationId}`, {
+    method: 'DELETE',
+  });
+
 /** Asks a server for its version, for an administrator. */
 export const checkAirTrailServer = (server: { url: string; internalUrl: string }) =>
   pbAdmin.send<AirTrailServerCheck>('/api/surmai/settings/airtrail/check', sendJson('POST', server));

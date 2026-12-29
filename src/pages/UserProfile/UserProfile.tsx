@@ -1,7 +1,15 @@
 import { Card, Stack } from '@mantine/core';
-import { IconBell, IconEPassport, IconInfoCircle, IconKey, IconPlaneTilt, IconPlugConnected } from '@tabler/icons-react';
+import {
+  IconBell,
+  IconEPassport,
+  IconInfoCircle,
+  IconKey,
+  IconPlaneTilt,
+  IconPlugConnected,
+} from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { ChangePasswordForm } from '@src/components/account/ChangePasswordForm.tsx';
 import { McpTokens } from '@src/components/account/McpTokens.tsx';
 import { ShortcutsSetting } from '@src/components/account/ShortcutsSetting.tsx';
@@ -67,7 +75,8 @@ const profileSections: PageSection[] = [
     id: 'notifications',
     icon: IconBell,
     label: (t) => t('notifications', 'Notifications'),
-    description: (t) => t('notifications_section_about', 'Invitations, flight changes, imported bookings and announcements'),
+    description: (t) =>
+      t('notifications_section_about', 'Invitations, flight changes, imported bookings and announcements'),
     component: () => (
       <Stack>
         <PushSettings />
@@ -103,7 +112,10 @@ const profileSections: PageSection[] = [
 
 export const UserProfile = () => {
   const { t } = useTranslation();
+  const { airtrailEnabled } = useSurmaiContext();
   usePageTitle(t('user_profile', 'User Profile'));
 
-  return <SectionedPage title={t('user_profile', 'User Profile')} sections={profileSections} />;
+  // Nothing about AirTrail shows until an administrator turns it on
+  const sections = airtrailEnabled ? profileSections : profileSections.filter((section) => section.id !== 'airtrail');
+  return <SectionedPage title={t('user_profile', 'User Profile')} sections={sections} />;
 };

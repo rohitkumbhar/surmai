@@ -17,6 +17,8 @@ vi.mock('@src/lib/api', () => ({
   addFlightToAirTrail: vi.fn(),
   listAirTrailLinks: vi.fn(),
   linkAirTrailFlight: vi.fn(),
+  unlinkAirTrailFlight: vi.fn(),
+  getFlightStatus: vi.fn(),
   saveTransportation: vi.fn(),
   searchAirports: vi.fn(),
   searchAirlines: vi.fn(),
@@ -226,6 +228,49 @@ describe('adding a flight to AirTrail', () => {
     expect(screen.queryByRole('button', { name: 'Add to AirTrail' })).toBeNull();
   });
 
+  it('offers nothing while the live status says it has not landed', async () => {
+    // Booked to land an hour ago, today, so its live status is asked for
+    const due = dayjs().subtract(1, 'hour').format('YYYY-MM-DD HH:mm:ss') + '.000Z';
+    const flight = { ...flightOn(due, { flightNumber: 'LG9474' }), type: 'flight' } as Transportation;
+    vi.mocked(api.getFlightStatus).mockResolvedValue({ status: 'departed' } as never);
+    const { unmount } = render_(<AirTrailFlightLine tripId="trip-1" transportation={flight} />);
+    await waitFor(() => expect(api.getFlightStatus).toHaveBeenCalledWith('tr-1'));
+    await waitFor(() => expect(api.listAirTrailLinks).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Add to AirTrail' })).toBeNull();
+    unmount();
+
+    vi.mocked(api.getFlightStatus).mockResolvedValue({ status: 'cancelled' } as never);
+    const cancelled = render_(<AirTrailFlightLine tripId="trip-1" transportation={flight} />);
+    await waitFor(() => expect(api.getFlightStatus).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: 'Add to AirTrail' })).toBeNull();
+    cancelled.unmount();
+
+    vi.mocked(api.getFlightStatus).mockResolvedValue({ status: 'landed' } as never);
+    render_(<AirTrailFlightLine tripId="trip-1" transportation={flight} />);
+    expect(await screen.findByRole('button', { name: 'Add to AirTrail' })).toBeDefined();
+  });
+
+  it('asks to check AirTrail when the answer was lost', async () => {
+    vi.mocked(api.addFlightToAirTrail).mockRejectedValue(new Error('Failed to fetch'));
+    render_(<AirTrailFlightLine tripId="trip-1" transportation={flightOn('2026-01-06 22:35:00.000Z')} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to AirTrail' }));
+    expect(notifications.showErrorNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/Check whether the flight is in AirTrail/) })
+    );
+  });
+
+  it('unlinks a flight, which can then be added again', async () => {
+    vi.mocked(api.listAirTrailLinks).mockResolvedValue({ links: { 'tr-1': 101 } });
+    vi.mocked(api.unlinkAirTrailFlight).mockResolvedValue({ state: 'ok' });
+    render_(<AirTrailFlightLine tripId="trip-1" transportation={flightOn('2026-01-06 22:35:00.000Z')} />);
+    const unlink = await screen.findByRole('button', { name: 'Unlink' });
+    vi.mocked(api.listAirTrailLinks).mockResolvedValue({ links: {} });
+    await userEvent.click(unlink);
+    expect(api.unlinkAirTrailFlight).toHaveBeenCalledWith('trip-1', 'tr-1');
+    expect(await screen.findByRole('button', { name: 'Add to AirTrail' })).toBeDefined();
+    expect(screen.queryByText('In AirTrail')).toBeNull();
+  });
+
   it('says when the person has the flight in AirTrail already', async () => {
     vi.mocked(api.listAirTrailLinks).mockResolvedValue({ links: { 'tr-1': 101 } });
     render_(<AirTrailFlightLine tripId="trip-1" transportation={flightOn('2026-01-06 22:35:00.000Z')} />);
@@ -243,8 +288,7 @@ describe('the AirTrail account', () => {
     vi.mocked(api.connectAirTrail).mockResolvedValue({ enabled: true, connected: true, name: 'Nikolaus', state: 'ok' });
     render_(<AirTrailAccount />);
 
-    await userEvent.hover(screen.getByLabelText('How AirTrail is used'));
-    expect(await screen.findByText(/Flights are not synced automatically/)).toBeDefined();
+    expect(screen.getByText(/Flights are not synced automatically/)).toBeDefined();
 
     await userEvent.type(await screen.findByLabelText('API key'), 'at_live_key');
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));

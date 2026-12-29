@@ -1,5 +1,5 @@
-import { Anchor, Button, Group, PasswordInput, Stack, Text, Title, Tooltip } from '@mantine/core';
-import { IconInfoCircle, IconPlaneTilt } from '@tabler/icons-react';
+import { Anchor, Button, Group, PasswordInput, Stack, Text, Title } from '@mantine/core';
+import { IconPlaneTilt } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import { showErrorNotification, showSaveSuccessNotification } from '@src/lib/not
 /** The user's own AirTrail account: connecting it with an API key, and letting it go. */
 export const AirTrailAccount = () => {
   const { t } = useTranslation();
-  const { airtrailEnabled, offline } = useSurmaiContext();
+  const { offline } = useSurmaiContext();
   const { status } = useAirTrail();
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
@@ -22,36 +22,19 @@ export const AirTrailAccount = () => {
   const title = t('airtrail_title', 'AirTrail');
 
   const header = (
-    <Group gap={6} wrap="nowrap">
-      <IconPlaneTilt size={18} />
-      <Title order={4}>{title}</Title>
-      <Tooltip
-        multiline
-        w={300}
-        withArrow
-        label={t(
+    <>
+      <Group gap={6} wrap="nowrap">
+        <IconPlaneTilt size={18} />
+        <Title order={4}>{title}</Title>
+      </Group>
+      <Text size="sm">
+        {t(
           'airtrail_manual_only',
           'Flights are not synced automatically. Surmai adds a flight to AirTrail only when you press "Add to AirTrail" on it, once it has landed.'
         )}
-      >
-        <IconInfoCircle size={16} aria-label={t('airtrail_how_it_works', 'How AirTrail is used')} />
-      </Tooltip>
-    </Group>
+      </Text>
+    </>
   );
-
-  if (!airtrailEnabled) {
-    return (
-      <Stack gap="xs">
-        {header}
-        <Text size="sm" c="dimmed">
-          {t(
-            'airtrail_not_set_up',
-            'AirTrail is not set up on this server. An administrator can turn it on in the site settings.'
-          )}
-        </Text>
-      </Stack>
-    );
-  }
 
   const connect = async () => {
     setBusy(true);

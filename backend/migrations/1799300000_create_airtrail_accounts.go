@@ -67,7 +67,6 @@ func init() {
 			},
 			&core.NumberField{Name: "airtrailId", Required: true, OnlyInt: true, Min: types.Pointer(1.0)},
 			// The account it is in, since another account is another log
-			&core.TextField{Name: "server", Max: 300},
 			&core.TextField{Name: "airtrailUser", Max: 100},
 			&core.AutodateField{Name: "created", OnCreate: true},
 		)

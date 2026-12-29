@@ -121,6 +121,8 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.GET("/airtrail/links", R.ListAirTrailLinks)
 		tripRoutes.POST("/airtrail/links", R.LinkAirTrailFlight).
 			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
+		tripRoutes.DELETE("/airtrail/links/{transportationId}", R.UnlinkAirTrailFlight).
+			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 
 		// MCP server, for connecting an AI assistant to the user's trips. It
 		// authenticates with personal access tokens rather than sessions, and
