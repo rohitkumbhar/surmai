@@ -1,0 +1,68 @@
+name: Gazetteer Image Build
+# Only what is in its folder goes into the image
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "gazetteer/**", ".github/workflows/gazetteer-build.yaml" ]
+  pull_request:
+    branches: [ "main" ]
+    paths: [ "gazetteer/**", ".github/workflows/gazetteer-build.yaml" ]
+
+# As in docker-build.yaml: a pull request only builds the image
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # A fork cannot publish the image, so its own runs are skipped
+    if: github.repository == 'rohitkumbhar/surmai'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+    - name: Docker Meta
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ghcr.io/rohitkumbhar/surmai-gazetteer
+        # No version tags: Gazetteer does not wait for a release of Surmai
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=raw,value=latest,enable={{is_default_branch}}
+        # The rest is taken from the repository, whose title and description are
+        # those of Surmai
+        labels: |
+          org.opencontainers.image.title=Gazetteer
+          org.opencontainers.image.description=Makes small files of points of interest out of OpenStreetMap, for Surmai's destination explorer
+        annotations: |
+          org.opencontainers.image.title=Gazetteer
+          org.opencontainers.image.description=Makes small files of points of interest out of OpenStreetMap, for Surmai's destination explorer
+      env:
+        # For an image of several platforms, the registry reads the index
+        DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+    - name: Login to the Container registry
+      if: github.event_name != 'pull_request'
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GHCR_PACKAGE_PAT }}
+    # The last stage installs packages, which for arm64 needs emulation
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@v3
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v6
+      with:
+        context: ./gazetteer
+        platforms: linux/amd64,linux/arm64
+        push: ${{ github.event_name != 'pull_request' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        annotations: ${{ steps.meta.outputs.annotations }}
