@@ -46,15 +46,17 @@ func GetFlightRoute(e *core.RequestEvent, finder tzf.F) error {
 var airlineDesignator = regexp.MustCompile(`^([A-Z0-9]{2})\s*\d`)
 
 // knownAirline is the airline of a flight as Surmai has it, with its id, name
-// and code, as if it was picked in the form: found by the code the
-// provider gives, else by the flight number. Providers give at most a name, so
-// without it the airline would be kept as text that matches nothing. An
-// airline Surmai does not have stays as the provider gives it.
+// and code, as if it was picked in the form: found by the flight number, which
+// is the airline on the ticket, else by the code the provider gives, which is
+// the airline that flies the plane. Providers give at most a name, so without
+// it the airline would be kept as text that matches nothing. An airline Surmai
+// does not have stays as the provider gives it.
 func knownAirline(app core.App, airline types.Airline, flightNumber string) types.Airline {
-	codes := []string{strings.ToUpper(strings.TrimSpace(airline.Code))}
+	var codes []string
 	if found := airlineDesignator.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(flightNumber))); found != nil {
 		codes = append(codes, found[1])
 	}
+	codes = append(codes, strings.ToUpper(strings.TrimSpace(airline.Code)))
 	for _, code := range codes {
 		if code == "" {
 			continue

@@ -126,26 +126,34 @@ func TestFlightRouteLookupRequiresSigningIn(t *testing.T) {
 }
 
 func TestFlightRouteLookupFindsTheAirline(t *testing.T) {
+	// A flight flown by a regional partner, as FlightAware gives it
+	flightAware := func(ident, operator string) string {
+		return `{"num_pages": 1, "flights": [{"ident": "` + ident + `", "operator": "QXE", "operator_iata": "` + operator + `",
+		  "origin": {"code_iata": "SEA", "name": "Seattle-Tacoma Intl", "timezone": "America/Los_Angeles"},
+		  "destination": {"code_iata": "PDX", "name": "Portland Intl", "timezone": "America/Los_Angeles"}}]}`
+	}
 	cases := []struct {
-		name, flightNumber, airline, want string
+		name, provider, flightNumber, answer, want string
 	}{
-		{"by the code the provider gives", "AA100", `{"name": "American Airlines", "iata": "AA"}`, `"name":"American Airlines","code":"AA"`},
-		{"by the flight number", "IB788", `{"name": "IBE"}`, `"name":"Iberia Airlines","code":"IB"`},
-		{"not at all", "ZZ1", `{"name": "Unknown Air"}`, `"name":"Unknown Air","code":""`},
+		{"by the code the provider gives", "adsbdb", "AAL100", strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, `{"name": "American Airlines", "iata": "AA"}`, 1), `"name":"American Airlines","code":"AA"`},
+		{"by the flight number", "adsbdb", "IB788", strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, `{"name": "IBE"}`, 1), `"name":"Iberia Airlines","code":"IB"`},
+		{"by the flight number before the operator", "flightaware", "AS2101", flightAware("ASA2101", "QX"), `"name":"Alaska Airlines","code":"AS"`},
+		{"by the operator without an IATA flight number", "flightaware", "ASA2101", flightAware("ASA2101", "QX"), `"name":"Horizon Air","code":"QX"`},
+		{"not at all", "adsbdb", "ZZ1", strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, `{"name": "Unknown Air"}`, 1), `"name":"Unknown Air","code":""`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			app := testutil.NewApp(t)
 			user := testutil.CreateUser(t, app, "user@example.com")
-			for _, code := range []string{"AA", "IB"} {
-				name := map[string]string{"AA": "American Airlines", "IB": "Iberia Airlines"}[code]
+			names := map[string]string{"AA": "American Airlines", "IB": "Iberia Airlines", "AS": "Alaska Airlines", "QX": "Horizon Air"}
+			for code, name := range names {
 				testutil.CreateRecord(t, app, "airlines", map[string]any{"name": name, "code": code})
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				_, _ = w.Write([]byte(strings.Replace(adsbdbRoute, `{"name":"American Airlines"}`, c.airline, 1)))
+				_, _ = w.Write([]byte(c.answer))
 			}))
 			defer server.Close()
-			setFlightProvider(t, app, "adsbdb", server.URL)
+			setFlightProvider(t, app, c.provider, server.URL)
 
 			body := testutil.Body(t, testutil.NewClient(t, app).Request(http.MethodGet, "/api/surmai/flight-route/"+c.flightNumber, "", user))
 			if !strings.Contains(body, c.want) {
