@@ -78,6 +78,7 @@ const examples = [
   notice('bookings_unsaved', { count: 2 }),
   notice('import_failed'),
   notice('import_empty'),
+  notice('datasets_failed'),
   notice('announcement'),
   notice('flight_delayed', { ...flight, parts: ['leaves_late', 'gate', 'terminal'] }),
   notice('flight_on_time', { ...flight, parts: ['leaves', 'gate'] }),

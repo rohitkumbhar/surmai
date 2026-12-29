@@ -27,6 +27,7 @@ const (
 	BookingsUnsaved    = "bookings_unsaved"
 	ImportFailed       = "import_failed"
 	ImportEmpty        = "import_empty"
+	DatasetsFailed     = "datasets_failed"
 
 	FlightDelayed         = "flight_delayed"
 	FlightOnTime          = "flight_on_time"
@@ -57,6 +58,7 @@ var groups = map[string]string{
 	BookingsUnsaved:    GroupImports,
 	ImportFailed:       GroupImports,
 	ImportEmpty:        GroupImports,
+	DatasetsFailed:     GroupAnnouncements,
 
 	FlightDelayed:         GroupFlights,
 	FlightOnTime:          GroupFlights,
@@ -105,6 +107,20 @@ type Notice struct {
 func Tell(app core.App, userId string, notice Notice) {
 	if err := save(app, userId, notice); err != nil {
 		app.Logger().Error("Could not save a notification", "user", userId, "kind", notice.Kind, "error", err)
+	}
+}
+
+// TellAdministrators saves a notice for the user accounts of the administrators,
+// which have the same email.
+func TellAdministrators(app core.App, notice Notice) {
+	administrators, err := app.FindAllRecords(core.CollectionNameSuperusers)
+	if err != nil {
+		app.Logger().Error("Could not find the administrators", "kind", notice.Kind, "error", err)
+	}
+	for _, administrator := range administrators {
+		if user, err := app.FindAuthRecordByEmail("users", administrator.Email()); err == nil {
+			Tell(app, user.Id, notice)
+		}
 	}
 }
 

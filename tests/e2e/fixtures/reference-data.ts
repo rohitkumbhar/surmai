@@ -93,13 +93,10 @@ export const airlines = [
  */
 export async function seedReferenceData(api: SurmaiApi) {
   const seed = async (collection: string, rows: Record<string, unknown>[], key: string) => {
-    const existing = await api.listRecords(collection);
-    const seen = new Set(existing.items.map((item) => item[key] as string));
-
+    // A backend kept from an earlier run has updated these to the full lists
     for (const row of rows) {
-      if (!seen.has(row[key] as string)) {
-        await api.createRecord(collection, row);
-      }
+      const { totalItems } = await api.listRecords(collection, { perPage: '1', filter: `${key}="${row[key]}"` });
+      if (totalItems === 0) await api.createRecord(collection, row);
     }
   };
 

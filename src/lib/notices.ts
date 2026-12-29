@@ -89,6 +89,14 @@ export const noticeText = (t: TFunction, notice: Notification, timeFormat = 'LT'
         title: t('notice_import_empty', 'No booking found in your email'),
         text: t('notice_import_empty_text', 'Nothing was added to your trips.'),
       };
+    case 'datasets_failed':
+      return {
+        title: t('notice_datasets_failed', 'A list could not be updated'),
+        text: t(
+          'notice_datasets_failed_text',
+          'Searches use the places, airports and airlines from before. Surmai tries again when it restarts.'
+        ),
+      };
     case 'flight_delayed':
       return { title: t('notice_flight_delayed', '{{flight}} is delayed', values), text: flightParts(t, values) };
     case 'flight_on_time':
