@@ -25,6 +25,7 @@ func SiteSettings(e *core.RequestEvent, demoMode bool, version types.VersionInfo
 		"placesExplorerHidden":      explorer.HiddenCategories,
 		"pushNotificationsEnabled":  settings.FetchPushSettings(e.App).Enabled,
 		"photosEnabled":             settings.FetchImmich(e.App).Enabled(),
+		"airtrailEnabled":           settings.FetchAirTrail(e.App).Enabled(),
 	}
 	return e.JSON(http.StatusOK, data)
 

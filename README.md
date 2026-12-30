@@ -34,7 +34,7 @@ built around three goals:
 - **Travel Board:** look back at where you have been
 - **Languages:** use Surmai in several languages, translated by the community
 
-Four more features are optional, and off until an administrator sets them up:
+Six more features are optional, and off until an administrator sets them up:
 
 - **[Destination explorer](docs/explorer.md):** find sights, parks and restaurants around a destination on a map, and add
   them to the trip
@@ -44,6 +44,8 @@ Four more features are optional, and off until an administrator sets them up:
   invitations, imported bookings and announcements while Surmai is closed
 - **[Trip photos](docs/photos.md):** see the photos of a trip on the days they were taken, from an album on your
   [Immich](https://immich.app) server
+- **[AirTrail](docs/airtrail.md):** fill in a flight from your log on your [AirTrail](https://github.com/johanohly/AirTrail)
+  server, and add it there once you have flown it
 - **[AI assistants](docs/MCP.md):** let an assistant such as Claude read your trips through a built-in MCP server
 
 ## Screenshots
