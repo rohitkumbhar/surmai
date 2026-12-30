@@ -2,6 +2,8 @@ import dayjs from 'dayjs';
 
 import { arrivalZone, departureZone } from '@src/lib/bookingZones.ts';
 import { countryCodeFor } from '@src/lib/countries.ts';
+import { cruiseOf } from '@src/lib/cruise.ts';
+import { fromStored } from '@src/lib/localTime.ts';
 import { countNights, travelMinutes } from '@src/lib/time.ts';
 import { tripDays } from '@src/lib/tripPhase.ts';
 
@@ -122,10 +124,10 @@ const dayOf = (time: string | undefined) => (time ? dayjs(time).format('YYYY-MM-
 
 /**
  * How many days of a trip were spent in each of its countries. A day counts for
- * a country when a stay, an activity or either end of a journey is there, so a
- * travel day counts for both. Days with nothing on them count when the days
- * before and after are in the same country, and for none otherwise. All the
- * days of a trip to one country are spent there.
+ * a country when a stay, an activity, a cruise's port or either end of a journey
+ * is there, so a travel day counts for both. Days with nothing on them count
+ * when the days before and after are in the same country, and for none otherwise
+ * or on a cruise. All the days of a trip to one country are spent there.
  */
 const daysPerCountry = (trip: Trip, countries: Set<string>, bookings: Bookings) => {
   const days = tripDays(trip).map((day) => ({ day: day.format('YYYY-MM-DD'), in: new Set<string>() }));
@@ -136,7 +138,7 @@ const daysPerCountry = (trip: Trip, countries: Set<string>, bookings: Bookings) 
   const wasIn = (place: { countryName?: string; countryCode?: string } | undefined, from: string, to = from) => {
     // Airports have the code of their country instead of its name
     const key = countryKey(place?.countryName) || place?.countryCode;
-    if (!key || !countries.has(key)) return;
+    if (!key || !from || !countries.has(key)) return;
     days.filter(({ day }) => day >= from && day <= to).forEach((entry) => entry.in.add(key));
   };
   const ofTrip = <T extends { trip: string }>(entries: T[] = []) => entries.filter((entry) => entry.trip === trip.id);
@@ -144,9 +146,17 @@ const daysPerCountry = (trip: Trip, countries: Set<string>, bookings: Bookings) 
     wasIn(metadata?.place, dayOf(startDate), dayOf(endDate))
   );
   ofTrip(bookings.activities).forEach(({ metadata, startDate }) => wasIn(metadata?.place, dayOf(startDate)));
-  ofTrip(bookings.transportations).forEach(({ metadata, departureTime, arrivalTime }) => {
-    wasIn(metadata?.origin, dayOf(departureTime));
-    wasIn(metadata?.destination, dayOf(arrivalTime));
+  const onCruise = new Set<string>();
+  ofTrip(bookings.transportations).forEach((entry) => {
+    const [from, to] = [dayOf(entry.departureTime), dayOf(entry.arrivalTime)];
+    wasIn(entry.metadata?.origin, from);
+    wasIn(entry.metadata?.destination, to);
+    const cruise = cruiseOf(entry);
+    if (!cruise) return;
+    days.filter(({ day }) => day > from && day < to).forEach(({ day }) => onCruise.add(day));
+    cruise.portCalls.forEach(({ place, arrival, allAboard }) =>
+      wasIn(place, dayOf(fromStored(arrival)), dayOf(fromStored(allAboard || arrival)))
+    );
   });
 
   let last = -1;
@@ -154,7 +164,8 @@ const daysPerCountry = (trip: Trip, countries: Set<string>, bookings: Bookings) 
     if (entry.in.size === 0) return;
     const before = days[last]?.in;
     const same = [...entry.in].filter((key) => before?.has(key));
-    days.slice(last + 1, index).forEach((gap) => same.forEach((key) => gap.in.add(key)));
+    const gaps = days.slice(last + 1, index).filter(({ day }) => !onCruise.has(day));
+    gaps.forEach((gap) => same.forEach((key) => gap.in.add(key)));
     last = index;
   });
   return new Map([...countries].map((key) => [key, days.filter((entry) => entry.in.has(key)).length]));

@@ -137,6 +137,37 @@ describe('countriesOf', () => {
       });
     });
 
+    it('counts the days a cruise is in port, and none at sea', () => {
+      const miami = { id: 'm', name: 'Miami', countryName: 'United States' };
+      const nassau = { id: 'n', name: 'Nassau', countryName: 'The Bahamas' };
+      const cozumel = { id: 'c', name: 'Cozumel', countryName: 'Mexico' };
+      const cruise = (portCalls: unknown[]) => {
+        const { metadata, ...entry } = train(miami, miami, 1, 8);
+        return { ...entry, type: 'cruise', metadata: { ...metadata, portCalls } } as Transportation;
+      };
+      const daysOf = (portCalls: unknown[]) =>
+        countriesOf([trip('a', '2026-06-01', '2026-06-08', [miami, nassau, cozumel])], {
+          transportations: [cruise(portCalls)],
+        }).map(({ name, days }) => [name, days]);
+
+      const ports = [
+        { place: nassau, arrival: `${day(2, '08:00:00')}.000Z`, allAboard: `${day(2, '23:30:00')}.000Z` },
+        // Two nights in port
+        { place: cozumel, arrival: `${day(4, '10:00:00')}.000Z`, allAboard: `${day(6, '16:00:00')}.000Z` },
+      ];
+      expect(daysOf(ports)).toEqual([
+        ['Mexico', 3],
+        ['United States', 2],
+        ['The Bahamas', 1],
+      ]);
+      // Without its ports, nobody knows where the ship was
+      expect(daysOf([])).toEqual([
+        ['United States', 2],
+        ['Mexico', 0],
+        ['The Bahamas', 0],
+      ]);
+    });
+
     it('counts no days when nothing says where they were spent, and still counts the trip', () => {
       const elsewhere = { lodgings: [stay(paris, 1, 8, 'another trip'), stay(undefined, 1, 8), stay(kyoto, 1, 8)] };
       for (const bookings of [undefined, elsewhere]) {
