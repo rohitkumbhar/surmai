@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,8 +22,8 @@ vi.mock('@src/lib/api', () => ({
   sendTestPrompt: vi.fn(),
   testImapConnectivity: vi.fn(),
   triggerImportBookingsJob: vi.fn(),
-  enableUserSignups: vi.fn(),
-  disableUserSignups: vi.fn(),
+  setWhoCanSignUp: vi.fn(),
+  whoCanSignUp: ({ who }: { who: string }) => who,
 }));
 
 vi.mock('@src/lib/notifications.tsx', () => ({
@@ -39,7 +40,7 @@ const notifications = await import('@src/lib/notifications.tsx');
 const { FlightInfoProviderSettings } = await import('@src/components/settings/FlightInfoProviderSettings.tsx');
 const { OpenAIEndpointConfiguration } = await import('@src/components/settings/OpenAIEndpointConfiguration.tsx');
 const { ImportBookingsConfiguration } = await import('@src/components/settings/ImportBookingsConfiguration.tsx');
-const { NewUserSignups } = await import('@src/components/settings/NewUserSignups.tsx');
+const { SignupSettings } = await import('@src/components/settings/SignupSettings.tsx');
 const { RequireVerifiedEmail } = await import('@src/components/settings/RequireVerifiedEmail.tsx');
 const { MapTilesSettingsCard } = await import('@src/components/settings/MapSettings.tsx');
 const { PlacesExplorerSettingsCard } = await import('@src/components/settings/PlacesExplorerSettings.tsx');
@@ -51,7 +52,9 @@ const renderSetting = (ui: ReactElement) =>
   render(
     <MantineProvider>
       <QueryClientProvider client={createTestQueryClient()}>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <ModalsProvider>
+          <MemoryRouter>{ui}</MemoryRouter>
+        </ModalsProvider>
       </QueryClientProvider>
     </MantineProvider>
   );
@@ -394,41 +397,137 @@ describe('Destination explorer settings', () => {
 });
 
 describe('Require verified email', () => {
-  const reason = 'Set up email below to use this.';
-  const show = (smtp: object) => {
+  const needsMail = () => screen.queryByRole('link', { name: 'Set up the mail server' });
+  const show = (smtp: object, userModel: object = {}) => {
     vi.mocked(api.getSmtpSettings).mockResolvedValue(smtp as never);
-    renderSetting(<RequireVerifiedEmail userModel={{ authRule: '' } as never} refetch={vi.fn()} />);
+    renderSetting(<RequireVerifiedEmail userModel={{ authRule: '', ...userModel } as never} refetch={vi.fn()} />);
   };
 
   it('says why it cannot be turned on without a mail server', async () => {
     show({ enabled: false });
-    expect(await screen.findByText(reason)).toBeInTheDocument();
+    await waitFor(() => expect(needsMail()).toHaveAttribute('href', '/settings#mail-server'));
     expect(screen.getByRole('switch')).toBeDisabled();
+    expect(screen.queryByText(/The mail server is off/)).toBeNull();
   });
 
   it('can be turned on with one', async () => {
     show({ enabled: true });
     await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
-    expect(screen.queryByText(reason)).toBeNull();
+    expect(needsMail()).toBeNull();
+  });
+
+  it('warns when it is on and the mail server has been turned off since', async () => {
+    show({ enabled: false }, { authRule: 'verified = true' });
+    expect(await screen.findByText(/The mail server is off/)).toBeInTheDocument();
+    expect(screen.getByRole('switch')).toBeEnabled();
+  });
+
+  it.each(['oidc', 'everyone'])('says that the provider verifies addresses when %s can sign up', async (who) => {
+    show({ enabled: true }, { who });
+    expect(await screen.findByText(/the provider has to verify the email address/)).toBeInTheDocument();
   });
 });
 
-describe('New user signups', () => {
-  const warning = () => screen.queryByText(/Anyone can sign up with someone else/);
-  const show = (userModel?: object) =>
-    renderSetting(<NewUserSignups userModel={userModel as never} refetch={vi.fn()} />);
+describe('How people sign up and sign in', () => {
+  const provider = (name = 'oidc', enabled = true) => ({ enabled, providers: [{ name }] });
+  const choice = (name: string) => screen.getByRole('radio', { name });
+  const show = (userModel?: { who: string }, passwordLogin = userModel?.who !== 'oidc') =>
+    renderSetting(
+      <SignupSettings
+        userModel={userModel && ({ passwordAuth: { enabled: passwordLogin }, ...userModel } as never)}
+        refetch={vi.fn()}
+      />
+    );
 
-  it('warns while signups are on and addresses are not verified', () => {
-    show({ createRule: '', authRule: '' });
-    expect(warning()).not.toBeNull();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.setWhoCanSignUp).mockResolvedValue(undefined as never);
   });
 
   it.each([
-    ['verified email is required', { createRule: '', authRule: 'verified = true' }],
-    ['signups are off', { createRule: null, authRule: '' }],
-    ['the settings are still loading', undefined],
-  ])('does not warn when %s', (_, userModel) => {
-    show(userModel);
+    ['Sign-up form only', 'public'],
+    ['Sign-up form or OIDC', 'everyone'],
+  ])('saves the choice %s', async (label, who) => {
+    show({ who: 'administrators', oauth2: provider() } as never);
+    expect(choice('Invitation only')).toBeChecked();
+
+    await userEvent.click(screen.getByText(label));
+
+    expect(api.setWhoCanSignUp).toHaveBeenCalledWith(who);
+  });
+
+  it('asks before OIDC only turns password login off', async () => {
+    show({ who: 'administrators', oauth2: provider() } as never);
+
+    await userEvent.click(screen.getByText('OIDC only'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.setWhoCanSignUp).not.toHaveBeenCalled();
+    expect(choice('Invitation only')).toBeChecked();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByText('OIDC only'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(api.setWhoCanSignUp).toHaveBeenCalledWith('oidc');
+  });
+
+  it.each([
+    ['invitations and no password login', 'administrators', false],
+    ['OIDC signups and password login', 'oidc', true],
+    ['a rule from the dashboard', 'custom', true],
+  ])('keeps a setup that is none of the choices: %s', (_, who, passwordLogin) => {
+    show({ who, oauth2: provider() } as never, passwordLogin);
+    expect(screen.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([]);
+    expect(screen.getByText(/none of the choices above/)).toBeInTheDocument();
+    expect(!!screen.queryByText(/Password login is off/)).toBe(!passwordLogin);
+  });
+
+  it.each([
+    ['is off', provider('oidc', false)],
+    ['has no provider', { enabled: true, providers: [] }],
+  ])('does not offer OIDC while it %s', (_, oauth2) => {
+    show({ who: 'administrators', oauth2 } as never);
+    expect(choice('OIDC only')).toBeDisabled();
+    expect(choice('Sign-up form or OIDC')).toBeDisabled();
+    expect(choice('Sign-up form only')).toBeEnabled();
+    expect(screen.getByRole('link', { name: /Set up OIDC/ })).toHaveAttribute('href', '/settings#oidc');
+  });
+
+  it.each([true, false])('says that OIDC makes no accounts with public signup, if OIDC is on: %s', (enabled) => {
+    show({ who: 'public', oauth2: provider('oidc', enabled) } as never);
+    expect(!!screen.queryByText(/OIDC only signs in people/)).toBe(enabled);
+  });
+
+  it('says so when OIDC was chosen and turned off since', () => {
+    show({ who: 'oidc', oauth2: provider('oidc', false) } as never);
+    expect(choice('OIDC only')).toBeChecked();
+    expect(screen.getByText(/only administrators can sign in/)).toBeInTheDocument();
+  });
+
+  it('warns about a provider where anyone can have an account', () => {
+    const warning = () => screen.queryByText(/Anyone who can sign in with/);
+    const { unmount } = show({ who: 'oidc', oauth2: provider('google') } as never);
+    expect(warning()).not.toBeNull();
+    unmount();
+
+    show({ who: 'oidc', oauth2: provider('oidc') } as never);
     expect(warning()).toBeNull();
+  });
+
+  it.each([
+    [true, 'signup is public', { who: 'public', authRule: '' }],
+    [true, 'signup is public and through OIDC', { who: 'everyone', authRule: '' }],
+    [false, 'verified email is required', { who: 'everyone', authRule: 'verified = true' }],
+    [false, 'signup is not public', { who: 'administrators', authRule: '' }],
+    [false, 'the settings are still loading', undefined],
+  ])('warns about unverified addresses: %s when %s', (warns, _, userModel) => {
+    show(userModel as never);
+    expect(!!screen.queryByText(/Anyone can sign up with someone else/)).toBe(warns);
+  });
+
+  it('puts warnings above the explanation', () => {
+    show({ who: 'public', authRule: '' } as never);
+    const [first, second] = screen.getAllByRole('alert');
+    expect(first).toHaveTextContent(/someone else/);
+    expect(second).toHaveTextContent(/Anyone who can open this site/);
   });
 });

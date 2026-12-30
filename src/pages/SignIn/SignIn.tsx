@@ -25,6 +25,7 @@ import {
   listAuthMethods,
   requestEmailVerification,
   sendResetPasswordRequest,
+  signInAsAdministrator,
   startOAuthFlow,
 } from '@src/lib/api';
 import { useDefaultPageTitle } from '@src/lib/hooks/usePageTitle.ts';
@@ -47,11 +48,14 @@ export const SignIn = () => {
   const [resetEmailAddress, setResetEmailAddress] = useState<string | undefined>();
   const [oauthInfo, setOAuthInfo] = useState<Array<{ name: string; displayName: string }> | undefined>();
   const [passwordLoginEnabled, setPasswordLoginEnabled] = useState<boolean>();
+  // Administrators always sign in with a password, also when nobody else does
+  const [administratorForm, setAdministratorForm] = useState(false);
   const [forgotPasswordFormOpened, { open: openForgotPasswordForm, close: closeForgotPasswordForm }] =
     useDisclosure(false);
 
   const signInWithEmailAndPassword = (values: { email: string; password: string }) => {
-    authWithUsernameAndPassword({
+    const signIn = administratorForm ? signInAsAdministrator : authWithUsernameAndPassword;
+    signIn({
       email: values.email,
       password: values.password,
     })
@@ -61,9 +65,47 @@ export const SignIn = () => {
       })
       .catch((err) => {
         // 403 means the password was right but the account may not sign in yet
-        const unverified = err.status === 403;
+        const unverified = err.status === 403 && !administratorForm;
         setUnverifiedEmail(unverified ? values.email : undefined);
         setApiError(unverified ? undefined : err.message);
+      });
+  };
+
+  const signInWithProvider = ({ name, displayName }: { name: string; displayName: string }) => {
+    setApiError(undefined);
+    startOAuthFlow(name)
+      .then(() => navigate('/'))
+      .catch((err) => {
+        const { message, data } = err.response || {};
+        // There is no account to sign in to, and the signup rule does not let OIDC make one
+        const refused = message === 'Failed to create record.' && !Object.keys(data || {}).length;
+        if (err.status === 403 || refused) {
+          setApiError(
+            signupsEnabled
+              ? t(
+                  'oidc_create_account_first',
+                  'There is no account for you here yet. Create one first, with the same email address.'
+                )
+              : t(
+                  'oidc_no_account',
+                  'There is no account for you here yet. Ask an administrator of this server to invite you.'
+                )
+          );
+        } else if (err.response?.data?.email?.code === 'validation_required') {
+          setApiError(
+            t(
+              'oidc_email_not_verified',
+              '{{ name }} has not verified your email address, so no account could be created.',
+              {
+                name: displayName,
+              }
+            )
+          );
+        } else {
+          setApiError(
+            t('oidc_failed', 'Signing in with {{ name }} did not work. Please try again.', { name: displayName })
+          );
+        }
       });
   };
 
@@ -173,7 +215,12 @@ export const SignIn = () => {
       </Modal>
       <AuthCard title={t('welcome_to_surmai', 'Welcome to Surmai')}>
         {apiError && (
-          <Notification withBorder color="red" title={t('unable_to_sign_in', 'Unable to sign in')} onClose={() => setApiError(undefined)}>
+          <Notification
+            withBorder
+            color="red"
+            title={t('unable_to_sign_in', 'Unable to sign in')}
+            onClose={() => setApiError(undefined)}
+          >
             {apiError}
           </Notification>
         )}
@@ -191,7 +238,7 @@ export const SignIn = () => {
           {/*
               <Text>{t('or_use_email_login', 'Or continue with email')}</Text>
 */}
-          {passwordLoginEnabled && (
+          {(passwordLoginEnabled || administratorForm) && (
             <form onSubmit={form.onSubmit((values) => signInWithEmailAndPassword(values))}>
               <TextInput
                 name={'email'}
@@ -212,25 +259,27 @@ export const SignIn = () => {
                 key={form.key('password')}
                 {...form.getInputProps('password')}
               />
-              <Anchor
-                size="sm"
-                mih={24}
-                component="button"
-                type="button"
-                onClick={() => {
-                  openForgotPasswordForm();
-                }}
-              >
-                <Text span size="sm" fw={600}>
-                  {t('forgot_password', 'Forgot Password')}
-                </Text>
-              </Anchor>
+              {passwordLoginEnabled && (
+                <Anchor
+                  size="sm"
+                  mih={24}
+                  component="button"
+                  type="button"
+                  onClick={() => {
+                    openForgotPasswordForm();
+                  }}
+                >
+                  <Text span size="sm" fw={600}>
+                    {t('forgot_password', 'Forgot Password')}
+                  </Text>
+                </Anchor>
+              )}
 
               <Button fullWidth mt="xl" type={'submit'} name={'loginBtn'}>
                 {t('sign_in', 'Sign In')}
               </Button>
 
-              {signupsEnabled && (
+              {passwordLoginEnabled && signupsEnabled && (
                 <Text c="dimmed" size="sm" ta="center" mt={25}>
                   {t('no_account', 'Do not have an account yet?')}{' '}
                   <Anchor
@@ -277,16 +326,17 @@ export const SignIn = () => {
                   fullWidth={true}
                   justify={'flex-start'}
                   leftSection={oauthIcons[oa.name]}
-                  onClick={() => {
-                    startOAuthFlow(oa.name).then(() => {
-                      navigate('/');
-                    });
-                  }}
+                  onClick={() => signInWithProvider(oa)}
                 >
                   {t('sign_in_with', 'Sign In With {{ name }}', { name: oa.displayName })}
                 </Button>
               );
             })}
+          {passwordLoginEnabled === false && !administratorForm && (
+            <Anchor size="sm" mih={24} component="button" type="button" onClick={() => setAdministratorForm(true)}>
+              {t('administrator_sign_in', 'Administrator sign-in')}
+            </Anchor>
+          )}
         </Stack>
       </AuthCard>
     </div>
