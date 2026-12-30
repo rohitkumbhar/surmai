@@ -65,7 +65,7 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
                         'require_verified_email_smtp_off',
                         'The mail server is off, so nobody can get the link that verifies their address.'
                       )
-                    : t('require_verified_email_needs_smtp', 'This needs a mail server.')}
+                    : t('require_verified_email_needs_mail_server', 'This needs a mail server.')}
                 </Text>
                 <Button component={Link} to="/settings#mail-server" size="xs" ml="auto">
                   {t('require_verified_email_set_up_smtp', 'Set up the mail server')}

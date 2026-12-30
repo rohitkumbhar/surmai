@@ -28,7 +28,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
 
   const descriptions: Record<WhoCanSignUp, string> = {
     administrators: t(
-      'signups_administrators_desc',
+      'signups_invitation_only_desc',
       'Nobody can create an account on their own. Administrators invite people under Users.'
     ),
     oidc: t(
@@ -37,7 +37,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
     ),
     public: t('signups_public_desc', 'Anyone who can open this site can create an account with the sign-up form.'),
     everyone: t(
-      'signups_everyone_desc',
+      'signups_form_or_oidc_desc',
       'Anyone who can open this site can create an account, with the sign-up form or through OIDC.'
     ),
     custom: t('signups_custom_desc', 'A rule set in the PocketBase dashboard decides this.'),
@@ -95,10 +95,10 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
           value={(isChoice && who) || ''}
           onChange={change}
           data={[
-            { value: 'administrators', label: t('signups_administrators', 'Invitation only') },
+            { value: 'administrators', label: t('signups_invitation_only', 'Invitation only') },
             { value: 'oidc', label: t('signups_oidc', 'OIDC only'), disabled: !provider },
             { value: 'public', label: t('signups_public', 'Sign-up form only') },
-            { value: 'everyone', label: t('signups_everyone', 'Sign-up form or OIDC'), disabled: !provider },
+            { value: 'everyone', label: t('signups_form_or_oidc', 'Sign-up form or OIDC'), disabled: !provider },
           ]}
         />
         {userModel && !provider && !passwordLogin && (
@@ -106,7 +106,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
             <Stack gap="xs">
               <Text size="sm">{t('signups_oidc_off', 'OIDC is off too, so only administrators can sign in.')}</Text>
               <Button component={Link} to="/settings#oidc" size="xs" ml="auto">
-                {t('signups_oidc_needs_setup', 'Set up OIDC')}
+                {t('signups_set_up_oidc', 'Set up OIDC')}
               </Button>
             </Stack>
           </Alert>
@@ -131,7 +131,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
             title={t('signups_unverified_title', 'Anyone can sign up with someone else’s email address')}
           >
             {t(
-              'signups_unverified_desc',
+              'signups_unverified_address_desc',
               'Whoever signs up with a traveler’s address before they do gets their trips, passports and files. Turn on Require Verified Email, or do not allow the sign-up form.'
             )}
           </Alert>
@@ -165,7 +165,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
               )}
               {!provider && passwordLogin && (
                 <Button component={Link} to="/settings#oidc" size="xs" ml="auto">
-                  {t('signups_oidc_needs_setup', 'Set up OIDC')}
+                  {t('signups_set_up_oidc', 'Set up OIDC')}
                 </Button>
               )}
             </Stack>

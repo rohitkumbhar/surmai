@@ -53,15 +53,15 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
       .then(() => refetch())
       .then(() => {
         showSaveSuccessNotification({
-          title: t('oauth2_settings_form', 'OIDC Settings'),
-          message: t('oauth_settings_updated', 'OIDC Settings updated'),
+          title: t('oidc_settings_form', 'OIDC Settings'),
+          message: t('oidc_settings_updated', 'OIDC Settings updated'),
         });
       })
       .catch((err) => {
         showErrorNotification({
           error: err,
-          title: t('oauth2_settings_form', 'OIDC Settings'),
-          message: t('oauth_settings_update_failed', 'OIDC Settings could not be updated'),
+          title: t('oidc_settings_form', 'OIDC Settings'),
+          message: t('oidc_settings_update_failed', 'OIDC Settings could not be updated'),
         });
       });
   };
@@ -69,8 +69,8 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
   return (
     <form onSubmit={form.onSubmit(handleSubmission)}>
       <SettingCard
-        title={t('enable_oauth2_action', 'Enable OIDC Login')}
-        description={t('enable_oauth2_action_description', 'Allow users to sign in via OIDC')}
+        title={t('enable_oidc_action', 'Enable OIDC Login')}
+        description={t('enable_oidc_action_description', 'Allow users to sign in via OIDC')}
         toggleKey={form.key('enabled')}
         toggle={form.getInputProps('enabled', { type: 'checkbox' })}
         expanded={opened}
@@ -101,12 +101,10 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
         <Grid>
           <Grid.Col span={{ base: 12, md: 6 }}>
             <Select
-              label={t('oauth_provider_label', 'OIDC Provider')}
-              description={t('oauth_provider_description', 'Select OIDC Provider')}
+              label={t('oidc_provider_label', 'OIDC Provider')}
+              description={t('oidc_provider_description', 'Select OIDC Provider')}
               data={oauthProviders.map((provider) =>
-                provider.value === 'oidc'
-                  ? { ...provider, label: t('oauth_provider_label', 'OIDC Provider') }
-                  : provider
+                provider.value === 'oidc' ? { ...provider, label: t('oidc_provider_label', 'OIDC Provider') } : provider
               )}
               key={form.key('name')}
               miw={'200px'}
