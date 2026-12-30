@@ -1,5 +1,6 @@
 export {
   authWithUsernameAndPassword,
+  signInAsAdministrator,
   currentUser,
   logoutCurrentUser,
   isSessionRejected,
@@ -74,8 +75,6 @@ export {
   whoCanSignUp,
   setWhoCanSignUp,
   setEmailVerificationRequired,
-  disablePasswordAuth,
-  enablePasswordAuth,
   disableOAuth2Provider,
   sendUserAccountInvitation,
   getSettingsForKey,

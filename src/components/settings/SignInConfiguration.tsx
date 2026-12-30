@@ -1,8 +1,9 @@
-import { LoadingOverlay, Stack } from '@mantine/core';
+import { Alert, LoadingOverlay, Stack } from '@mantine/core';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { OAuth2SettingsForm } from '@src/components/settings/OAuth2SettingsForm.tsx';
-import { PasswordAuthLogin } from '@src/components/settings/PasswordAuthLogin.tsx';
 import { RequireVerifiedEmail } from '@src/components/settings/RequireVerifiedEmail.tsx';
 import { SignupSettings } from '@src/components/settings/SignupSettings.tsx';
 import { getUsersMetadata } from '@src/lib/api';
@@ -28,17 +29,22 @@ export const SignInSection = () => {
       <Loading visible={isPending} />
       <SignupSettings userModel={userModel} refetch={refetch} />
       <RequireVerifiedEmail userModel={userModel} refetch={refetch} />
-      <PasswordAuthLogin userModel={userModel} refetch={refetch} />
     </Stack>
   );
 };
 
 export const SsoSection = () => {
+  const { t } = useTranslation();
   const { isPending, data: userModel, refetch } = useUserModel();
 
   return (
     <Stack>
       <Loading visible={isPending} />
+      {userModel?.oauth2?.enabled && !userModel.passwordAuth?.enabled && (
+        <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />}>
+          {t('sso_is_only_way', 'Password login is off. If you turn this off too, only administrators can sign in.')}
+        </Alert>
+      )}
       {userModel && <OAuth2SettingsForm oauthConfig={userModel.oauth2} refetch={refetch} />}
     </Stack>
   );

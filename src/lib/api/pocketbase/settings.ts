@@ -75,7 +75,11 @@ export const whoCanSignUp = ({ createRule = null, oauth2 }: UserModel): WhoCanSi
 };
 
 export const setWhoCanSignUp = (who: keyof typeof signupRules) => {
-  return pbAdmin.collections.update('users', { createRule: signupRules[who] });
+  return pbAdmin.collections.update('users', {
+    createRule: signupRules[who],
+    // Administrators keep their password, which PocketBase stores apart from the users
+    passwordAuth: { enabled: who !== 'sso' },
+  });
 };
 
 export const setEmailVerificationRequired = async (required: boolean) => {
@@ -86,18 +90,6 @@ export const setEmailVerificationRequired = async (required: boolean) => {
   if (email) {
     await signInAsUser(email);
   }
-};
-
-export const disablePasswordAuth = () => {
-  return pbAdmin.collections.update('users', {
-    passwordAuth: { enabled: false },
-  });
-};
-
-export const enablePasswordAuth = () => {
-  return pbAdmin.collections.update('users', {
-    passwordAuth: { enabled: true },
-  });
 };
 
 export const disableOAuth2Provider = () => {

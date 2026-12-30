@@ -12,7 +12,7 @@ vi.mock('@src/lib/api/pocketbase/pocketbase', () => ({
   pocketBaseClients: { user: client.pb, admin: client.pbAdmin },
 }));
 
-const { whoCanSignUp } = await import('@src/lib/api/pocketbase/settings');
+const { setWhoCanSignUp, whoCanSignUp } = await import('@src/lib/api/pocketbase/settings');
 
 it.each([
   [null, 'administrators'],
@@ -28,4 +28,18 @@ it.each([
 
 it('reads letting in everyone as public signup while SSO is off', () => {
   expect(whoCanSignUp({ createRule: '' })).toBe('public');
+});
+
+it.each([
+  ['administrators', null, true],
+  ['sso', '@request.context = "oauth2"', false],
+  ['public', '@request.context != "oauth2"', true],
+  ['everyone', '', true],
+] as const)('saves %s with its password login', (who, createRule, enabled) => {
+  const update = vi.fn();
+  Object.assign(client.pbAdmin, { collections: { update } });
+
+  setWhoCanSignUp(who);
+
+  expect(update).toHaveBeenCalledWith('users', { createRule, passwordAuth: { enabled } });
 });

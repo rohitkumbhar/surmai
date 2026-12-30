@@ -12,6 +12,7 @@ vi.mock('@src/lib/api', () => ({
   }),
   requestEmailVerification: vi.fn(),
   sendResetPasswordRequest: vi.fn(),
+  signInAsAdministrator: vi.fn(),
   startOAuthFlow: vi.fn(),
 }));
 
@@ -60,4 +61,30 @@ it.each<[string, object, RegExp, boolean?]>([
   await userEvent.click(await screen.findByRole('button', { name: 'Sign In With Our SSO' }));
 
   expect(await screen.findByText(message)).toBeInTheDocument();
+});
+
+it('lets administrators sign in with their password when nobody else can', async () => {
+  // PocketBase answers 403 when password login is off, and only an administrator is asked for here
+  vi.mocked(api.signInAsAdministrator).mockRejectedValue({ status: 400, message: 'Failed to authenticate.' });
+  site.signupsEnabled = true;
+  render(
+    <MantineProvider>
+      <MemoryRouter>
+        <SignIn />
+      </MemoryRouter>
+    </MantineProvider>
+  );
+
+  await screen.findByRole('button', { name: 'Sign In With Our SSO' });
+  expect(screen.queryByLabelText(/Email Address/)).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Administrator sign-in' }));
+  await userEvent.type(screen.getByLabelText(/Email Address/), 'admin@example.com');
+  await userEvent.type(screen.getByLabelText(/^Password/), 'secret');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+  expect(api.signInAsAdministrator).toHaveBeenCalledWith({ email: 'admin@example.com', password: 'secret' });
+  expect(api.authWithUsernameAndPassword).not.toHaveBeenCalled();
+  expect(await screen.findByText('Failed to authenticate.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Create An Account' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Forgot Password' })).toBeNull();
 });

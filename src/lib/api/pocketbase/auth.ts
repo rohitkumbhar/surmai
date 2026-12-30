@@ -19,15 +19,16 @@ export const requestEmailVerification = (email: string) => {
   return pb.collection('users').requestVerification(email);
 };
 
-export const authWithUsernameAndPassword = async ({ email, password }: { email: string; password: string }) => {
-  return pbAdmin
-    .collection('_superusers')
-    .authWithPassword(email, password)
-    .then(() => signInAsUser(email))
-    .catch(async () => {
-      const result = await pb.collection('users').authWithPassword(email, password);
-      return result.record;
-    });
+export const signInAsAdministrator = async ({ email, password }: { email: string; password: string }) => {
+  await pbAdmin.collection('_superusers').authWithPassword(email, password);
+  return signInAsUser(email);
+};
+
+export const authWithUsernameAndPassword = async (credentials: { email: string; password: string }) => {
+  return signInAsAdministrator(credentials).catch(async () => {
+    const result = await pb.collection('users').authWithPassword(credentials.email, credentials.password);
+    return result.record;
+  });
 };
 
 export const currentUser = async () => {

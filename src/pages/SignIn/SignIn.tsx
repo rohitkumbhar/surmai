@@ -25,6 +25,7 @@ import {
   listAuthMethods,
   requestEmailVerification,
   sendResetPasswordRequest,
+  signInAsAdministrator,
   startOAuthFlow,
 } from '@src/lib/api';
 import { useDefaultPageTitle } from '@src/lib/hooks/usePageTitle.ts';
@@ -47,11 +48,14 @@ export const SignIn = () => {
   const [resetEmailAddress, setResetEmailAddress] = useState<string | undefined>();
   const [oauthInfo, setOAuthInfo] = useState<Array<{ name: string; displayName: string }> | undefined>();
   const [passwordLoginEnabled, setPasswordLoginEnabled] = useState<boolean>();
+  // Administrators always sign in with a password, also when nobody else does
+  const [administratorForm, setAdministratorForm] = useState(false);
   const [forgotPasswordFormOpened, { open: openForgotPasswordForm, close: closeForgotPasswordForm }] =
     useDisclosure(false);
 
   const signInWithEmailAndPassword = (values: { email: string; password: string }) => {
-    authWithUsernameAndPassword({
+    const signIn = administratorForm ? signInAsAdministrator : authWithUsernameAndPassword;
+    signIn({
       email: values.email,
       password: values.password,
     })
@@ -61,7 +65,7 @@ export const SignIn = () => {
       })
       .catch((err) => {
         // 403 means the password was right but the account may not sign in yet
-        const unverified = err.status === 403;
+        const unverified = err.status === 403 && !administratorForm;
         setUnverifiedEmail(unverified ? values.email : undefined);
         setApiError(unverified ? undefined : err.message);
       });
@@ -234,7 +238,7 @@ export const SignIn = () => {
           {/*
               <Text>{t('or_use_email_login', 'Or continue with email')}</Text>
 */}
-          {passwordLoginEnabled && (
+          {(passwordLoginEnabled || administratorForm) && (
             <form onSubmit={form.onSubmit((values) => signInWithEmailAndPassword(values))}>
               <TextInput
                 name={'email'}
@@ -255,25 +259,27 @@ export const SignIn = () => {
                 key={form.key('password')}
                 {...form.getInputProps('password')}
               />
-              <Anchor
-                size="sm"
-                mih={24}
-                component="button"
-                type="button"
-                onClick={() => {
-                  openForgotPasswordForm();
-                }}
-              >
-                <Text span size="sm" fw={600}>
-                  {t('forgot_password', 'Forgot Password')}
-                </Text>
-              </Anchor>
+              {passwordLoginEnabled && (
+                <Anchor
+                  size="sm"
+                  mih={24}
+                  component="button"
+                  type="button"
+                  onClick={() => {
+                    openForgotPasswordForm();
+                  }}
+                >
+                  <Text span size="sm" fw={600}>
+                    {t('forgot_password', 'Forgot Password')}
+                  </Text>
+                </Anchor>
+              )}
 
               <Button fullWidth mt="xl" type={'submit'} name={'loginBtn'}>
                 {t('sign_in', 'Sign In')}
               </Button>
 
-              {signupsEnabled && (
+              {passwordLoginEnabled && signupsEnabled && (
                 <Text c="dimmed" size="sm" ta="center" mt={25}>
                   {t('no_account', 'Do not have an account yet?')}{' '}
                   <Anchor
@@ -326,6 +332,11 @@ export const SignIn = () => {
                 </Button>
               );
             })}
+          {passwordLoginEnabled === false && !administratorForm && (
+            <Anchor size="sm" mih={24} component="button" type="button" onClick={() => setAdministratorForm(true)}>
+              {t('administrator_sign_in', 'Administrator sign-in')}
+            </Anchor>
+          )}
         </Stack>
       </AuthCard>
     </div>

@@ -67,7 +67,7 @@ export const settingsSections: SettingsSection[] = [
     group: 'people',
     icon: IconLogin2,
     label: (t) => t('signin_section', 'Sign-in'),
-    description: (t) => t('signin_section_desc', 'Who can create an account, verified email and password'),
+    description: (t) => t('signin_section_desc', 'How people sign up and sign in, and verified email'),
     component: SignInSection,
   },
   {

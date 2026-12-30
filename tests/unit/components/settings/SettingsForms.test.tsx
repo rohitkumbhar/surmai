@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -51,7 +52,9 @@ const renderSetting = (ui: ReactElement) =>
   render(
     <MantineProvider>
       <QueryClientProvider client={createTestQueryClient()}>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <ModalsProvider>
+          <MemoryRouter>{ui}</MemoryRouter>
+        </ModalsProvider>
       </QueryClientProvider>
     </MantineProvider>
   );
@@ -425,19 +428,27 @@ describe('Require verified email', () => {
   });
 });
 
-describe('Who can create an account', () => {
+describe('How people sign up and sign in', () => {
   const sso = (name = 'oidc', enabled = true) => ({ enabled, providers: [{ name }] });
   const choice = (name: string) => screen.getByRole('radio', { name });
-  const show = (userModel?: object) =>
-    renderSetting(<SignupSettings userModel={userModel as never} refetch={vi.fn()} />);
+  const show = (userModel?: { who: string }, passwordLogin = userModel?.who !== 'sso') =>
+    renderSetting(
+      <SignupSettings
+        userModel={userModel && ({ passwordAuth: { enabled: passwordLogin }, ...userModel } as never)}
+        refetch={vi.fn()}
+      />
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.setWhoCanSignUp).mockResolvedValue(undefined as never);
+  });
 
   it.each([
-    ['SSO (OIDC) only', 'sso'],
-    ['Public signup', 'public'],
-    ['Public and SSO', 'everyone'],
+    ['Sign-up form only', 'public'],
+    ['Sign-up form or SSO', 'everyone'],
   ])('saves the choice %s', async (label, who) => {
-    vi.mocked(api.setWhoCanSignUp).mockResolvedValue(undefined as never);
-    show({ who: 'administrators', oauth2: sso() });
+    show({ who: 'administrators', oauth2: sso() } as never);
     expect(choice('Administrators only')).toBeChecked();
 
     await userEvent.click(screen.getByText(label));
@@ -445,35 +456,60 @@ describe('Who can create an account', () => {
     expect(api.setWhoCanSignUp).toHaveBeenCalledWith(who);
   });
 
+  it('asks before SSO only turns password login off', async () => {
+    show({ who: 'administrators', oauth2: sso() } as never);
+
+    await userEvent.click(screen.getByText('SSO (OIDC) only'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.setWhoCanSignUp).not.toHaveBeenCalled();
+    expect(choice('Administrators only')).toBeChecked();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByText('SSO (OIDC) only'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(api.setWhoCanSignUp).toHaveBeenCalledWith('sso');
+  });
+
+  it.each([
+    ['invitations and no password login', 'administrators', false],
+    ['SSO signups and password login', 'sso', true],
+    ['a rule from the dashboard', 'custom', true],
+  ])('keeps a setup that is none of the choices: %s', (_, who, passwordLogin) => {
+    show({ who, oauth2: sso() } as never, passwordLogin);
+    expect(screen.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([]);
+    expect(screen.getByText(/none of the choices above/)).toBeInTheDocument();
+    expect(!!screen.queryByText(/Password login is off/)).toBe(!passwordLogin);
+  });
+
   it.each([
     ['is off', sso('oidc', false)],
     ['has no provider', { enabled: true, providers: [] }],
   ])('does not offer SSO while it %s', (_, oauth2) => {
-    show({ who: 'administrators', oauth2 });
+    show({ who: 'administrators', oauth2 } as never);
     expect(choice('SSO (OIDC) only')).toBeDisabled();
-    expect(choice('Public and SSO')).toBeDisabled();
-    expect(choice('Public signup')).toBeEnabled();
+    expect(choice('Sign-up form or SSO')).toBeDisabled();
+    expect(choice('Sign-up form only')).toBeEnabled();
     expect(screen.getByRole('link', { name: /Set up single sign-on/ })).toHaveAttribute('href', '/settings#sso');
   });
 
   it.each([true, false])('says that SSO makes no accounts with public signup, if SSO is on: %s', (enabled) => {
-    show({ who: 'public', oauth2: sso('oidc', enabled) });
+    show({ who: 'public', oauth2: sso('oidc', enabled) } as never);
     expect(!!screen.queryByText(/SSO only signs in people/)).toBe(enabled);
   });
 
   it('says so when SSO was chosen and turned off since', () => {
-    show({ who: 'sso', oauth2: sso('oidc', false) });
+    show({ who: 'sso', oauth2: sso('oidc', false) } as never);
     expect(choice('SSO (OIDC) only')).toBeChecked();
-    expect(screen.getByText(/Single sign-on is off/)).toBeInTheDocument();
+    expect(screen.getByText(/only administrators can sign in/)).toBeInTheDocument();
   });
 
   it('warns about a provider where anyone can have an account', () => {
     const warning = () => screen.queryByText(/Anyone who can sign in with/);
-    const { unmount } = show({ who: 'sso', oauth2: sso('google') });
+    const { unmount } = show({ who: 'sso', oauth2: sso('google') } as never);
     expect(warning()).not.toBeNull();
     unmount();
 
-    show({ who: 'sso', oauth2: sso('oidc') });
+    show({ who: 'sso', oauth2: sso('oidc') } as never);
     expect(warning()).toBeNull();
   });
 
@@ -484,7 +520,7 @@ describe('Who can create an account', () => {
     [false, 'signup is not public', { who: 'administrators', authRule: '' }],
     [false, 'the settings are still loading', undefined],
   ])('warns about unverified addresses: %s when %s', (warns, _, userModel) => {
-    show(userModel);
+    show(userModel as never);
     expect(!!screen.queryByText(/Anyone can sign up with someone else/)).toBe(warns);
   });
 });
