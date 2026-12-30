@@ -127,7 +127,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		// MCP server, for connecting an AI assistant to the user's trips. It
 		// authenticates with personal access tokens rather than sessions, and
 		// answers 404 unless an admin has turned it on.
-		mcpHandler := mcpserver.NewHandler(se.App, surmai.Version.Tag)
+		mcpHandler := mcpserver.NewHandler(se.App, surmai.Version.Tag, surmai.TimezoneFinder)
 		// The transport is stateless, so GET and DELETE only answer 405, as the
 		// spec allows. PocketBase answers 401 to any Authorization header that
 		// is not one of its own auth tokens; MCP tokens are checked by the

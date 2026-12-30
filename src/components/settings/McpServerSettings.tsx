@@ -1,6 +1,8 @@
-import { Select, Skeleton, Stack, Switch } from '@mantine/core';
+import { Alert, Anchor, Select, Skeleton, Stack, Switch } from '@mantine/core';
+import { IconDatabase } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import {
   DEFAULT_MAX_TOKEN_DAYS,
@@ -85,12 +87,21 @@ export const McpServerSettings = () => {
           styles={{ label: { fontWeight: 600 } }}
           description={t(
             'mcp_write_tools_enable_desc',
-            'Also offer tools that add expenses, notes, activities and list entries to trips the user can edit, and tick list entries, to tokens their users create to allow changes. Text written by others in a shared trip could try to steer an assistant into changing a trip, so turn this on only if your users understand that. Without this, assistants can only read.'
+            'Also offer tools that create trips and, on trips the user can edit, add and change flights, trains, car rentals and stays, add activities, expenses, notes and list entries, and tick list entries, to tokens their users create to allow changes. Text written by others in a shared trip could try to steer an assistant into changing a trip, so turn this on only if your users understand that. Without this, assistants can only read.'
           )}
           checked={settings.writeToolsEnabled}
           disabled={!settings.enabled}
           onChange={(event) => save({ writeToolsEnabled: event.currentTarget.checked })}
         />
+        <Alert variant="light" icon={<IconDatabase size={18} />}>
+          {t(
+            'mcp_write_tools_datasets',
+            'These tools need the lists of places, airports and airlines, or trips and bookings get no map position or time zone.'
+          )}{' '}
+          <Anchor component={Link} to={{ hash: 'datasets' }} inherit>
+            {t('mcp_write_tools_datasets_link', 'Load them under Datasets')}
+          </Anchor>
+        </Alert>
         <Select
           label={t('mcp_token_lifetime', 'Longest a token can last')}
           description={t(

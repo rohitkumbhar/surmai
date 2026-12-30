@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"backend/access"
 	"backend/textmatch"
-	"backend/tripdates"
 	"context"
 	"errors"
 	"fmt"
@@ -268,7 +267,7 @@ func checkListItem(_ context.Context, c *caller, in CheckListItemInput) (CheckLi
 type AddActivityInput struct {
 	TripId           string  `json:"tripId" jsonschema:"the trip id, from list_trips"`
 	Name             string  `json:"name,omitempty" jsonschema:"what the activity is. Required, unless ideaId is given"`
-	Start            string  `json:"start" jsonschema:"when it starts, as YYYY-MM-DDTHH:MM in the local time of the place, without a UTC offset"`
+	Start            string  `json:"start,omitempty" jsonschema:"when it starts, as YYYY-MM-DDTHH:MM in the local time of the place, without a UTC offset. Give only the day when the time is not known"`
 	End              string  `json:"end,omitempty" jsonschema:"when it ends, in the same form. Leave out when it is not known"`
 	Address          string  `json:"address,omitempty" jsonschema:"where it is"`
 	Destination      string  `json:"destination,omitempty" jsonschema:"the trip destination it is in, by name, which gives it its time zone. Leave out when the trip has only one"`
@@ -283,6 +282,8 @@ type AddActivityInput struct {
 type AddActivityOutput struct {
 	TripId   string   `json:"tripId"`
 	Activity Activity `json:"activity"`
+	Warnings []string `json:"warnings,omitempty" jsonschema:"what to tell the user about the activity"`
+	FilledIn FilledIn `json:"filledInByUser,omitempty" jsonschema:"what the user just entered or accepted in a form. These are their own details, not placeholders from Surmai"`
 }
 
 func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivityOutput, error) {
@@ -290,43 +291,78 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 	if err != nil {
 		return AddActivityOutput{}, err
 	}
-	start, end, err := activityTimes(in, trip, zone(c.user))
+	link, cost, err := linkAndCost(in.Link, in.Amount, in.Currency)
 	if err != nil {
 		return AddActivityOutput{}, err
 	}
-	place, err := destinationNamed(trip, in.Destination)
+	answer, err := c.formAnswer("no activity was added")
 	if err != nil {
 		return AddActivityOutput{}, err
 	}
-	link, err := webAddress(in.Link)
-	if err != nil {
-		return AddActivityOutput{}, err
+	starts := moment{field: "start", title: "Starts", asks: "does it start", means: "it starts"}.give(in.Start)
+	ends := moment{field: "end", title: "Ends", asks: "does it end", means: "it ends", optional: true}.give(in.End)
+	if answer != nil {
+		in.Name = answer.text("name")
+		in.Destination = firstOf(answer.text("destination"), in.Destination)
+		starts.answer(answer)
+		ends.answer(answer)
 	}
-	var cost map[string]any
-	if in.Amount != 0 || in.Currency != "" {
-		if cost, err = costFrom(in.Amount, in.Currency); err != nil {
+	ends.otherDay = starts.day
+
+	name, description := strings.TrimSpace(in.Name), strings.TrimSpace(in.Description)
+	if in.IdeaId != "" {
+		idea, err := openIdea(c.app, trip, in.IdeaId)
+		if err != nil {
 			return AddActivityOutput{}, err
 		}
+		name = firstOf(name, idea.GetString("name"))
+		description = firstOf(description, idea.GetString("notes"))
+		link = firstOf(link, idea.GetString("link"))
 	}
-	name, description := strings.TrimSpace(in.Name), strings.TrimSpace(in.Description)
+	questions := []string{}
+	if name == "" {
+		questions = append(questions, "What is the activity?")
+	}
+	times := c.bookingTimes(trip, &questions)
+	start, end := times.read(starts), times.read(ends)
+	if err := times.missing("no activity was added"); err != nil {
+		return AddActivityOutput{}, err
+	}
+	if !start.IsZero() && !end.IsZero() && end.Before(start) {
+		questions = append(questions, "It ends before it starts. Which time is wrong?")
+	}
+	var placeFields []formField
+	place, err := destinationNamed(trip, in.Destination)
+	if err != nil && len(destinationNames(trip)) == 0 {
+		return AddActivityOutput{}, err
+	} else if err != nil {
+		_, placeFields = tripPlace(trip, in.Destination, &questions)
+	} else if names := destinationNames(trip); len(names) > 1 {
+		placeFields = []formField{{name: "destination", title: "Destination", choices: names, value: in.Destination}}
+	}
+	if len(questions) > 0 {
+		about := "Adding an activity"
+		if name != "" {
+			about = "Adding " + name
+		}
+		fields := append([]formField{{name: "name", title: "Activity", value: name, required: true}}, starts.fields(c.clockLayout())...)
+		fields = append(fields, ends.fields(c.clockLayout())...)
+		return AddActivityOutput{}, c.ask(form{
+			tool: "add_activity", outcome: "no activity was added", questions: questions, notes: []string{askForTimes},
+			about: fmt.Sprintf("%s to the trip %q", about, strings.Join(strings.Fields(trip.GetString("name")), " ")),
+			hint:  "The times are local.", fields: append(fields, placeFields...),
+		})
+	}
 
 	var saved Activity
 	err = c.app.RunInTransaction(func(txApp core.App) error {
 		var idea *core.Record
 		if in.IdeaId != "" {
+			// once more, since somebody else may have planned it in the meantime
 			var err error
-			if idea, err = txApp.FindRecordById("trip_list_items", in.IdeaId); err != nil || idea.GetString("trip") != trip.Id || idea.GetString("kind") != "idea" {
-				return errors.New("there is no such entry on this trip's idea list")
+			if idea, err = openIdea(txApp, trip, in.IdeaId); err != nil {
+				return err
 			}
-			if idea.GetString("activity") != "" {
-				return errors.New("this idea is already planned as an activity")
-			}
-			name = firstOf(name, idea.GetString("name"))
-			description = firstOf(description, idea.GetString("notes"))
-			link = firstOf(link, idea.GetString("link"))
-		}
-		if name == "" {
-			return errors.New("name is required")
 		}
 
 		// a call that is made again, because its answer was lost, does not add it twice
@@ -345,19 +381,9 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 		}
 		activity := core.NewRecord(collection)
 		if cost != nil {
-			// the expense that the web app's activity form makes
-			expenses, err := txApp.FindCollectionByNameOrId("trip_expenses")
+			expense, err := addCost(txApp, trip, "Activity: "+name, "activities", start, cost)
 			if err != nil {
 				return err
-			}
-			expense := core.NewRecord(expenses)
-			expense.Set("trip", trip.Id)
-			expense.Set("name", "Activity: "+name)
-			expense.Set("cost", cost)
-			expense.Set("occurredOn", start)
-			expense.Set("category", "activities")
-			if err := txApp.Save(expense); err != nil {
-				return fmt.Errorf("could not save the cost: %w", err)
 			}
 			activity.Set("cost", cost)
 			activity.Set("expenseId", expense.Id)
@@ -391,44 +417,41 @@ func planActivity(_ context.Context, c *caller, in AddActivityInput) (AddActivit
 	if err != nil {
 		return AddActivityOutput{}, err
 	}
-	return AddActivityOutput{TripId: trip.Id, Activity: saved}, nil
+	out := AddActivityOutput{TripId: trip.Id, Activity: saved, FilledIn: filledIn(answer)}
+	if saved.Timezone == "" {
+		out.Warnings = []string{noPlaceWarning}
+	}
+	return out, nil
 }
 
-// activityTimes reads the times of an activity and keeps them to the trip's
-// days, as the web app's form does. That also catches a wrong year.
-func activityTimes(in AddActivityInput, trip *core.Record, loc *time.Location) (start, end time.Time, err error) {
-	if start, err = parseLocal("start", in.Start); err != nil {
-		return start, end, err
+// addCost adds the expense that the web app's forms make for a booking with a cost.
+func addCost(txApp core.App, trip *core.Record, name, category string, occurredOn time.Time, cost map[string]any) (*core.Record, error) {
+	collection, err := txApp.FindCollectionByNameOrId("trip_expenses")
+	if err != nil {
+		return nil, err
 	}
-	if in.End != "" {
-		if end, err = parseLocal("end", in.End); err != nil {
-			return start, end, err
-		}
-		if end.Before(start) {
-			return start, end, errors.New("end must not be before start")
-		}
+	expense := core.NewRecord(collection)
+	expense.Set("trip", trip.Id)
+	expense.Set("name", name)
+	expense.Set("cost", cost)
+	expense.Set("occurredOn", occurredOn)
+	expense.Set("category", category)
+	if err := txApp.Save(expense); err != nil {
+		return nil, fmt.Errorf("could not save the cost: %w", err)
 	}
-	first, last, ok := tripdates.Days(trip, loc)
-	if !ok || first.IsZero() || last.IsZero() {
-		return start, end, nil
-	}
-	afterTrip := tripdates.Day(last).AddDate(0, 0, 1)
-	if start.Before(tripdates.Day(first)) || !start.Before(afterTrip) || !end.Before(afterTrip) {
-		return start, end, fmt.Errorf("the activity must be within the trip, which is from %s to %s", dayString(first), dayString(last))
-	}
-	return start, end, nil
+	return expense, nil
 }
 
-// parseLocal reads a local time in the form the tools give them in, which is
-// stored as if it were UTC.
-func parseLocal(field, value string) (time.Time, error) {
-	value = strings.TrimSpace(value)
-	for _, layout := range []string{localLayout, "2006-01-02T15:04:05", "2006-01-02 15:04"} {
-		if t, err := time.Parse(layout, value); err == nil {
-			return t, nil
-		}
+// openIdea gives an entry of a trip's idea list that is not planned yet.
+func openIdea(app core.App, trip *core.Record, id string) (*core.Record, error) {
+	idea, err := app.FindRecordById("trip_list_items", id)
+	if err != nil || idea.GetString("trip") != trip.Id || idea.GetString("kind") != "idea" {
+		return nil, errors.New("there is no such entry on this trip's idea list")
 	}
-	return time.Time{}, fmt.Errorf("%s must be a local time as YYYY-MM-DDTHH:MM, without a UTC offset, not %q", field, value)
+	if idea.GetString("activity") != "" {
+		return nil, errors.New("this idea is already planned as an activity")
+	}
+	return idea, nil
 }
 
 // destinationNamed returns the trip's destination with a name, as the trip

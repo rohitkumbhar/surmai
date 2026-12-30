@@ -101,7 +101,10 @@ func withCaller[In, Out any](app core.App, h handler[In, Out]) mcp.ToolHandlerFo
 		}
 		app.Logger().Info("MCP tool call", "tool", tool, "user", user.Id, "token", tokenId)
 
-		out, err := h(ctx, &caller{app: app, user: user}, in)
+		out, err := h(ctx, &caller{app: app, user: user, request: req}, in)
+		if ask, ok := errors.AsType[needsInput](err); ok {
+			return &mcp.CallToolResult{InputRequests: ask.requests}, zero, nil
+		}
 		if err != nil {
 			app.Logger().Info("MCP tool call failed", "tool", tool, "user", user.Id, "token", tokenId, "error", err.Error())
 		}

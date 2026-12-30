@@ -11,6 +11,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/ringsaturn/tzf"
 )
 
 // Path is where the MCP endpoint is served.
@@ -31,7 +32,7 @@ type Handler struct {
 
 // NewHandler builds the MCP servers for the app: one with the read-only tools,
 // and one that also has the write tools, for when the admin allows them.
-func NewHandler(app core.App, version string) *Handler {
+func NewHandler(app core.App, version string, finder tzf.F) *Handler {
 	if version == "" {
 		version = "dev"
 	}
@@ -42,7 +43,7 @@ func NewHandler(app core.App, version string) *Handler {
 		})
 		addReadTools(server, app)
 		if withWrites {
-			addWriteTools(server, app)
+			addWriteTools(server, app, finder)
 		}
 
 		streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{

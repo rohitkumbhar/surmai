@@ -309,6 +309,15 @@ describe('McpServerSettings', () => {
     });
   });
 
+  it('says that the write tools need the datasets, and leads to them', async () => {
+    vi.mocked(api.getSettingsForKey).mockResolvedValue({ enabled: true, writeToolsEnabled: false } as never);
+
+    renderWithProviders(<McpServerSettings />);
+
+    expect(await screen.findByText(/need the lists of places, airports and airlines/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Load them under Datasets' })).toHaveAttribute('href', '/#datasets');
+  });
+
   it('lets the admin choose how long tokens may last', async () => {
     vi.mocked(api.getSettingsForKey).mockResolvedValue({
       enabled: true,

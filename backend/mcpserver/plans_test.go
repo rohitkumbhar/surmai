@@ -555,7 +555,7 @@ func TestAddActivity(t *testing.T) {
 		Id: out.Activity.Id, Name: "Boat tour", Description: "Bring a jacket", Address: "Pont Neuf", Start: "2096-06-03T10:00", End: "2096-06-03T11:30",
 		Timezone: "Europe/Paris", ConfirmationCode: "BT-1", Link: "https://example.com/boat", Cost: &mcpserver.Money{Amount: 45, Currency: "EUR"},
 	}
-	if out.Activity.Id == "" || !reflect.DeepEqual(out.Activity, want) {
+	if out.Activity.Id == "" || !reflect.DeepEqual(out.Activity, want) || len(out.Warnings) != 0 {
 		t.Fatalf("unexpected activity %s", pretty(out))
 	}
 
@@ -603,17 +603,19 @@ func TestAddActivityRefusesWhatDoesNotFit(t *testing.T) {
 	expensesBefore, _ := s.app.CountRecords("trip_expenses")
 
 	for contains, args := range map[string]map[string]any{
-		"name is required":              {"start": "2096-06-03T10:00", "amount": 5, "currency": "EUR"},
-		"start must be a local time":    {"name": "x", "start": "Tuesday at 10"},
-		"without a UTC offset":          {"name": "x", "start": "2096-06-03T10:00+02:00"},
-		"end must be a local time":      {"name": "x", "start": "2096-06-03T10:00", "end": "noon"},
-		"end must not be before start":  {"name": "x", "start": "2096-06-03T10:00", "end": "2096-06-03T09:00"},
-		"from 2096-06-01 to 2096-06-05": {"name": "x", "start": "2095-06-03T10:00"},
-		"must be within the trip":       {"name": "x", "start": "2096-06-05T10:00", "end": "2096-06-06T10:00"},
-		"not a destination":             {"name": "x", "start": "2096-06-03T10:00", "destination": "Tokyo"},
-		"web address":                   {"name": "x", "start": "2096-06-03T10:00", "link": "javascript:alert(1)"},
-		"amount must be":                {"name": "x", "start": "2096-06-03T10:00", "amount": -5, "currency": "EUR"},
-		"currency must be":              {"name": "x", "start": "2096-06-03T10:00", "amount": 5},
+		"What is the activity?":              {"start": "2096-06-03T10:00", "amount": 5, "currency": "EUR"},
+		"What day and time does it start?":   {"name": "x"},
+		"What time does it start on June 3":  {"name": "x", "start": "2096-06-03"},
+		`could not read the day "Tuesday"`:   {"name": "x", "start": "Tuesday at 10"},
+		`could not read the time "10:00+02:`: {"name": "x", "start": "2096-06-03T10:00+02:00"},
+		`could not read the time "late"`:     {"name": "x", "start": "2096-06-03T10:00", "end": "2096-06-03 late"},
+		"ends before it starts":              {"name": "x", "start": "2096-06-03T10:00", "end": "2096-06-03T09:00"},
+		"June 3, 2095 is not within the trip, which is from June 1, 2096 to June 5, 2096": {"name": "x", "start": "2095-06-03T10:00"},
+		"June 6, 2096 is not within the trip":                                             {"name": "x", "start": "2096-06-05T10:00", "end": "2096-06-06T10:00"},
+		"not a destination":                                                               {"name": "x", "start": "2096-06-03T10:00", "destination": "Tokyo"},
+		"web address":                                                                     {"name": "x", "start": "2096-06-03T10:00", "link": "javascript:alert(1)"},
+		"amount must be":                                                                  {"name": "x", "start": "2096-06-03T10:00", "amount": -5, "currency": "EUR"},
+		"currency must be":                                                                {"name": "x", "start": "2096-06-03T10:00", "amount": 5},
 	} {
 		s.expectToolError(tokens["owner"], "add_activity", withTrip(args, tripId), contains)
 	}
@@ -623,5 +625,21 @@ func TestAddActivityRefusesWhatDoesNotFit(t *testing.T) {
 
 	if after, _ := s.app.CountRecords("trip_expenses"); after != expensesBefore {
 		t.Fatalf("no expense should have been added, went from %d to %d", expensesBefore, after)
+	}
+}
+
+func TestAddActivityAsksForTheTime(t *testing.T) {
+	s := newWritingServer(t)
+	args := map[string]any{"tripId": tripId, "name": "Eiffel Tower", "start": "2096-06-05"}
+	result, forms := s.callWithForms("add_activity", args,
+		accept(map[string]any{"name": "Eiffel Tower", "startDay": "2096-06-05", "startTime": "ten", "endTime": ""}),
+		accept(map[string]any{"name": "Eiffel Tower", "startDay": "2096-06-05", "startTime": "10 am", "endTime": "11:30 a.m."}))
+	if result.IsError || !strings.HasPrefix(forms[0].Message, "Adding Eiffel Tower to the trip \"Paris in June\"\n- What time does it start on June 5, 2096?") ||
+		!strings.Contains(forms[1].Message, `could not read the time "ten"`) {
+		t.Fatalf("unexpected result %s after %s", pretty(result), pretty(forms))
+	}
+	record, err := s.app.FindFirstRecordByData("activities", "name", "Eiffel Tower")
+	if err != nil || record.GetString("startDate") != "2096-06-05 10:00:00.000Z" || record.GetString("endDate") != "2096-06-05 11:30:00.000Z" {
+		t.Fatalf("unexpected activity %v %v", record, err)
 	}
 }
