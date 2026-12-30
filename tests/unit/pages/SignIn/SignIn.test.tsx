@@ -15,8 +15,9 @@ vi.mock('@src/lib/api', () => ({
   startOAuthFlow: vi.fn(),
 }));
 
+const site = vi.hoisted(() => ({ signupsEnabled: false }));
 vi.mock('@src/app/useSurmaiContext.ts', () => ({
-  useSurmaiContext: () => ({ signupsEnabled: false, isMobile: false, demoMode: false }),
+  useSurmaiContext: () => ({ signupsEnabled: site.signupsEnabled, isMobile: false, demoMode: false }),
 }));
 
 vi.mock('@src/lib/hooks/usePageTitle.ts', () => ({ useDefaultPageTitle: vi.fn() }));
@@ -30,15 +31,23 @@ vi.mock('react-i18next', () => ({
 const api = await import('@src/lib/api');
 const { SignIn } = await import('@src/pages/SignIn/SignIn.tsx');
 
-it.each([
-  ['there is no account and signups are off', { status: 403 }, /There is no account for you here yet/],
+// What the server answers when the rule for new accounts says no
+const refused = { status: 400, response: { message: 'Failed to create record.', data: {} } };
+
+it.each<[string, object, RegExp, boolean?]>([
+  ['there is no account and signups are off', { status: 403 }, /Ask an administrator/],
+  ['there is no account and only the form makes one', refused, /Create one first/, true],
   [
     'the provider has not verified the address',
-    { status: 400, response: { data: { email: { code: 'validation_required' } } } },
+    {
+      status: 400,
+      response: { message: 'Failed to create record.', data: { email: { code: 'validation_required' } } },
+    },
     /Our SSO has not verified your email address/,
   ],
   ['anything else goes wrong', { status: 0 }, /Signing in with Our SSO did not work/],
-])('says so when %s', async (_, error, message) => {
+])('says so when %s', async (_, error, message, signupsEnabled = false) => {
+  site.signupsEnabled = signupsEnabled;
   vi.mocked(api.startOAuthFlow).mockRejectedValue(error);
   render(
     <MantineProvider>

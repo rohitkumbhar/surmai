@@ -72,13 +72,20 @@ export const SignIn = () => {
     startOAuthFlow(name)
       .then(() => navigate('/'))
       .catch((err) => {
-        if (err.status === 403) {
-          // Signups are off, and there is no account to sign in to
+        const { message, data } = err.response || {};
+        // There is no account to sign in to, and the signup rule does not let SSO make one
+        const refused = message === 'Failed to create record.' && !Object.keys(data || {}).length;
+        if (err.status === 403 || refused) {
           setApiError(
-            t(
-              'sso_no_account',
-              'There is no account for you here yet. Ask an administrator of this server to invite you.'
-            )
+            signupsEnabled
+              ? t(
+                  'sso_create_account_first',
+                  'There is no account for you here yet. Create one first, with the same email address.'
+                )
+              : t(
+                  'sso_no_account',
+                  'There is no account for you here yet. Ask an administrator of this server to invite you.'
+                )
           );
         } else if (err.response?.data?.email?.code === 'validation_required') {
           setApiError(

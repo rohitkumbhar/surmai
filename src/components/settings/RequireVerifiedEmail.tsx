@@ -16,7 +16,7 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
   // the same query as the mail settings form, so saving that form updates this switch
   const { data: smtp } = useQuery({ queryKey: ['getSmtpSettings'], queryFn: () => getSmtpSettings() });
   const mailIsOff = !!smtp && !smtp.enabled;
-  const ssoOnly = !!userModel && whoCanSignUp(userModel) === 'sso';
+  const ssoSignups = !!userModel && ['sso', 'everyone'].includes(whoCanSignUp(userModel));
   const title = t('require_verified_email_title', 'Require Verified Email');
 
   const change = (enabled: boolean) => {
@@ -54,9 +54,9 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
         onChange: (event) => change(event.currentTarget.checked),
       }}
     >
-      {(mailIsOff || ssoOnly) && (
+      {(mailIsOff || ssoSignups) && (
         <Stack gap="sm">
-          {ssoOnly && (
+          {ssoSignups && (
             <Text size="sm">
               {t(
                 'require_verified_email_sso',

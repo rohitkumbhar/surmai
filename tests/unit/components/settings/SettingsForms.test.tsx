@@ -419,8 +419,8 @@ describe('Require verified email', () => {
     expect(screen.getByRole('switch')).toBeEnabled();
   });
 
-  it('says that the provider verifies addresses when accounts come from SSO', async () => {
-    show({ enabled: true }, { who: 'sso' });
+  it.each(['sso', 'everyone'])('says that the provider verifies addresses when %s can sign up', async (who) => {
+    show({ enabled: true }, { who });
     expect(await screen.findByText(/the provider has to verify the email address/)).toBeInTheDocument();
   });
 });
@@ -431,14 +431,18 @@ describe('Who can create an account', () => {
   const show = (userModel?: object) =>
     renderSetting(<SignupSettings userModel={userModel as never} refetch={vi.fn()} />);
 
-  it('saves the choice', async () => {
+  it.each([
+    ['SSO (OIDC) only', 'sso'],
+    ['Public signup', 'public'],
+    ['Public and SSO', 'everyone'],
+  ])('saves the choice %s', async (label, who) => {
     vi.mocked(api.setWhoCanSignUp).mockResolvedValue(undefined as never);
     show({ who: 'administrators', oauth2: sso() });
     expect(choice('Administrators only')).toBeChecked();
 
-    await userEvent.click(screen.getByText('SSO (OIDC) only'));
+    await userEvent.click(screen.getByText(label));
 
-    expect(api.setWhoCanSignUp).toHaveBeenCalledWith('sso');
+    expect(api.setWhoCanSignUp).toHaveBeenCalledWith(who);
   });
 
   it.each([
@@ -447,7 +451,14 @@ describe('Who can create an account', () => {
   ])('does not offer SSO while it %s', (_, oauth2) => {
     show({ who: 'administrators', oauth2 });
     expect(choice('SSO (OIDC) only')).toBeDisabled();
+    expect(choice('Public and SSO')).toBeDisabled();
+    expect(choice('Public signup')).toBeEnabled();
     expect(screen.getByRole('link', { name: /Set up single sign-on/ })).toHaveAttribute('href', '/settings#sso');
+  });
+
+  it.each([true, false])('says that SSO makes no accounts with public signup, if SSO is on: %s', (enabled) => {
+    show({ who: 'public', oauth2: sso('oidc', enabled) });
+    expect(!!screen.queryByText(/SSO only signs in people/)).toBe(enabled);
   });
 
   it('says so when SSO was chosen and turned off since', () => {
@@ -467,7 +478,8 @@ describe('Who can create an account', () => {
   });
 
   it.each([
-    [true, 'signup is public', { who: 'everyone', authRule: '' }],
+    [true, 'signup is public', { who: 'public', authRule: '' }],
+    [true, 'signup is public and through SSO', { who: 'everyone', authRule: '' }],
     [false, 'verified email is required', { who: 'everyone', authRule: 'verified = true' }],
     [false, 'signup is not public', { who: 'administrators', authRule: '' }],
     [false, 'the settings are still loading', undefined],

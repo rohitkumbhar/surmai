@@ -13,8 +13,11 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
-// ssoSignupRule is what src/lib/api/pocketbase/settings.ts saves.
-const ssoSignupRule = `@request.context = "oauth2"`
+// The rules src/lib/api/pocketbase/settings.ts saves.
+const (
+	ssoSignupRule  = `@request.context = "oauth2"`
+	formSignupRule = `@request.context != "oauth2"`
+)
 
 // useProvider sets up SSO with a provider that signs everyone in as the given
 // address, and the rule for who may sign up.
@@ -67,6 +70,7 @@ func TestSSOSignup(t *testing.T) {
 		{"signups off", nil, true, http.StatusForbidden, http.StatusForbidden},
 		{"only through SSO", types.Pointer(ssoSignupRule), true, http.StatusOK, http.StatusBadRequest},
 		{"address not verified by the provider", types.Pointer(ssoSignupRule), false, http.StatusBadRequest, http.StatusBadRequest},
+		{"only with the form", types.Pointer(formSignupRule), true, http.StatusBadRequest, http.StatusOK},
 		{"signups on", types.Pointer(""), true, http.StatusOK, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {

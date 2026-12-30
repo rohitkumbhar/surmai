@@ -18,7 +18,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
   const who = userModel && whoCanSignUp(userModel);
   const provider = userModel?.oauth2?.enabled ? userModel.oauth2.providers?.[0] : undefined;
   // Travelers and trips are matched to accounts by email address
-  const anyAddress = who === 'everyone' && !userModel?.authRule?.includes('verified');
+  const anyAddress = (who === 'public' || who === 'everyone') && !userModel?.authRule?.includes('verified');
   // Google, Apple and Microsoft let anyone make an account, a server's own provider does not
   const anyoneAtProvider = who === 'sso' && provider && provider.name !== 'oidc';
 
@@ -28,6 +28,7 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
       'signups_sso_desc',
       'Signing in through SSO for the first time creates an account. The registration form is off.'
     ),
+    public: t('signups_public_desc', 'Anyone who can open this site can create an account with the registration form.'),
     everyone: t(
       'signups_everyone_desc',
       'Anyone who can open this site can create an account, with the registration form or through SSO.'
@@ -66,13 +67,17 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
           data={[
             { value: 'administrators', label: t('signups_administrators', 'Administrators only') },
             { value: 'sso', label: t('signups_sso', 'SSO (OIDC) only'), disabled: !provider },
-            { value: 'everyone', label: t('signups_everyone', 'Public signup') },
+            { value: 'public', label: t('signups_public', 'Public signup') },
+            { value: 'everyone', label: t('signups_everyone', 'Public and SSO'), disabled: !provider },
           ]}
         />
         {who && <Text size="sm">{descriptions[who]}</Text>}
+        {who === 'public' && provider && (
+          <Text size="sm">{t('signups_public_sso', 'SSO only signs in people who already have an account.')}</Text>
+        )}
         {userModel && !provider && who !== 'sso' && (
           <Anchor component={Link} to="/settings#sso" size="sm">
-            {t('signups_sso_needs_setup', 'Set up single sign-on to choose SSO only')}
+            {t('signups_sso_needs_setup', 'Set up single sign-on to let people sign up through SSO')}
           </Anchor>
         )}
         {who === 'sso' && !provider && (
