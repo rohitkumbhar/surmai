@@ -20,6 +20,8 @@ export type TripStop = {
   entries: TripMapMarker[];
   /** From the first check-in there to the last check-out */
   stay?: { from: string; to: string };
+  /** Cruises that set sail from there. Their ports of call there are among the entries. */
+  departures: TripMapMarker[];
 };
 
 /** A line of the trip's route: getting somewhere, or being there. */
@@ -39,19 +41,24 @@ export const buildTripStops = (destinations: Place[] | undefined, markers: TripM
     destination,
     position: toLatLng(destination),
     entries: [],
+    departures: [],
   }));
 
-  for (const marker of markers.filter((m) => m.role === 'place')) {
+  /** Puts a pin with the stops it is nearest to, if it is near any */
+  const atNearest = (marker: TripMapMarker, list: (stop: TripStop) => TripMapMarker[]) => {
     const nearest = Math.min(...stops.map((stop) => distanceTo(stop, marker.position)));
     if (nearest <= NEAR) {
-      stops
-        .filter((stop) => distanceTo(stop, marker.position) === nearest)
-        .forEach((stop) => stop.entries.push(marker));
+      stops.filter((stop) => distanceTo(stop, marker.position) === nearest).forEach((stop) => list(stop).push(marker));
     }
-  }
+  };
+  markers.filter((m) => m.role === 'place').forEach((marker) => atNearest(marker, (stop) => stop.entries));
+  markers
+    .filter((m) => m.role === 'origin' && m.kind === 'cruise')
+    .forEach((marker) => atNearest(marker, (stop) => stop.departures));
 
   for (const stop of stops) {
     stop.entries.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+    stop.departures.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
     const stays = stop.entries.filter((entry) => entry.entryType === 'lodging' && entry.startTime);
     if (stays.length > 0) {
       stop.stay = {

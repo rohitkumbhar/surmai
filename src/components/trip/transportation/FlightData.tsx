@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { AirTrailFlightLine } from '@src/components/airtrail/AirTrailFlightLine.tsx';
 import { Attachments } from '@src/components/trip/attachments/Attachments.tsx';
 import { BookingPeople } from '@src/components/trip/BookingPeople.tsx';
 import { DataLine, EntryNotes } from '@src/components/trip/DataLine.tsx';
@@ -91,6 +92,7 @@ export const FlightData = ({
       details={
         <>
           <FlightStatusLine transportation={transportation} />
+          <AirTrailFlightLine tripId={trip.id} transportation={transportation} />
           <TravellerBadges travellerIds={transportation.travellers} tripTravellers={tripTravellers} />
           <BookingPeople bookedBy={transportation.bookedBy} paidBy={expense?.paidBy} tripTravellers={tripTravellers} />
           {transportationAttachments && (

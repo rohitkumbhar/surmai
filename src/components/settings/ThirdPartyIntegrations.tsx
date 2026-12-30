@@ -2,6 +2,7 @@ import { Alert, Stack } from '@mantine/core';
 import { IconAlien } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import { AirTrailSettingsCard } from '@src/components/settings/AirTrailSettings.tsx';
 import { FlightInfoProviderSettings } from '@src/components/settings/FlightInfoProviderSettings.tsx';
 import { MapTilesSettingsCard } from '@src/components/settings/MapSettings.tsx';
 import { PlacesExplorerSettingsCard } from '@src/components/settings/PlacesExplorerSettings.tsx';
@@ -27,6 +28,7 @@ const ThirdParty = ({ children }: { children: ReactNode }) => {
 export const FlightIntegration = () => (
   <ThirdParty>
     <FlightInfoProviderSettings />
+    <AirTrailSettingsCard />
   </ThirdParty>
 );
 

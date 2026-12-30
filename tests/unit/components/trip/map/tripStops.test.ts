@@ -263,3 +263,29 @@ describe('bend', () => {
     expect(Math.abs(out[16][0] - bend(LISBON, PARIS)[16][0])).toBeGreaterThan(1);
   });
 });
+
+describe('cruises at the stops', () => {
+  const TAMPA: LatLng = [27.95, -82.46];
+  const COZUMEL: LatLng = [20.5, -86.95];
+  const tampa = place('Tampa', TAMPA);
+  const cozumel = place('Cozumel', COZUMEL);
+  const cruise = (more: Partial<TripMapMarker>, position: LatLng) =>
+    marker('c1', position, { entryType: 'transportation', kind: 'cruise', name: 'Aurora', ...more });
+
+  it('puts where a cruise sets sail with the stop it leaves from, and its ports of call among the entries', () => {
+    const leaves = cruise({ role: 'origin', key: 'c1-origin', startTime: '2027-02-06T16:00:00' }, TAMPA);
+    const returns = cruise({ role: 'destination', key: 'c1-destination' }, TAMPA);
+    const calls = cruise({ key: 'c1-port-0', startTime: '2027-02-08T08:00:00' }, COZUMEL);
+    const [atTampa, atCozumel] = buildTripStops([tampa, cozumel], [leaves, returns, calls]);
+
+    expect(atTampa.departures).toEqual([leaves]);
+    expect(atTampa.entries).toEqual([]);
+    expect(atCozumel.departures).toEqual([]);
+    expect(atCozumel.entries).toEqual([calls]);
+  });
+
+  it('leaves the departures of flights out', () => {
+    const [atParis] = buildTripStops([paris], journey('f1', '2027-02-06T10:00:00', CDG, JFK));
+    expect(atParis.departures).toEqual([]);
+  });
+});

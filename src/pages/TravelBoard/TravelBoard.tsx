@@ -334,7 +334,8 @@ const TravelBoard = () => {
                         </span>
                       ) : undefined,
                       name: countryLabel(country.code, country.name),
-                      figure: t('board_days', '{{count}} days', { count: country.days }),
+                      // Without a stay or a journey, the days in each country are not known
+                      figure: country.days ? t('board_days', '{{count}} days', { count: country.days }) : '',
                       value: country.days,
                       sub: [
                         t('board_trip_count', '{{count}} trips', { count: country.trips }),

@@ -1,5 +1,6 @@
 export {
   authWithUsernameAndPassword,
+  signInAsAdministrator,
   currentUser,
   logoutCurrentUser,
   isSessionRejected,
@@ -71,12 +72,9 @@ export {
   updateUserAdminAction,
   deleteUserAdminAction,
   updateAdminUser,
-  areSignupsEnabled,
-  disableUserSignups,
-  enableUserSignups,
+  whoCanSignUp,
+  setWhoCanSignUp,
   setEmailVerificationRequired,
-  disablePasswordAuth,
-  enablePasswordAuth,
   disableOAuth2Provider,
   sendUserAccountInvitation,
   getSettingsForKey,
@@ -233,3 +231,16 @@ export {
   checkImmichServer,
   type ImmichServerCheck,
 } from '@src/lib/api/pocketbase/photos.ts';
+
+export {
+  getAirTrailStatus,
+  connectAirTrail,
+  disconnectAirTrail,
+  listAirTrailFlights,
+  addFlightToAirTrail,
+  listAirTrailLinks,
+  linkAirTrailFlight,
+  unlinkAirTrailFlight,
+  checkAirTrailServer,
+  type AirTrailServerCheck,
+} from '@src/lib/api/pocketbase/airtrail.ts';

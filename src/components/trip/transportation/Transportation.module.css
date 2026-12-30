@@ -1,0 +1,6 @@
+
+
+/* Mantine's subtle red is shade 7 in light mode, under 4.5:1 on white and on its own hover tint. Dark mode reads already */
+:root[data-mantine-color-scheme='light'] .removePort {
+  color: var(--mantine-color-red-9);
+}

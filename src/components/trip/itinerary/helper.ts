@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { cruiseTimeOn, isCruise } from '@src/lib/cruise.ts';
+
 import type { Activity, ItineraryLine, Lodging, Transportation, Trip } from '@src/types/trips.ts';
 import type { Dayjs } from 'dayjs';
 
@@ -107,6 +109,8 @@ const timeOn = (line: ItineraryLine, day: Dayjs) => {
   const on = (date?: string) => !!date && dayjs(date).isSame(day, 'day');
   if (line.itineraryType === 'transportation') {
     const transportation = line as Transportation;
+    const inPort = isCruise(transportation) ? cruiseTimeOn(transportation, day) : undefined;
+    if (inPort) return dayjs(inPort).valueOf();
     return dayjs(
       on(transportation.departureTime) || !on(transportation.arrivalTime)
         ? transportation.departureTime

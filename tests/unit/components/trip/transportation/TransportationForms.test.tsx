@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { withQueryClient } from '@tests/unit/helpers/queryClient';
+
 import type { Expense, Transportation, TravellerProfile, Trip } from '@src/types/trips';
 import type { ReactElement } from 'react';
 
@@ -51,7 +53,14 @@ const flight = {
   },
 } as unknown as Transportation;
 
-const renderForm = (ui: ReactElement) => render(<MantineProvider>{ui}</MantineProvider>);
+const renderForm = (ui: ReactElement) => {
+  const Wrapper = withQueryClient();
+  return render(
+    <MantineProvider>
+      <Wrapper>{ui}</Wrapper>
+    </MantineProvider>
+  );
+};
 
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
 

@@ -1,5 +1,5 @@
 import { Anchor, Card, Group, Progress, Text, UnstyledButton } from '@mantine/core';
-import { IconBed } from '@tabler/icons-react';
+import { IconAnchor, IconBed } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,8 +9,10 @@ import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
 import { AgendaIcon } from '@src/components/home/AgendaIcon.tsx';
 import classes from '@src/components/home/Home.module.css';
 import { useAgendaText } from '@src/components/home/useAgendaText.ts';
+import { cruiseDayTexts } from '@src/components/trip/itinerary/cruiseDayTexts.ts';
 import { FlightStatusLine } from '@src/components/trip/transportation/FlightStatusLine.tsx';
 import { eventsOnDay, stayOnNight } from '@src/lib/agenda.ts';
+import { isCruise } from '@src/lib/cruise.ts';
 import { getFormatTimeString } from '@src/lib/time.ts';
 import { tripDays, tripPhase } from '@src/lib/tripPhase.ts';
 
@@ -29,6 +31,11 @@ export const TripNowCard = ({ entries, agenda }: { entries: TripEntries; agenda:
   const phase = tripPhase(trip);
   const events = eventsOnDay(agenda, trip.id, selectedDay);
   const stay = stayOnNight(entries.lodgings, selectedDay);
+  // Leaving and coming back are on the agenda already; the ports in between are not
+  const ports = (entries.transportations || [])
+    .filter(isCruise)
+    .flatMap((cruise) => cruiseDayTexts((key, fallback, options) => t(key, fallback, options || {}), cruise, selectedDay, user))
+    .filter((row) => row.type === 'port');
   const timeFormat = getFormatTimeString(user);
 
   return (
@@ -79,7 +86,7 @@ export const TripNowCard = ({ entries, agenda }: { entries: TripEntries; agenda:
         })}
       </div>
 
-      {events.length === 0 && !stay && (
+      {events.length === 0 && !stay && ports.length === 0 && (
         <Text size="sm" c="dimmed" py="xs">
           {t('nothing_planned_today', 'Nothing planned for this day.')}
         </Text>
@@ -110,6 +117,24 @@ export const TripNowCard = ({ entries, agenda }: { entries: TripEntries; agenda:
           </div>
         );
       })}
+      {ports.map((port, index) => (
+        <div className={classes.row} key={`port-${index}`}>
+          <div className={classes.icon}>
+            <IconAnchor size={18} stroke={1.6} />
+          </div>
+          <div className={classes.rowText}>
+            <Text fw={600} size="sm" truncate>
+              {port.title}
+            </Text>
+            <Text size="xs" c="dimmed" truncate>
+              {port.meta.join(' · ')}
+            </Text>
+          </div>
+          <Text size="sm" c="dimmed" className="surmai-numbers" style={{ whiteSpace: 'nowrap' }}>
+            {port.time}
+          </Text>
+        </div>
+      ))}
       {stay && (
         <div className={classes.row}>
           <div className={classes.icon}>

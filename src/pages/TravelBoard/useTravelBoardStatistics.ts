@@ -86,7 +86,7 @@ export const useTravelBoardStatistics = (year: string | null) => {
     const yearNumber = Number(year);
     const within = all ? undefined : { from: dayjs(`${year}-01-01`), to: dayjs(`${yearNumber + 1}-01-01`) };
     const days = daysAway(trips, within);
-    const countries = countriesOf(trips);
+    const countries = countriesOf(trips, { transportations, lodgings, activities });
     const earlier = all ? [] : (allTrips || []).filter((trip) => dayjs(trip.startDate).year() < yearNumber);
     // nothing to compare the first year of travel with
     const previousYearTrips =
@@ -116,7 +116,7 @@ export const useTravelBoardStatistics = (year: string | null) => {
       byCategory: [...(expenseSummary?.byCategory || [])].sort((a, b) => b.total - a.total),
       firstTrip: [...trips].sort((a, b) => dayjs(a.startDate).valueOf() - dayjs(b.startDate).valueOf())[0],
     };
-  }, [trips, year, allTrips, expenseTrips, expenseSummary, transportations, lodgings]);
+  }, [trips, year, allTrips, expenseTrips, expenseSummary, transportations, lodgings, activities]);
 
   const stats = useMemo(() => {
     if (!trips) return null;

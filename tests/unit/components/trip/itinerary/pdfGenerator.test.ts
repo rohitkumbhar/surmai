@@ -105,6 +105,24 @@ describe('downloadItinerary', () => {
     expect(fileName()).toBe('Paris 2026_Itinerary.pdf');
   });
 
+  it('prints the ports and sea days of a cruise', () => {
+    const cruise = {
+      ...flight,
+      id: 'cruise-1',
+      type: 'cruise',
+      origin: 'Tampa',
+      destination: 'Tampa',
+      departureTime: '2026-07-04T16:00:00',
+      arrivalTime: '2026-07-07T07:00:00',
+      metadata: { ship: 'Aurora', portCalls: [{ place: { id: 'p1', name: 'Cozumel' }, arrival: '2026-07-06T08:00:00Z' }] },
+    } as unknown as Transportation;
+    downloadItinerary(trip, [cruise], [], [], undefined, travellers);
+
+    expect(days()[1].block).toContain('At sea');
+    expect(days()[2].block).toContain('In port: Cozumel');
+    expect(days()[2].block).not.toContain('Tampa');
+  });
+
   it('leaves out the destinations and travellers when the trip has neither', () => {
     downloadItinerary({ ...trip, destinations: [], participants: [] } as unknown as Trip, [], [], [], undefined);
 

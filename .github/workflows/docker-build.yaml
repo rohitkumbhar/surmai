@@ -2,10 +2,21 @@ name: Docker Image Build
 on:
   push:
     branches: [ "main" ]
+    # Not for tags: those are always built
+    paths: &paths
+      - "**"
+      # Gazetteer has an image of its own. The backend uses only these parts of
+      # it: add a folder here when it starts to use another one.
+      - "!gazetteer/**"
+      - "gazetteer/osm/**"
+      - "gazetteer/squares/**"
+      - "gazetteer/go.mod"
+      - "gazetteer/go.sum"
     tags:
       - '*'
   pull_request:
     branches: [ "main" ]
+    paths: *paths
 
 # The registry login below uses a PAT, so the workflow token only needs to read
 # the repository. A pull request only builds the image, and one from a fork is

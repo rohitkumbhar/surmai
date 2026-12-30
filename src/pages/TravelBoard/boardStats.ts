@@ -2,10 +2,12 @@ import dayjs from 'dayjs';
 
 import { arrivalZone, departureZone } from '@src/lib/bookingZones.ts';
 import { countryCodeFor } from '@src/lib/countries.ts';
+import { cruiseOf } from '@src/lib/cruise.ts';
+import { fromStored } from '@src/lib/localTime.ts';
 import { countNights, travelMinutes } from '@src/lib/time.ts';
 import { tripDays } from '@src/lib/tripPhase.ts';
 
-import type { Lodging, Place, Transportation, Trip } from '@src/types/trips.ts';
+import type { Activity, Lodging, Place, Transportation, Trip } from '@src/types/trips.ts';
 
 /** The Earth's circumference at the equator, to say how far "around the world" a year's flights went. */
 export const EARTH_KM = 40075;
@@ -113,28 +115,85 @@ export const perYear = (trips: Trip[]) => {
 
 export type CountryVisit = { key: string; code?: string; name: string; days: number; trips: number; places: string[] };
 
+/** What was booked on the trips, which tells where people were on which day. */
+export type Bookings = { transportations?: Transportation[]; lodgings?: Lodging[]; activities?: Activity[] };
+
+const countryKey = (name: string | undefined) => countryCodeFor(name) || name?.trim().toLowerCase() || undefined;
+
+const dayOf = (time: string | undefined) => (time ? dayjs(time).format('YYYY-MM-DD') : '');
+
 /**
- * The countries the trips went to, most days first. A trip's days count for
- * each country it went to, since a trip's days are not split by place.
+ * How many days of a trip were spent in each of its countries. A day counts for
+ * a country when a stay, an activity, a cruise's port or either end of a journey
+ * is there, so a travel day counts for both. Days with nothing on them count
+ * when the days before and after are in the same country, and for none otherwise
+ * or on a cruise. All the days of a trip to one country are spent there.
  */
-export const countriesOf = (trips: Trip[]) => {
+const daysPerCountry = (trip: Trip, countries: Set<string>, bookings: Bookings) => {
+  const days = tripDays(trip).map((day) => ({ day: day.format('YYYY-MM-DD'), in: new Set<string>() }));
+  if (countries.size === 1) {
+    return new Map([...countries].map((key) => [key, days.length]));
+  }
+
+  const wasIn = (place: { countryName?: string; countryCode?: string } | undefined, from: string, to = from) => {
+    // Airports have the code of their country instead of its name
+    const key = countryKey(place?.countryName) || place?.countryCode;
+    if (!key || !from || !countries.has(key)) return;
+    days.filter(({ day }) => day >= from && day <= to).forEach((entry) => entry.in.add(key));
+  };
+  const ofTrip = <T extends { trip: string }>(entries: T[] = []) => entries.filter((entry) => entry.trip === trip.id);
+  ofTrip(bookings.lodgings).forEach(({ metadata, startDate, endDate }) =>
+    wasIn(metadata?.place, dayOf(startDate), dayOf(endDate))
+  );
+  ofTrip(bookings.activities).forEach(({ metadata, startDate }) => wasIn(metadata?.place, dayOf(startDate)));
+  const onCruise = new Set<string>();
+  ofTrip(bookings.transportations).forEach((entry) => {
+    const [from, to] = [dayOf(entry.departureTime), dayOf(entry.arrivalTime)];
+    wasIn(entry.metadata?.origin, from);
+    wasIn(entry.metadata?.destination, to);
+    const cruise = cruiseOf(entry);
+    if (!cruise) return;
+    days.filter(({ day }) => day > from && day < to).forEach(({ day }) => onCruise.add(day));
+    cruise.portCalls.forEach(({ place, arrival, allAboard }) =>
+      wasIn(place, dayOf(fromStored(arrival)), dayOf(fromStored(allAboard || arrival)))
+    );
+  });
+
+  let last = -1;
+  days.forEach((entry, index) => {
+    if (entry.in.size === 0) return;
+    const before = days[last]?.in;
+    const same = [...entry.in].filter((key) => before?.has(key));
+    const gaps = days.slice(last + 1, index).filter(({ day }) => !onCruise.has(day));
+    gaps.forEach((gap) => same.forEach((key) => gap.in.add(key)));
+    last = index;
+  });
+  return new Map([...countries].map((key) => [key, days.filter((entry) => entry.in.has(key)).length]));
+};
+
+/**
+ * The countries the trips went to, most days first. Without anything booked
+ * that says which days were spent in which, a trip to several countries counts
+ * for each of them, but its days for none.
+ */
+export const countriesOf = (trips: Trip[], bookings: Bookings = {}) => {
   const countries = new Map<string, CountryVisit>();
   trips.forEach((trip) => {
-    const days = tripDays(trip).length;
-    const seen = new Set<string>();
+    const inTrip = new Set<string>();
     (trip.destinations || []).forEach((destination) => {
       const name = destination.countryName?.trim();
-      if (!name) return;
-      const code = countryCodeFor(name);
-      const key = code || name.toLowerCase();
-      const country = countries.get(key) || { key, code, name, days: 0, trips: 0, places: [] };
-      if (!seen.has(key)) {
-        country.days += days;
+      const key = countryKey(name);
+      if (!name || !key) return;
+      const country = countries.get(key) || { key, code: countryCodeFor(name), name, days: 0, trips: 0, places: [] };
+      if (!inTrip.has(key)) {
         country.trips++;
-        seen.add(key);
+        inTrip.add(key);
       }
       if (destination.name && !country.places.includes(destination.name)) country.places.push(destination.name);
       countries.set(key, country);
+    });
+    daysPerCountry(trip, inTrip, bookings).forEach((days, key) => {
+      countries.get(key)!.days += days;
     });
   });
   return [...countries.values()].sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));

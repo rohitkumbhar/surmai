@@ -1,4 +1,4 @@
-import { IconBike, IconBus, IconCar, IconParking, IconPlane, IconShip, IconTrain } from '@tabler/icons-react';
+import { IconAnchor, IconBike, IconBus, IconCar, IconParking, IconPlane, IconShip, IconTrain } from '@tabler/icons-react';
 import { createElement } from 'react';
 
 import type { AddType } from '@src/components/trip/Section.tsx';
@@ -13,6 +13,7 @@ export const transportationAddTypes = (t: TFunction): AddType[] => [
   { type: 'bus', label: t('transportation_bus', 'Bus'), icon: icon(IconBus) },
   { type: 'car', label: t('transportation_car_taxi', 'Car'), icon: icon(IconCar) },
   { type: 'boat', label: t('transportation_boat', 'Boat'), icon: icon(IconShip) },
+  { type: 'cruise', label: t('transportation_cruise', 'Cruise'), icon: icon(IconAnchor) },
   { type: 'bike', label: t('transportation_bike', 'Bike'), icon: icon(IconBike) },
   { type: 'car_rental', label: t('transportation_rental_car', 'Car Rental'), icon: icon(IconCar), divider: true },
   { type: 'parking', label: t('transportation_parking', 'Parking'), icon: icon(IconParking) },

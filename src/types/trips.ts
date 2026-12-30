@@ -251,6 +251,39 @@ export type ParkingFormSchema = {
   notes?: string;
 };
 
+/** A stop of a cruise. Its times are ship time, with no time zone, stored like other booking times; see docs/time-zones.md. */
+export type PortCall = {
+  place: Place;
+  arrival: string;
+  /** When everyone has to be back on the ship */
+  allAboard?: string;
+  /** Anchored off the port, with small boats to the shore */
+  tender?: boolean;
+};
+
+/** The details of a cruise, kept in the metadata of its booking. */
+export type CruiseDetails = {
+  ship?: string;
+  cabin?: string;
+  portCalls: PortCall[];
+};
+
+export type PortCallFormSchema = {
+  key: string;
+  place?: Place;
+  arrival?: string | null;
+  allAboard?: string | null;
+  tender: boolean;
+};
+
+export type CruiseFormSchema = Omit<TransportationFormSchema, 'origin' | 'destination'> & {
+  origin?: Place | string;
+  destination?: Place | string;
+  ship: string;
+  cabin: string;
+  portCalls: PortCallFormSchema[];
+};
+
 export type CroppedImage = {
   height: number;
   width: number;

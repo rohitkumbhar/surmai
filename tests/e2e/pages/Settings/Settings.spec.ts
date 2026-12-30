@@ -325,7 +325,7 @@ test.describe('Settings', () => {
 
       await signInAsSuperuser(page, user);
       await page.goto('/settings');
-      await page.getByRole('link', { name: 'Sign-in & email', exact: true }).click();
+      await page.getByRole('link', { name: 'Mail server', exact: true }).click();
 
       // these inputs are required, so their accessible name carries the
       // asterisk; the name attribute is unambiguous

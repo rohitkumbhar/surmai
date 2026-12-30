@@ -62,6 +62,7 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		adminRoutes.GET("/travellers/{id}/deletion", R.PreviewTravellerDeletion)
 		adminRoutes.DELETE("/travellers/{id}", R.DeleteTraveller)
 		adminRoutes.POST("/immich/check", R.CheckImmichServer)
+		adminRoutes.POST("/airtrail/check", R.CheckAirTrailServer)
 
 		assistantRoutes := se.Router.Group("/api/surmai/assistant")
 		assistantRoutes.Bind(apis.RequireSuperuserAuth())
@@ -112,6 +113,16 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		tripRoutes.POST("/albums", R.AddTripAlbum)
 		tripRoutes.GET("/photos", R.ListTripPhotos)
 		tripRoutes.GET("/albums/{albumId}/photos/{photoId}/{size}", R.GetTripPhoto)
+		// Flights from and to the user's AirTrail, only when they ask. The
+		// links belong to the user, so reading the trip is enough.
+		tripRoutes.GET("/airtrail/flights", R.ListAirTrailFlights)
+		tripRoutes.POST("/airtrail/flights", R.AddFlightToAirTrail).
+			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
+		tripRoutes.GET("/airtrail/links", R.ListAirTrailLinks)
+		tripRoutes.POST("/airtrail/links", R.LinkAirTrailFlight).
+			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
+		tripRoutes.DELETE("/airtrail/links/{transportationId}", R.UnlinkAirTrailFlight).
+			Bind(middleware.RequireTripReadAccess()).Unbind(middleware.RequireTripAccessId)
 
 		// MCP server, for connecting an AI assistant to the user's trips. It
 		// authenticates with personal access tokens rather than sessions, and
@@ -140,6 +151,13 @@ func (surmai *SurmaiApp) RegisterRoutes(app core.App) {
 		pushRoutes.POST("/devices", R.RegisterPushDevice)
 		pushRoutes.POST("/devices/remove", R.RemovePushDevice)
 		pushRoutes.POST("/test", R.TestPushDevice)
+
+		// The user's own AirTrail account
+		airTrailRoutes := se.Router.Group("/api/surmai/airtrail")
+		airTrailRoutes.Bind(apis.RequireAuth("users"))
+		airTrailRoutes.GET("", R.GetAirTrail)
+		airTrailRoutes.POST("/account", R.ConnectAirTrail)
+		airTrailRoutes.DELETE("/account", R.DisconnectAirTrail)
 
 		se.Router.GET("/api/surmai/expenses/summary", R.GetExpenseSummary).Bind(apis.RequireAuth("users"))
 
@@ -212,6 +230,7 @@ func (surmai *SurmaiApp) RegisterEventHooks(app core.App) {
 	app.OnRecordAfterDeleteSuccess("invitations").BindFunc(hooks.SettleDeletedInvitation)
 
 	app.OnRecordValidate("users").BindFunc(hooks.CheckAccountEmail)
+	app.OnRecordAuthWithOAuth2Request("users").BindFunc(hooks.UseProviderEmail)
 	app.OnRecordCreate("users").BindFunc(hooks.AssignTravellerProfileOnUserCreate)
 	app.OnRecordCreate("users").BindFunc(hooks.CreateNotificationsForNewUser)
 	app.OnRecordUpdate("users").BindFunc(hooks.AssignTravellerProfileOnUserVerified)
