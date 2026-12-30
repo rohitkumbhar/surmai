@@ -161,7 +161,8 @@ Paris at 21:00 shows those two times, with no UTC offset. A transportation also 
 when Surmai knows them (`originTimezone`, `destinationTimezone`).
 
 A cruise also gives its ship and cabin in `details`, and its ports of call in `portCalls`, each with its arrival and
-all-aboard times. Those are ship time, the time on board, and have no time zone.
+all-aboard times. Those are ship time, the time on board, and have no time zone. `get_itinerary` gives each day the ship
+spends in a port, and `search_trips` finds a cruise by its ship or any of its ports, accents aside.
 
 A trip's start and end dates are the one exception: they are given in the time zone set under **Preferences** in your
 profile, named in the `timezone` field, or in UTC when you have not set one. The **AI Assistants** tab explains this and

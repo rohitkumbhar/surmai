@@ -27,6 +27,58 @@ func addLists(t *testing.T, s *testServer) {
 	}
 }
 
+// search_trips finds a cruise by its ship and its ports, accents aside, and
+// only on the trips the user may see
+func TestSearchTripsFindsACruise(t *testing.T) {
+	s := newServer(t)
+	cruise := func(trip string) string {
+		return testutil.CreateRecord(t, s.app, "transportations", map[string]any{
+			"trip": trip, "type": "cruise", "origin": "Tampa", "destination": "Galveston",
+			"departureTime": "2096-06-02 16:00:00.000Z", "arrivalTime": "2096-06-07 07:00:00.000Z",
+			"metadata": map[string]any{"ship": "Aurora", "portCalls": []map[string]any{
+				{"place": map[string]any{"name": "Roatán"}, "arrival": "2096-06-04T09:00:00Z"},
+				{"place": map[string]any{"name": "Cozumel"}, "arrival": "2096-06-05T08:00:00Z"},
+			}},
+		}).Id
+	}
+	ours, theirs := cruise(tripId), cruise(strangerTripId)
+
+	search := func(who, query string) string {
+		var out mcpserver.SearchTripsOutput
+		s.ok(tokens[who], "search_trips", map[string]any{"query": query}, &out)
+		got := []string{}
+		for _, result := range out.Results {
+			got = append(got, result.Id)
+		}
+		return strings.Join(got, ",")
+	}
+	for _, c := range []struct{ who, query, want string }{
+		{"owner", "aurora", ours},
+		{"owner", "roatan", ours},
+		{"owner", "Roatán", ours},
+		{"owner", "cozumel aurora", ours},
+		{"owner", "galveston", ours},
+		{"owner", "nassau", ""},
+		{"traveller", "roatan", ours},
+		{"collaborator", "aurora", ours},
+		{"stranger", "roatan", theirs},
+	} {
+		if got := search(c.who, c.query); got != c.want {
+			t.Errorf("%s searching %q: expected %q, got %q", c.who, c.query, c.want, got)
+		}
+	}
+
+	// someone who has lost access no longer finds it
+	trip, _ := s.app.FindRecordById("trips", tripId)
+	trip.Set("collaborators", []string{})
+	if err := s.app.Save(trip); err != nil {
+		t.Fatal(err)
+	}
+	if got := search("collaborator", "aurora"); got != "" {
+		t.Errorf("a former collaborator found %q", got)
+	}
+}
+
 func newWritingServer(t *testing.T) *testServer {
 	s := newServer(t)
 	setSettings(t, s.app, mcpserver.Settings{Enabled: true, WriteToolsEnabled: true})
