@@ -18,7 +18,8 @@ func flightResponse(extra string) string {
 	  "num_pages": 1,
 	  "flights": [{
 	    "ident": "AA100",
-	    "operator": "American Airlines",
+	    "operator": "AAL",
+	    "operator_iata": "AA",
 	    "flight_number": "100",
 	    "origin": {"code_iata": "JFK", "name": "John F Kennedy Intl", "timezone": "America/New_York"},
 	    "destination": {"code_iata": "LHR", "name": "London Heathrow", "timezone": "Europe/London"}
@@ -67,8 +68,10 @@ func TestGetFlightRoute(t *testing.T) {
 	if route.Origin.Timezone != "America/New_York" || route.Destination.Timezone != "Europe/London" {
 		t.Errorf("time zones = %s / %s", route.Origin.Timezone, route.Destination.Timezone)
 	}
-	if route.Airline.Name != "American Airlines" {
-		t.Errorf("airline = %q, want American Airlines", route.Airline.Name)
+	// FlightAware names the operator by its ICAO code; the IATA code finds it
+	// among Surmai's airlines
+	if route.Airline.Name != "AAL" || route.Airline.Code != "AA" {
+		t.Errorf("airline = %+v, want AAL with the code AA", route.Airline)
 	}
 	if got := route.DepartureTime.UTC().Format("2006-01-02T15:04:05Z"); got != "2026-06-01T10:00:00Z" {
 		t.Errorf("departure = %q, want the scheduled time", got)

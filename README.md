@@ -197,7 +197,9 @@ It uses data from:
 - [OurAirports](https://ourairports.com/data/) for airports
 - [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database) and
   [OpenStreetMap](https://www.openstreetmap.org/copyright), © its contributors, for cities and other destinations
-- [dotmarn/Airlines](https://github.com/dotmarn/Airlines) for airlines
+- [OpenTravelData](https://github.com/opentraveldata/opentraveldata) for airlines and when they had their codes, changed
+  and under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), together with
+  [dotmarn/Airlines](https://github.com/dotmarn/Airlines)
 - [ExchangeRate-API](https://www.exchangerate-api.com/docs/free) for exchange rates
 
 The icon is this [fish from SVG Repo](https://www.svgrepo.com/svg/280960/fish).

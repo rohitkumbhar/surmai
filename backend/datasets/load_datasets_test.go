@@ -46,6 +46,55 @@ func TestLoadAirlinesDataset(t *testing.T) {
 	}
 }
 
+// The bundled list: a code can be there twice, but not for the same airline.
+func TestAirlinesOfACode(t *testing.T) {
+	useBundledFiles(t)
+	app := testutil.NewApp(t)
+	// A server that has the list from before
+	testutil.CreateRecord(t, app, "airlines", map[string]any{"code": "AZ", "name": "Alitalia"})
+
+	if _, err := datasets.LoadAirlinesDataset(app); err != nil {
+		t.Fatal(err)
+	}
+	airlines, err := app.FindAllRecords("airlines")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, airline := range airlines {
+		entry := airline.GetString("code") + " " + airline.GetString("name")
+		if seen[entry] || airline.GetString("code") == "" {
+			t.Errorf("%q is there twice, or has no code", entry)
+		}
+		seen[entry] = true
+	}
+
+	for _, c := range []struct{ code, day, want string }{
+		{"AZ", "2011-06-01", "Alitalia"},
+		{"AZ", "2021-10-15", "Alitalia"},
+		{"AZ", "2021-10-16", "ITA Airways"},
+		{"AZ", "", "ITA Airways"},
+		{"EC", "", "easyJet Europe"},
+		{"W4", "", "Wizz Air Malta"},
+		{"VL", "", "Lufthansa City Airlines"},
+		{"4Y", "", "Discover Airlines"},
+		{"LA", "2011-06-01", "LAN Airlines"},
+		{"CO", "2011-06-01", "Continental Airlines"},
+		{"AB", "2011-06-01", "Air Berlin"},
+		{"UK", "", ""}, // nobody has it
+		{"EJ", "", ""}, // two airlines have it
+		{"", "", ""},
+	} {
+		got := ""
+		if airline := datasets.FindAirline(app, c.code, c.day); airline != nil {
+			got = airline.GetString("name")
+		}
+		if got != c.want {
+			t.Errorf("%s on %q is %q, want %q", c.code, c.day, got, c.want)
+		}
+	}
+}
+
 func TestLoadAirportsDataset(t *testing.T) {
 	useBundledFiles(t)
 	app := testutil.NewApp(t)

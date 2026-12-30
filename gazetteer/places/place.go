@@ -29,6 +29,7 @@ type place struct {
 	near  int  // places to stay within 3 km, or on the island
 	own   int  // the ones that are nearer to it than to any other place
 	apart bool // whether a neighbourhood is outside of cities and towns
+	port  bool // whether a ferry or cruise ship calls there
 	taken bool // whether the list has it
 }
 
@@ -39,9 +40,10 @@ func (p *place) wanted() bool {
 	case "city":
 		return true
 	case "town":
-		return p.near >= 1 || p.people >= 5000
+		return p.near >= 1 || p.people >= 5000 || p.port
 	case "village":
-		return p.near >= 3 && p.own >= 2
+		// In a port such as Geiranger, the hotels can all be nearer to a hamlet
+		return p.near >= 3 && (p.own >= 2 || p.port)
 	case "hamlet":
 		return p.own >= 15
 	case "suburb", "neighbourhood":
@@ -227,6 +229,28 @@ func countStays(stays [][2]float64, places []*place) {
 					p.apart = false
 				}
 			})
+		}
+	}
+}
+
+// findPorts marks the town or village nearest to each ferry terminal.
+func findPorts(terminals [][2]float64, places []*place) {
+	near := grid{}
+	for _, p := range places {
+		if p.kind == "town" || p.kind == "village" {
+			near.add(p)
+		}
+	}
+	for _, at := range terminals {
+		var nearest *place
+		nearestKm := 3.0
+		near.around(at[0], at[1], 3, func(p *place, km float64) {
+			if km < nearestKm {
+				nearest, nearestKm = p, km
+			}
+		})
+		if nearest != nil {
+			nearest.port = true
 		}
 	}
 }

@@ -25,10 +25,10 @@ import (
 const Path = "v1/places.json.gz"
 
 // Filter says what osmium has to pick for the list: the places, the hotels and
-// the like that tell which ones people travel to, and the borders.
+// ferry terminals that tell which ones people travel to, and the borders.
 var Filter = []string{
 	"nwr/place=city,town,village,hamlet,island", "n/place=suburb,neighbourhood",
-	"nwr/tourism=" + strings.Join(stays, ","), "nwr/leisure=resort", "r/ISO3166-1", "r/ISO3166-2",
+	"nwr/tourism=" + strings.Join(stays, ","), "nwr/leisure=resort", "nwr/amenity=ferry_terminal", "r/ISO3166-1", "r/ISO3166-2",
 }
 
 var stays = []string{"hotel", "hostel", "guest_house", "motel", "apartment", "chalet"}
@@ -70,7 +70,7 @@ func Make(source io.Reader) (content []byte, count int, err error) {
 	// The world takes a lot of memory, so it is given back sooner than usual
 	defer debug.SetGCPercent(debug.SetGCPercent(25))
 	var places []*place
-	var stays [][2]float64
+	var stays, terminals [][2]float64
 	countries, states := regions{}, regions{}
 	err = eachFeature(source, func(f found) {
 		if f.place != nil {
@@ -78,6 +78,9 @@ func Make(source io.Reader) (content []byte, count int, err error) {
 		}
 		if f.stay {
 			stays = append(stays, f.at)
+		}
+		if f.terminal {
+			terminals = append(terminals, f.at)
 		}
 		if f.country != nil {
 			countries.add(f.country)
@@ -93,6 +96,7 @@ func Make(source io.Reader) (content []byte, count int, err error) {
 		return nil, 0, errors.New("the places, the hotels or the borders are missing")
 	}
 	countStays(stays, places)
+	findPorts(terminals, places)
 	list = merge(list, places, countries, states)
 	if err := setTimeZones(list); err != nil {
 		return nil, 0, err
@@ -135,7 +139,7 @@ type feature struct {
 // found is what a feature is used for.
 type found struct {
 	place          *place
-	stay           bool
+	stay, terminal bool
 	at             [2]float64
 	country, state *region
 }
@@ -145,8 +149,9 @@ func read(f feature) (all found) {
 	if tags["place"] != "" {
 		all.place = newPlace(f)
 	}
-	if slices.Contains(stays, tags["tourism"]) || tags["leisure"] == "resort" {
-		all.stay = true
+	all.stay = slices.Contains(stays, tags["tourism"]) || tags["leisure"] == "resort"
+	all.terminal = tags["amenity"] == "ferry_terminal"
+	if all.stay || all.terminal {
 		all.at[0], all.at[1], _ = f.Geometry.middle()
 	}
 	// Some islands have a code too, such as Java, which has provinces

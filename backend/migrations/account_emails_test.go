@@ -27,7 +27,7 @@ func TestAccountEmailsIgnoreCapitals(t *testing.T) {
 		t.Fatal("a new database compares capitals")
 	}
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	if _, err := runner.Down(2); err != nil { // the ones after it
+	if _, err := runner.Down(3); err != nil { // the ones after it
 		t.Fatal(err)
 	}
 	if reverted, err := runner.Down(1); err != nil || !slices.Equal(reverted, []string{name}) {
@@ -69,7 +69,7 @@ func TestAccountEmailsIgnoreCapitals(t *testing.T) {
 		t.Error("another account could take the address")
 	}
 
-	if _, err := runner.Down(3); err != nil {
+	if _, err := runner.Down(4); err != nil {
 		t.Fatal(err)
 	}
 	setEmail("two@example.com")

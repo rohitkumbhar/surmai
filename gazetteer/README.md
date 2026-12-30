@@ -195,7 +195,8 @@ To renew that copy, download the file to `backend/datasets` in this repository u
   [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database), which Surmai had before.
   Those keep their names, so nobody misses one.
 - It adds what OpenStreetMap has beyond that and people travel to, which it tells by the hotels: a village needs two of its
-  own, a hamlet fifteen, and an island five. The rules are in [places/place.go](places/place.go).
+  own, a hamlet fifteen, and an island five. A town with a ferry terminal needs none, and a village with one only needs
+  three nearby. The rules are in [places/place.go](places/place.go).
 - Each has its names in the languages of Surmai, and the ones it had before, such as Saigon.
 - Each has its time zone, from [tzf](https://github.com/ringsaturn/tzf), so that Surmai does not have to work it out.
 - The best known come first. Surmai shows search results in that order.

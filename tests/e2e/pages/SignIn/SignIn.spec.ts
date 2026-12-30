@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { superuser } from '@tests/e2e/fixtures/test';
+
 test.describe('SignIn Page', () => {
   test.beforeEach(async ({ page }) => {
     // page.on('console', (msg) => console.log(msg.text()));
@@ -94,6 +96,22 @@ test.describe('SignIn Page', () => {
     await page.getByRole('button', { name: 'Sign In' }).click();
 
     // Check that we've navigated to the home page
+    await expect(page.getByText('All future trips ordered by start date')).toBeVisible();
+  });
+
+  test('an administrator can sign in while password login is off', async ({ page }) => {
+    await page.route(/auth-methods/, (route) =>
+      route.fulfill({ json: { password: { enabled: false }, oauth2: { enabled: false, providers: [] } } })
+    );
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Administrator sign-in' })).toBeVisible();
+    await expect(page.getByTestId('email')).toBeHidden();
+
+    await page.getByRole('button', { name: 'Administrator sign-in' }).click();
+    await page.getByTestId('email').fill(superuser.email);
+    await page.getByRole('textbox', { name: 'Password' }).fill(superuser.password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+
     await expect(page.getByText('All future trips ordered by start date')).toBeVisible();
   });
 

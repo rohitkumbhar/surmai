@@ -1,7 +1,7 @@
 import { signInAsUser } from '@src/lib/api/pocketbase/auth.ts';
 import { pb, pbAdmin } from '@src/lib/api/pocketbase/pocketbase.ts';
 
-import type { OAuthSettingsFormType, UserModel } from '@src/types/auth.ts';
+import type { OAuthSettingsFormType, UserModel, WhoCanSignUp } from '@src/types/auth.ts';
 import type { SmtpSettings } from '@src/types/settings.ts';
 
 export const getSmtpSettings = async (): Promise<SmtpSettings | undefined> => {
@@ -58,21 +58,27 @@ export const updateAdminUser = (data: object) => {
   }
 };
 
-export const areSignupsEnabled = () => {
-  return pbAdmin.collections.getOne('users').then((usersCollection) => {
-    return usersCollection.createRule != null;
-  });
+const signupRules = {
+  administrators: null,
+  oidc: '@request.context = "oauth2"',
+  public: '@request.context != "oauth2"',
+  everyone: '',
 };
 
-export const disableUserSignups = () => {
-  return pbAdmin.collections.update('users', {
-    createRule: null,
-  });
+export const whoCanSignUp = ({ createRule = null, oauth2 }: UserModel): WhoCanSignUp => {
+  // Without OIDC, letting in everyone leaves only the form
+  if (createRule === '' && !(oauth2?.enabled && oauth2.providers?.length)) {
+    return 'public';
+  }
+  const known = Object.entries(signupRules).find(([, rule]) => rule === createRule);
+  return known ? (known[0] as WhoCanSignUp) : 'custom';
 };
 
-export const enableUserSignups = () => {
+export const setWhoCanSignUp = (who: keyof typeof signupRules) => {
   return pbAdmin.collections.update('users', {
-    createRule: '',
+    createRule: signupRules[who],
+    // Administrators keep their password, which PocketBase stores apart from the users
+    passwordAuth: { enabled: who !== 'oidc' },
   });
 };
 
@@ -84,18 +90,6 @@ export const setEmailVerificationRequired = async (required: boolean) => {
   if (email) {
     await signInAsUser(email);
   }
-};
-
-export const disablePasswordAuth = () => {
-  return pbAdmin.collections.update('users', {
-    passwordAuth: { enabled: false },
-  });
-};
-
-export const enablePasswordAuth = () => {
-  return pbAdmin.collections.update('users', {
-    passwordAuth: { enabled: true },
-  });
 };
 
 export const disableOAuth2Provider = () => {

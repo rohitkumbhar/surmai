@@ -41,11 +41,11 @@ func TestUpdateDatasets(t *testing.T) {
 		t.Fatal("something was loaded without an administrator asking for it")
 	}
 
-	// The others are brought up to date, and an airline somebody added stays
+	// The others are replaced by the list
 	testutil.CreateRecord(t, app, "airlines", map[string]any{"code": "AA", "name": "An older name"})
 	testutil.CreateRecord(t, app, "airlines", map[string]any{"code": "OWN", "name": "Our own"})
 	update()
-	if name("AA") != "American Airlines" || name("ZZ") != "Zebra Air" || name("OWN") != "Our own" || count("airlines") != 3 || count("airports") > 0 {
+	if name("AA") != "American Airlines" || name("ZZ") != "Zebra Air" || name("OWN") != "" || count("airlines") != 2 || count("airports") > 0 {
 		t.Errorf("the airlines are %q, %q and %q", name("AA"), name("ZZ"), name("OWN"))
 	}
 

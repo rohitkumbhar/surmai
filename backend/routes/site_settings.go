@@ -36,13 +36,12 @@ func emailVerificationRequired(e *core.RequestEvent) bool {
 	return err == nil && settings.RequiresVerifiedEmail(usersCollection)
 }
 
+// formSignupRule lets people register with the form, but not through SSO.
+// src/lib/api/pocketbase/settings.ts saves it.
+const formSignupRule = `@request.context != "oauth2"`
+
 func signupsEnabled(e *core.RequestEvent) bool {
 	usersCollection, _ := e.App.FindCollectionByNameOrId("users")
-	enabled := true
-	if usersCollection.CreateRule == nil {
-		enabled = false
-	} else {
-		enabled = *usersCollection.CreateRule == ""
-	}
-	return enabled
+	rule := usersCollection.CreateRule
+	return rule != nil && (*rule == "" || *rule == formSignupRule)
 }
