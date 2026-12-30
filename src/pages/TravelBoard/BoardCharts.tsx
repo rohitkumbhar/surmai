@@ -8,7 +8,7 @@ export type RankedBar = {
   key: string;
   icon?: ReactNode;
   name: ReactNode;
-  /** The figure printed beside the name, which the bar draws */
+  /** The figure printed beside the name, which the bar draws; empty when it is not known */
   figure: string;
   value: number;
   sub?: ReactNode;
@@ -31,10 +31,12 @@ export const RankedBars = ({ rows, label }: { rows: RankedBar[]; label: string }
           </span>
           <span className={classes.barFigure}>{row.figure}</span>
           <span className={classes.track} aria-hidden>
-            <span
-              className={classes.fill}
-              style={{ display: 'block', width: max > 0 ? `${(row.value / max) * 100}%` : 0 }}
-            />
+            {row.figure && (
+              <span
+                className={classes.fill}
+                style={{ display: 'block', width: max > 0 ? `${(row.value / max) * 100}%` : 0 }}
+              />
+            )}
           </span>
           {row.sub && <span className={classes.barSub}>{row.sub}</span>}
         </li>

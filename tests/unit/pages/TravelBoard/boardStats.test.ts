@@ -16,7 +16,7 @@ import {
   staysOf,
 } from '@src/pages/TravelBoard/boardStats';
 
-import type { Lodging, Transportation, Trip } from '@src/types/trips';
+import type { Activity, Lodging, Transportation, Trip } from '@src/types/trips';
 
 const trip = (id: string, start: string, end: string, destinations: Record<string, unknown>[] = []) =>
   ({ id, name: id, startDate: `${start}T00:00:00`, endDate: `${end}T23:59:59`, destinations }) as unknown as Trip;
@@ -94,6 +94,58 @@ describe('countriesOf', () => {
       ['JP', 10, 1, ['Kyoto']],
       ['PT', 3, 1, ['Lisbon', 'Sintra']],
     ]);
+  });
+
+  describe('on a trip to several countries', () => {
+    const paris = { id: 'p', name: 'Paris', countryName: 'France' };
+    const rome = { id: 'r', name: 'Rome', countryName: 'Italy' };
+    const both = trip('a', '2026-06-01', '2026-06-08', [paris, rome]);
+    const day = (n: number, time = '12:00:00') => `2026-06-0${n}T${time}`;
+    const stay = (place: unknown, from: number, to: number, of = 'a') =>
+      ({
+        trip: of,
+        startDate: day(from, '15:00:00'),
+        endDate: day(to, '11:00:00'),
+        metadata: { place },
+      }) as unknown as Lodging;
+    const activity = (place: unknown, on: number) =>
+      ({ trip: 'a', startDate: day(on), metadata: { place } }) as unknown as Activity;
+    const train = (origin: unknown, destination: unknown, from: number, to = from) =>
+      ({
+        trip: 'a',
+        type: 'train',
+        departureTime: day(from),
+        arrivalTime: day(to),
+        metadata: { origin, destination },
+      }) as unknown as Transportation;
+    const daysIn = (bookings: Parameters<typeof countriesOf>[1]) =>
+      Object.fromEntries(countriesOf([both], bookings).map((country) => [country.name, country.days]));
+
+    it('counts the days of each stay, and the day in between for both', () => {
+      expect(daysIn({ lodgings: [stay(paris, 1, 5), stay(rome, 5, 8)] })).toEqual({ France: 5, Italy: 4 });
+    });
+
+    it('counts the two ends of a journey, and airports by the code of their country', () => {
+      const flightHome = train({ countryCode: 'IT' }, { countryCode: 'US' }, 8);
+      expect(daysIn({ transportations: [train(paris, rome, 3, 4), flightHome] })).toEqual({ France: 1, Italy: 5 });
+    });
+
+    it('fills days with nothing on them only between two days in the same country', () => {
+      expect(daysIn({ activities: [activity(paris, 1), activity(paris, 4), activity(rome, 7)] })).toEqual({
+        France: 4,
+        Italy: 1,
+      });
+    });
+
+    it('counts no days when nothing says where they were spent, and still counts the trip', () => {
+      const elsewhere = { lodgings: [stay(paris, 1, 8, 'another trip'), stay(undefined, 1, 8), stay(kyoto, 1, 8)] };
+      for (const bookings of [undefined, elsewhere]) {
+        expect(countriesOf([both], bookings).map(({ name, days, trips }) => [name, days, trips])).toEqual([
+          ['France', 0, 1],
+          ['Italy', 0, 1],
+        ]);
+      }
+    });
   });
 
   it('says how many countries are new', () => {
