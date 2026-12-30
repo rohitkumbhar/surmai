@@ -1,10 +1,13 @@
-import { Button, Grid, Textarea, TextInput } from '@mantine/core';
+import { Button, Checkbox, Grid, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useSurmaiContext } from '@src/app/useSurmaiContext.ts';
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { refreshTrips } from '@src/components/offline/refreshTrips.ts';
 import { PlaceSelect } from '@src/components/places/PlaceSelect.tsx';
 import { AttachmentsUploadField } from '@src/components/trip/attachments/AttachmentsUploadField.tsx';
 import { PersonSelect } from '@src/components/trip/PersonSelect.tsx';
@@ -14,8 +17,9 @@ import { TravellerMultiSelect } from '@src/components/trip/TravellerMultiSelect.
 import { CurrencyInput } from '@src/components/util/CurrencyInput.tsx';
 import { DateTimePicker } from '@src/components/util/DateFields.tsx';
 import { FormActions } from '@src/components/util/FormActions.tsx';
-import { saveTransportation } from '@src/lib/api';
+import { saveTransportation, updateTrip } from '@src/lib/api';
 import { cruiseOf, newPortCall, placeToKeep, portCallsToSave } from '@src/lib/cruise.ts';
+import { cruisePorts, withCruisePorts } from '@src/lib/cruiseDestinations.ts';
 import { fromStored } from '@src/lib/localTime.ts';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
@@ -56,6 +60,10 @@ export const CruiseForm = ({
   const [files, setFiles] = useState<File[]>([]);
   const { user } = useCurrentUser();
   const [saving, setSaving] = useState<boolean>(false);
+  const { offline } = useSurmaiContext();
+  const queryClient = useQueryClient();
+  // On for a new cruise; when one is edited, the destinations may have been arranged since
+  const [addDestinations, setAddDestinations] = useState<boolean>(!cruise?.id);
 
   const expense = cruise?.expenseId && expenseMap ? expenseMap.get(cruise.expenseId) : undefined;
   const details = cruiseOf(cruise);
@@ -183,6 +191,23 @@ export const CruiseForm = ({
       };
 
       await saveTransportation(trip.id, payload, files);
+      if (addDestinations && !offline) {
+        // From the form, so a destination keeps the time zone its port is saved without
+        const calls = values.portCalls.map((call) => call.place);
+        const ports = cruisePorts([values.origin, ...calls, values.destination]);
+        const { destinations, changed } = withCruisePorts(trip.destinations, ports);
+        // The cruise is saved by now. Keeping the form open would save it a second time.
+        if (changed) {
+          await updateTrip(trip.id, { destinations } as Trip)
+            .then(() => refreshTrips(queryClient, [trip.id]))
+            .catch((error) =>
+              showSaveErrorNotification({
+                error,
+                title: t('cruise_destinations_failed', 'The cruise is saved, but its ports are not in the destinations'),
+              })
+            );
+        }
+      }
       onSuccess();
     } catch (error) {
       showSaveErrorNotification({ error, title: t('cruise_save_failed', 'Unable to save cruise') });
@@ -278,6 +303,14 @@ export const CruiseForm = ({
         </Grid.Col>
         <Grid.Col span={12}>
           <PortCallsField form={form} trip={trip} pickerProps={pickerProps} />
+          {!offline && (
+            <Checkbox
+              mt="sm"
+              label={t('cruise_add_destinations', "Add the ports to the trip's destinations")}
+              checked={addDestinations}
+              onChange={(event) => setAddDestinations(event.currentTarget.checked)}
+            />
+          )}
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <TextInput

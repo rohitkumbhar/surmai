@@ -1,17 +1,22 @@
 import { MantineProvider } from '@mantine/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Expense, Transportation, Trip } from '@src/types/trips';
+import type { ReactNode } from 'react';
 
-vi.mock('@src/lib/api', () => ({ saveTransportation: vi.fn(), searchPlaces: vi.fn() }));
+vi.mock('@src/lib/api', () => ({ saveTransportation: vi.fn(), updateTrip: vi.fn(), searchPlaces: vi.fn() }));
+const settings = { offline: false };
+vi.mock('@src/app/useSurmaiContext.ts', () => ({ useSurmaiContext: () => settings }));
 vi.mock('@src/lib/notifications.tsx', () => ({ showSaveErrorNotification: vi.fn() }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 
 const api = await import('@src/lib/api');
+const notifications = await import('@src/lib/notifications.tsx');
 const { CruiseForm } = await import('@src/components/trip/transportation/CruiseForm.tsx');
 
 const place = (id: string, name: string) => ({ id, name });
@@ -52,12 +57,18 @@ const cruise = {
   },
 } as unknown as Transportation;
 
+const Providers = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <MantineProvider>{children}</MantineProvider>
+  </QueryClientProvider>
+);
+
 const renderForm = (entry: Transportation = cruise, expenseMap?: Map<string, Expense>) => {
   const onSuccess = vi.fn();
   render(
-    <MantineProvider>
+    <Providers>
       <CruiseForm trip={trip} cruise={entry} onSuccess={onSuccess} onCancel={vi.fn()} expenseMap={expenseMap} />
-    </MantineProvider>
+    </Providers>
   );
   return onSuccess;
 };
@@ -73,6 +84,7 @@ const pick = async (field: HTMLElement, name: string) => {
 };
 const embarkation = () => screen.getByRole('textbox', { name: /Embarkation port/ });
 const disembarkation = () => screen.getByRole('textbox', { name: /Disembarkation port/ });
+const destinationsBox = () => screen.getByRole('checkbox', { name: /destinations/ });
 const payload = () => vi.mocked(api.saveTransportation).mock.calls[0][1];
 const savedPorts = () =>
   (payload().entityData as any).metadata.portCalls.map((call: any) => call.place.name);
@@ -81,6 +93,8 @@ describe('CruiseForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.saveTransportation).mockResolvedValue(undefined as never);
+    vi.mocked(api.updateTrip).mockResolvedValue(undefined as never);
+    settings.offline = false;
     vi.mocked(api.searchPlaces).mockResolvedValue({ items: [], more: false });
   });
 
@@ -273,9 +287,9 @@ describe('CruiseForm', () => {
     const renderNew = () => {
       const onSuccess = vi.fn();
       render(
-        <MantineProvider>
+        <Providers>
           <CruiseForm trip={trip} onSuccess={onSuccess} onCancel={vi.fn()} />
-        </MantineProvider>
+        </Providers>
       );
       return onSuccess;
     };
@@ -297,6 +311,17 @@ describe('CruiseForm', () => {
       expect(disembarkation()).toHaveProperty('value', 'Roatan');
     });
 
+    it('offers to add its ports to the destinations', () => {
+      renderNew();
+      expect(destinationsBox()).toHaveProperty('checked', true);
+    });
+
+    it('does not offer it offline', () => {
+      settings.offline = true;
+      renderNew();
+      expect(screen.queryByRole('checkbox', { name: /destinations/ })).toBeNull();
+    });
+
     it('leaves a disembarkation port that is being typed', async () => {
       renderNew();
       await userEvent.type(disembarkation(), 'Somewh');
@@ -311,12 +336,11 @@ describe('CruiseForm', () => {
     expect(disembarkation()).toHaveProperty('value', 'Tampa');
   });
 
-  it('has no fields for a deck, dining, a location or the destinations, which go elsewhere or not at all', () => {
+  it('has no fields for a deck, dining or a location, which go elsewhere or not at all', () => {
     renderForm();
     for (const name of [/^Deck/, /^Dining/, /^Latitude/, /^Longitude/]) {
       expect(screen.queryByRole('textbox', { name })).toBeNull();
     }
-    expect(screen.queryByRole('checkbox', { name: /destinations/ })).toBeNull();
   });
 
   describe('the times in port', () => {
@@ -373,5 +397,56 @@ describe('CruiseForm', () => {
 
     await waitFor(() => expect(api.saveTransportation).toHaveBeenCalledTimes(1));
     expect(payload()).toMatchObject({ existingExpenseId: 'exp-1', expense: { name: 'Cruise: Aurora' } });
+  });
+
+  describe("the trip's destinations", () => {
+    it('are left alone unless asked, when a cruise is edited', async () => {
+      const onSuccess = renderForm();
+      expect(destinationsBox()).toHaveProperty('checked', false);
+      await save();
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      expect(api.updateTrip).not.toHaveBeenCalled();
+    });
+
+    it('get every port, the ends too, and the form closes even when only that fails', async () => {
+      vi.mocked(api.updateTrip).mockRejectedValue(new Error('no'));
+      const withHome = structuredClone(cruise);
+      withHome.metadata.origin = { id: 'p9', name: 'Galveston' };
+      const onSuccess = renderForm(withHome);
+      await userEvent.click(destinationsBox());
+      await save();
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      const [, data] = vi.mocked(api.updateTrip).mock.calls[0];
+      // It sails from Galveston to Tampa, so the ports before Tampa go in front of it; Roatan stays where it was
+      expect(data.destinations?.map((place) => place.name)).toEqual(['Galveston', 'Cozumel', 'Belize City', 'Tampa', 'Roatan']);
+      expect(api.saveTransportation).toHaveBeenCalledTimes(1);
+      expect(notifications.showSaveErrorNotification).toHaveBeenCalledTimes(1);
+    });
+
+    it('are not saved when every port is there already', async () => {
+      const known = structuredClone(cruise);
+      known.metadata.portCalls = [portCall('p3', 'Roatán', '08')];
+      const onSuccess = renderForm(known);
+      await userEvent.click(destinationsBox());
+      await save();
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      expect(api.updateTrip).not.toHaveBeenCalled();
+    });
+
+    it("keep a port's time zone, which the cruise saves without", async () => {
+      const zoned = structuredClone(cruise);
+      zoned.metadata.portCalls = [{ ...portCall('p1', 'Cozumel', '08'), place: { id: 'p1', name: 'Cozumel', timezone: 'America/Cancun' } }];
+      const onSuccess = renderForm(zoned);
+      await userEvent.click(destinationsBox());
+      await save();
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      expect((payload().entityData as any).metadata.portCalls[0].place).not.toHaveProperty('timezone');
+      const [, data] = vi.mocked(api.updateTrip).mock.calls[0];
+      expect(data.destinations?.find((place) => place.name === 'Cozumel')).toMatchObject({ timezone: 'America/Cancun' });
+    });
   });
 });
