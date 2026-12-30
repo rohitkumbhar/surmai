@@ -3,10 +3,12 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@src/auth/useCurrentUser.ts';
+import { CruiseLine } from '@src/components/trip/itinerary/CruiseLine.tsx';
 import { ItineraryRow, MapsLink, MetaLine } from '@src/components/trip/itinerary/ItineraryRow.tsx';
 import { FlightStatusLine } from '@src/components/trip/transportation/FlightStatusLine.tsx';
 import { typeIcons } from '@src/components/trip/transportation/typeIcons.ts';
 import { TravellerBadges } from '@src/components/trip/TravellerBadges.tsx';
+import { isCruise } from '@src/lib/cruise.ts';
 import { formatTime } from '@src/lib/time.ts';
 
 import type { Transportation, TravellerProfile } from '@src/types/trips.ts';
@@ -29,6 +31,10 @@ export const TransportationLine = ({
   const leaves = dayjs(transportation.departureTime).startOf('day').isSame(day);
   const arrives = dayjs(transportation.arrivalTime).endOf('day').isSame(day.endOf('day'));
   const travellers = <TravellerBadges travellerIds={transportation.travellers} tripTravellers={tripTravellers} />;
+
+  if (isCruise(transportation)) {
+    return <CruiseLine cruise={transportation} day={day} travellers={travellers} />;
+  }
 
   if (type === 'rental_car') {
     // A rental shows on the days it is picked up and returned

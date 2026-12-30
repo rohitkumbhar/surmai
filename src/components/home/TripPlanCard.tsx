@@ -22,7 +22,7 @@ import classes from '@src/components/home/Home.module.css';
 import { openEditTrip } from '@src/components/trip/basic/tripActions.ts';
 import { defaultCurrency, formatCost } from '@src/components/trip/expenses/helper.ts';
 import { exploreLink } from '@src/components/trip/map/tripStops.ts';
-import { stayOnNight, tripTodos } from '@src/lib/agenda.ts';
+import { cruiseOnNight, stayOnNight, tripTodos } from '@src/lib/agenda.ts';
 import { travelPassport } from '@src/lib/passports.ts';
 import { tripSwatch } from '@src/lib/tripCover.ts';
 import { addLink, myTravelInfoLink, travellerLink } from '@src/lib/tripLinks.ts';
@@ -109,7 +109,8 @@ export const TripPlanCard = ({
 
   const listTodos = todos.flatMap((todo) => (todo.kind === 'list_item' ? [todo] : []));
 
-  const covered = nights.map((night) => !!stayOnNight(lodgings, night));
+  // A night aboard a cruise is covered; other overnight journeys count as they did
+  const covered = nights.map((night) => !!stayOnNight(lodgings, night) || !!cruiseOnNight(transportations, night));
   const coveredCount = covered.filter(Boolean).length;
   const gap = todos.find((todo) => todo.kind === 'nights_without_lodging');
   const passports = todos.filter((todo) => todo.kind === 'passport_expired' || todo.kind === 'passport_expiring');

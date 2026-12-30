@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"backend/cruises"
 	"backend/tripdates"
 	"context"
 	"fmt"
@@ -41,7 +42,7 @@ type Day struct {
 type Entry struct {
 	Time   string `json:"time,omitempty" jsonschema:"HH:MM local time; absent for an entry that lasts the whole day, such as a night at a lodging"`
 	Kind   string `json:"kind" jsonschema:"transportation, lodging or activity"`
-	Event  string `json:"event" jsonschema:"departure, arrival, in transit, check-in, check-out, stay or activity"`
+	Event  string `json:"event" jsonschema:"departure, arrival, in transit, in port, at sea, check-in, check-out, stay or activity"`
 	Title  string `json:"title"`
 	Detail string `json:"detail,omitempty"`
 	Id     string `json:"id" jsonschema:"the id of the transportation, lodging or activity"`
@@ -204,6 +205,10 @@ func addTransportation(days *calendar, r *core.Record) {
 	kind := r.GetString("type")
 	route := fmt.Sprintf("%s to %s", r.GetString("origin"), r.GetString("destination"))
 	detail := summarizeDetails(details(r))
+	if kind == "cruise" && !arrival.IsZero() {
+		addCruise(days, r, departure, arrival, detail)
+		return
+	}
 
 	if arrival.IsZero() || sameDay(departure.Time(), arrival.Time(), days.loc) {
 		title := fmt.Sprintf("%s from %s", capitalize(kind), route)
@@ -228,6 +233,58 @@ func addTransportation(days *calendar, r *core.Record) {
 	days.add(arrival.Time(), true, Entry{
 		Kind: "transportation", Event: "arrival", Id: r.Id,
 		Title: fmt.Sprintf("%s arrives at %s", capitalize(kind), r.GetString("destination")),
+	})
+}
+
+// addCruise lists a cruise by day: leaving, each port with its times, the days
+// at sea and coming back. Port times are ship time, as the cruise gives them.
+func addCruise(days *calendar, r *core.Record, departure, arrival types.DateTime, detail string) {
+	metadata := map[string]any{}
+	_ = r.UnmarshalJSONField("metadata", &metadata)
+	name := "Cruise"
+	if ship, _ := metadata["ship"].(string); strings.TrimSpace(ship) != "" {
+		name = "Cruise on " + strings.TrimSpace(ship)
+	}
+
+	days.add(departure.Time(), true, Entry{
+		Kind: "transportation", Event: "departure", Id: r.Id, Detail: detail,
+		Title: fmt.Sprintf("%s departs from %s", name, r.GetString("origin")),
+	})
+	calls := cruises.PortCalls(metadata)
+	inPort := map[string]bool{}
+	for _, call := range calls {
+		if call.Arrival.IsZero() {
+			continue
+		}
+		portDetail := "ship time"
+		if !call.AllAboard.IsZero() {
+			portDetail = "all aboard " + call.AllAboard.Format("15:04") + ", ship time"
+		}
+		if call.Tender {
+			portDetail += ", tender"
+		}
+		days.add(call.Arrival, true, Entry{Kind: "transportation", Event: "in port", Id: r.Id, Title: "In port: " + call.Port, Detail: portDetail})
+		inPort[call.Arrival.Format(dateLayout)] = true
+		// a night in port: the day the ship leaves again
+		if !call.AllAboard.IsZero() && !sameDay(call.Arrival, call.AllAboard, days.loc) {
+			days.add(call.AllAboard, true, Entry{Kind: "transportation", Event: "in port", Id: r.Id, Title: "All aboard in " + call.Port, Detail: "ship time"})
+			inPort[call.AllAboard.Format(dateLayout)] = true
+		}
+	}
+	days.eachDay(departure, arrival, func(day time.Time) {
+		if sameDay(day, departure.Time(), days.loc) || sameDay(day, arrival.Time(), days.loc) || inPort[day.In(days.loc).Format(dateLayout)] {
+			return
+		}
+		// without ports, whether a day is at sea is not known
+		if len(calls) == 0 {
+			days.add(day, false, Entry{Kind: "transportation", Event: "in transit", Id: r.Id, Title: "On board: " + name})
+			return
+		}
+		days.add(day, false, Entry{Kind: "transportation", Event: "at sea", Id: r.Id, Title: "At sea: " + name})
+	})
+	days.add(arrival.Time(), true, Entry{
+		Kind: "transportation", Event: "arrival", Id: r.Id,
+		Title: fmt.Sprintf("%s arrives at %s", name, r.GetString("destination")),
 	})
 }
 
@@ -271,7 +328,7 @@ func addActivity(days *calendar, r *core.Record) {
 // summarizeDetails writes the most useful details of a journey on one line.
 func summarizeDetails(values map[string]any) string {
 	parts := []string{}
-	for _, key := range []string{"provider", "rentalCompany", "flightNumber", "reservation", "confirmationCode", "seats"} {
+	for _, key := range []string{"provider", "rentalCompany", "flightNumber", "reservation", "confirmationCode", "seats", "cabin"} {
 		if value, ok := values[key]; ok {
 			parts = append(parts, fmt.Sprintf("%s: %v", key, value))
 		}

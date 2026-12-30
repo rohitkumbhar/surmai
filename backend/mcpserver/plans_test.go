@@ -213,6 +213,7 @@ func TestNightsOnBoard(t *testing.T) {
 		{"a short hop after midnight", "train", "2096-06-03 00:30", "2096-06-03 01:30", "01-04"},
 		{"an early train", "train", "2096-06-03 05:30", "2096-06-03 09:00", "01-04"},
 		{"a drive over several days", "car", "2096-06-02 22:00", "2096-06-04 07:00", "01-01 03-04"},
+		{"a cruise", "cruise", "2096-06-01 16:00", "2096-06-05 07:00", ""},
 	} {
 		t.Run(test.what, func(t *testing.T) {
 			s := newServer(t)

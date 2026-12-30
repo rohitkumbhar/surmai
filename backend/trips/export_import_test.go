@@ -893,3 +893,46 @@ func TestExportKeepsDaysAndZones(t *testing.T) {
 		t.Errorf("activity zone = %q from %s", activities[0].GetString("timezone"), activities[0].GetString("timezoneSource"))
 	}
 }
+
+func TestExportImportKeepsACruise(t *testing.T) {
+	source := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, source, "owner@example.com")
+	trip := testutil.CreateTrip(t, source, owner, nil)
+	testutil.CreateRecord(t, source, "transportations", map[string]any{
+		"trip": trip.Id, "type": "cruise", "origin": "Tampa", "destination": "Tampa",
+		"departureTime": "2026-06-01 16:00:00.000Z", "arrivalTime": "2026-06-06 07:00:00.000Z",
+		"metadata": map[string]any{
+			"ship": "Aurora", "cabin": "8234",
+			"portCalls": []map[string]any{{"place": map[string]any{"name": "Cozumel"}, "arrival": "2026-06-03T08:00:00Z"}},
+		},
+	})
+	archive := exportArchive(t, source, trip, owner)
+
+	target := testutil.NewApp(t)
+	recipient := testutil.CreateUser(t, target, "recipient@example.com")
+	newTripId, err := tripzip.ImportZip(target, archive, recipient.Id)
+	if err != nil {
+		t.Fatalf("import failed: %v", err)
+	}
+	records := findByTrip(t, target, "transportations", newTripId)
+	if len(records) != 1 {
+		t.Fatalf("got %d transportations, want the cruise", len(records))
+	}
+	var metadata struct {
+		Ship      string `json:"ship"`
+		Cabin     string `json:"cabin"`
+		PortCalls []struct {
+			Place struct {
+				Name string `json:"name"`
+			} `json:"place"`
+			Arrival string `json:"arrival"`
+		} `json:"portCalls"`
+	}
+	if err := records[0].UnmarshalJSONField("metadata", &metadata); err != nil {
+		t.Fatal(err)
+	}
+	if records[0].GetString("type") != "cruise" || metadata.Ship != "Aurora" || metadata.Cabin != "8234" ||
+		len(metadata.PortCalls) != 1 || metadata.PortCalls[0].Place.Name != "Cozumel" || metadata.PortCalls[0].Arrival != "2026-06-03T08:00:00Z" {
+		t.Errorf("imported %s with %s", records[0].GetString("type"), records[0].GetString("metadata"))
+	}
+}

@@ -11,14 +11,15 @@ that leaves New York at 08:15 is stored as `08:15Z`, and the web app shows `08:1
 check-in time or a museum slot is a local time. Next to each of those local times Surmai now keeps the time zone it is
 in, when it can tell.
 
-| Field                                          | Stores                                                | Time zone                                                     |
-| ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| `transportations.departureTime`, `arrivalTime` | local time at the origin and the destination          | `departureTimezone` and `arrivalTimezone`, empty when unknown |
-| `lodgings.startDate`, `endDate`                | local check-in and check-out                          | `timezone`, empty when unknown                                |
-| `activities.startDate`, `endDate`              | local start and end                                   | `timezone`, empty when unknown                                |
-| `trip_expenses.occurredOn`                     | a day, at midnight                                    | not needed                                                    |
-| `trips.startDay`, `endDay`                     | the first and last days, at midnight                  | not needed                                                    |
-| `trips.startDate`, `endDate` (legacy)          | the browser's local midnight and end of day, instants | the browser's, which is not saved                             |
+| Field                                          | Stores                                                 | Time zone                                                     |
+| ---------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| `transportations.departureTime`, `arrivalTime` | local time at the origin and the destination           | `departureTimezone` and `arrivalTimezone`, empty when unknown |
+| `lodgings.startDate`, `endDate`                | local check-in and check-out                           | `timezone`, empty when unknown                                |
+| `activities.startDate`, `endDate`              | local start and end                                    | `timezone`, empty when unknown                                |
+| `transportations.metadata.portCalls` (cruise)  | ship time at each port of call, as the cruise gives it | none: ship time has no zone, and is shown as written          |
+| `trip_expenses.occurredOn`                     | a day, at midnight                                     | not needed                                                    |
+| `trips.startDay`, `endDay`                     | the first and last days, at midnight                   | not needed                                                    |
+| `trips.startDate`, `endDate` (legacy)          | the browser's local midnight and end of day, instants  | the browser's, which is not saved                             |
 
 ### Trip dates
 

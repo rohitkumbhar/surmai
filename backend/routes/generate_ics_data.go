@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"backend/cruises"
 	"backend/localtime"
 	"backend/tripdates"
 	"backend/trips"
@@ -243,6 +244,13 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 			eventDescription = append(eventDescription, fmt.Sprintf("Drop Off Address: %s", destinationAddress))
 		}
 
+	} else if transportation.Type == "cruise" {
+		summary := fmt.Sprintf("Cruise from %s to %s", transportation.Origin, transportation.Destination)
+		if ship, _ := metadata["ship"].(string); strings.TrimSpace(ship) != "" {
+			summary = fmt.Sprintf("Cruise on %s from %s to %s", strings.TrimSpace(ship), transportation.Origin, transportation.Destination)
+		}
+		transportEvent.SetSummary(summary)
+		eventDescription = append(eventDescription, cruiseDescription(metadata)...)
 	} else {
 		summary := fmt.Sprintf("%s from %s to %s", lo.Capitalize(transportation.Type), transportation.Origin, transportation.Destination)
 		transportEvent.SetSummary(summary)
@@ -264,6 +272,39 @@ func addTransportationEvent(cal *ics.Calendar, transportation *bt.Transportation
 
 	return timezoneAvailable
 
+}
+
+// cruiseDescription gives the cabin and the ports of a cruise. The ports are
+// not events of their own: their times are ship time, with no time zone.
+func cruiseDescription(metadata map[string]any) []string {
+	lines := []string{}
+	if cabin, _ := metadata["cabin"].(string); strings.TrimSpace(cabin) != "" {
+		lines = append(lines, "Cabin: "+strings.TrimSpace(cabin))
+	}
+	calls := cruises.PortCalls(metadata)
+	if len(calls) == 0 {
+		return lines
+	}
+	lines = append(lines, "Ports of call (ship time):")
+	for _, call := range calls {
+		line := "- " + call.Port
+		if !call.Arrival.IsZero() {
+			line = "- " + call.Arrival.Format("Mon Jan 2 15:04")
+			if !call.AllAboard.IsZero() {
+				if call.AllAboard.Format(time.DateOnly) == call.Arrival.Format(time.DateOnly) {
+					line += "–" + call.AllAboard.Format("15:04")
+				} else {
+					line += " – " + call.AllAboard.Format("Mon Jan 2 15:04")
+				}
+			}
+			line += " " + call.Port
+		}
+		if call.Tender {
+			line += " (tender)"
+		}
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 func addFullDatTripEvent(e *core.RequestEvent, cal *ics.Calendar, trip *bt.Trip) {

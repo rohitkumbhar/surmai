@@ -87,6 +87,10 @@ const nightOnBoard = (entry: Transportation, night: Dayjs) => {
   return departure.isBefore(smallHoursEnd) && arrival.isAfter(smallHoursEnd);
 };
 
+/** The cruise the night starting on a day is spent aboard, if any: the ship is the bed. */
+export const cruiseOnNight = (transportations: Transportation[] = [], night: Dayjs) =>
+  transportations.find((entry) => entry.type === 'cruise' && nightOnBoard(entry, night));
+
 /** Every departure, check-in, check-out and activity of the trips, in time order. */
 export const buildAgenda = (entries: TripEntries[]): AgendaEvent[] => {
   const events: (AgendaEvent | undefined)[] = [];

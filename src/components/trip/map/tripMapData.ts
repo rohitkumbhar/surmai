@@ -1,6 +1,8 @@
 import { locationAt } from '@src/components/places/placeAddress.ts';
+import { cruiseOf } from '@src/lib/cruise.ts';
+import { fromStored } from '@src/lib/localTime.ts';
 
-import type { Activity, Lodging, Place, Transportation } from '@src/types/trips.ts';
+import type { Activity, Lodging, Place, PortCall, Transportation } from '@src/types/trips.ts';
 
 export type LatLng = [number, number];
 
@@ -32,9 +34,14 @@ export type TripMapRoute = TripMapEntry & {
   to: LatLng;
 };
 
+/** Where a cruise is when it is at a port: starting, calling at one, or ending */
+export type CruisePortRole = 'embarkation' | 'call' | 'disembarkation';
+
 export type UnplacedEntry = TripMapEntry & {
   /** What has no coordinates: the whole entry, or one end of a journey */
   missing: TripMapRole;
+  /** For a cruise, the port that has no coordinates, so the list can name it */
+  port?: { name: string; role: CruisePortRole };
 };
 
 export type TripMapData = {
@@ -92,13 +99,50 @@ export const transportationName = (transportation: Transportation): string => {
   if (transportation.type === 'parking') {
     return metadata.provider || placeName(metadata.place) || transportation.origin;
   }
+  const ship = cruiseOf(transportation)?.ship;
+  if (ship) {
+    return ship;
+  }
   const origin = placeName(metadata.origin, transportation.origin) || '?';
   const destination = placeName(metadata.destination, transportation.destination) || '?';
   return `${origin} → ${destination}`;
 };
 
+/** Puts the ports of a cruise on the map, and gives where they are in the order the ship calls at them. */
+const portsMapData = (entry: TripMapEntry, calls: PortCall[], data: TripMapData): LatLng[] =>
+  calls.flatMap((call, index) => {
+    const position = toLatLng(call.place);
+    if (!position) {
+      data.unplaced.push({
+        ...entry,
+        startTime: fromStored(call.arrival),
+        missing: 'place',
+        port: { name: call.place.name, role: 'call' },
+      });
+      return [];
+    }
+    data.markers.push({
+      ...entry,
+      key: `${entry.id}-port-${index}`,
+      role: 'place',
+      position,
+      placeName: call.place.name,
+      startTime: fromStored(call.arrival),
+      endTime: fromStored(call.allAboard),
+    });
+    return [position];
+  });
+
+/** A line from each point to the next. */
+const addLegs = (entry: TripMapEntry, points: LatLng[], data: TripMapData) => {
+  points.slice(1).forEach((to, index) => {
+    data.routes.push({ ...entry, key: `${entry.id}-leg-${index}`, from: points[index], to });
+  });
+};
+
 const transportationMapData = (transportation: Transportation, data: TripMapData) => {
   const metadata = transportation.metadata || {};
+  const cruise = cruiseOf(transportation);
   const entry: TripMapEntry = {
     id: transportation.id,
     entryType: 'transportation',
@@ -123,8 +167,26 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
   const destination = locationAt(metadata.destinationAddress, metadata.destinationLocation) || metadata.destination;
   const from = toLatLng(origin);
   const to = toLatLng(destination);
+  const ports = cruise ? portsMapData(entry, cruise.portCalls, data) : [];
+  // A cruise names the port at each end it cannot show; any other journey is listed once by its name
+  const unplacedOrigin: UnplacedEntry = cruise
+    ? { ...entry, missing: 'origin', port: { name: placeName(origin, transportation.origin) || '?', role: 'embarkation' } }
+    : { ...entry, missing: 'origin' };
+  const unplacedDestination: UnplacedEntry = cruise
+    ? {
+        ...entry,
+        startTime: transportation.arrivalTime,
+        missing: 'destination',
+        port: { name: placeName(destination, transportation.destination) || '?', role: 'disembarkation' },
+      }
+    : { ...entry, missing: 'destination' };
   if (!from && !to) {
-    data.unplaced.push({ ...entry, missing: 'place' });
+    if (cruise) {
+      data.unplaced.push(unplacedOrigin, unplacedDestination);
+    } else {
+      data.unplaced.push({ ...entry, missing: 'place' });
+    }
+    addLegs(entry, ports, data);
     return;
   }
   if (from) {
@@ -136,7 +198,7 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
       placeName: placeName(origin, transportation.origin),
     });
   } else {
-    data.unplaced.push({ ...entry, missing: 'origin' });
+    data.unplaced.push(unplacedOrigin);
   }
   if (to) {
     data.markers.push({
@@ -147,9 +209,11 @@ const transportationMapData = (transportation: Transportation, data: TripMapData
       placeName: placeName(destination, transportation.destination),
     });
   } else {
-    data.unplaced.push({ ...entry, missing: 'destination' });
+    data.unplaced.push(unplacedDestination);
   }
-  if (from && to) {
+  if (ports.length > 0) {
+    addLegs(entry, [from, ...ports, to].filter((point): point is LatLng => !!point), data);
+  } else if (from && to) {
     data.routes.push({ ...entry, key: `${entry.id}-route`, from, to });
   }
 };

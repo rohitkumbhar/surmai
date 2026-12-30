@@ -5,6 +5,7 @@ import (
 	"backend/testutil"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -345,6 +346,63 @@ func TestItineraryOfMultiDayJourney(t *testing.T) {
 	want := []string{"2096-06-02 departure 08:00", "2096-06-03 in transit ", "2096-06-04 arrival 16:00"}
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("expected %v, got %v", want, events)
+	}
+}
+
+// A cruise gives its ship and cabin, and its ports in ship time, by day too
+func TestACruiseWithItsShipAndPorts(t *testing.T) {
+	s := newServer(t)
+	cruise := testutil.CreateRecord(t, s.app, "transportations", map[string]any{
+		"trip": tripId, "type": "cruise", "origin": "Tampa", "destination": "Tampa",
+		"departureTime": "2096-06-02 16:00:00.000Z", "arrivalTime": "2096-06-07 07:00:00.000Z",
+		"metadata": map[string]any{
+			"provider": "Example Cruises", "ship": "Aurora", "cabin": "8234, deck 8",
+			"portCalls": []map[string]any{
+				{"place": map[string]any{"name": "Roatan"}, "arrival": "2096-06-05T09:00:00Z", "allAboard": "2096-06-06T15:30:00Z", "tender": true},
+				{"place": map[string]any{"name": "Cozumel"}, "arrival": "2096-06-04T08:00:00Z", "allAboard": "2096-06-04T16:30:00Z"},
+			},
+		},
+	})
+
+	var trip mcpserver.GetTripOutput
+	s.ok(tokens["owner"], "get_trip", map[string]any{"tripId": tripId}, &trip)
+	var found *mcpserver.Transportation
+	for i := range trip.Transportations {
+		if trip.Transportations[i].Id == cruise.Id {
+			found = &trip.Transportations[i]
+		}
+	}
+	if found == nil || found.Details["ship"] != "Aurora" || found.Details["cabin"] != "8234, deck 8" {
+		t.Fatalf("the cruise is %s", pretty(found))
+	}
+	want := []mcpserver.PortCall{
+		{Port: "Cozumel", Arrival: "2096-06-04T08:00", AllAboard: "2096-06-04T16:30"},
+		{Port: "Roatan", Arrival: "2096-06-05T09:00", AllAboard: "2096-06-06T15:30", Tender: true},
+	}
+	if !reflect.DeepEqual(found.PortCalls, want) {
+		t.Fatalf("expected ports %s, got %s", pretty(want), pretty(found.PortCalls))
+	}
+
+	var out mcpserver.ItineraryOutput
+	s.ok(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId}, &out)
+	events := []string{}
+	for _, day := range out.Days {
+		for _, e := range day.Entries {
+			if e.Id == cruise.Id {
+				events = append(events, strings.TrimSpace(fmt.Sprintf("%s %s %s: %s (%s)", day.Date[8:], e.Time, e.Event, e.Title, e.Detail)))
+			}
+		}
+	}
+	wantEvents := []string{
+		"02 16:00 departure: Cruise on Aurora departs from Tampa (provider: Example Cruises; cabin: 8234, deck 8)",
+		"03  at sea: At sea: Cruise on Aurora ()",
+		"04 08:00 in port: In port: Cozumel (all aboard 16:30, ship time)",
+		"05 09:00 in port: In port: Roatan (all aboard 15:30, ship time, tender)",
+		"06 15:30 in port: All aboard in Roatan (ship time)",
+		"07 07:00 arrival: Cruise on Aurora arrives at Tampa ()",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("expected\n%s\ngot\n%s", strings.Join(wantEvents, "\n"), strings.Join(events, "\n"))
 	}
 }
 

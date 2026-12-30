@@ -63,6 +63,7 @@ func TestDroppingTheExplorerTablesCanBeReverted(t *testing.T) {
 			t.Fatalf("reverted %v, error %v, want %s", reverted, err, name)
 		}
 	}
+	down("1799600000_add_cruise_transportation_type.go")
 	down("1799550000_create_airtrail_accounts.go")
 	down("1799500000_add_until_to_airlines.go")
 	down("1799200000_add_booked_by_and_paid_by.go")
