@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Alert, Button, SegmentedControl, Stack, Text } from '@mantine/core';
 import { openConfirmModal } from '@mantine/modals';
 import { IconAlertTriangle, IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -103,9 +103,12 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
         />
         {userModel && !provider && !passwordLogin && (
           <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />}>
-            <Anchor component={Link} to="/settings#oidc" size="sm">
-              {t('signups_oidc_off', 'OIDC is off too, so only administrators can sign in.')}
-            </Anchor>
+            <Stack gap="xs">
+              <Text size="sm">{t('signups_oidc_off', 'OIDC is off too, so only administrators can sign in.')}</Text>
+              <Button component={Link} to="/settings#oidc" size="xs" ml="auto">
+                {t('signups_oidc_needs_setup', 'Set up OIDC')}
+              </Button>
+            </Stack>
           </Alert>
         )}
         {anyoneAtProvider && (

@@ -397,7 +397,7 @@ describe('Destination explorer settings', () => {
 });
 
 describe('Require verified email', () => {
-  const needsMail = () => screen.queryByRole('link', { name: 'Set up the mail server to use this' });
+  const needsMail = () => screen.queryByRole('link', { name: 'Set up the mail server' });
   const show = (smtp: object, userModel: object = {}) => {
     vi.mocked(api.getSmtpSettings).mockResolvedValue(smtp as never);
     renderSetting(<RequireVerifiedEmail userModel={{ authRule: '', ...userModel } as never} refetch={vi.fn()} />);

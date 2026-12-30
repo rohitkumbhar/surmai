@@ -1,4 +1,4 @@
-import { Alert, Anchor, Stack, Text } from '@mantine/core';
+import { Alert, Button, Stack, Text } from '@mantine/core';
 import { IconInfoCircle, IconMail } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -58,17 +58,19 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
         <Stack gap="sm">
           {mailIsOff && (
             <Alert color="orange" variant="light" icon={<IconMail size={18} />}>
-              {required && (
+              <Stack gap="xs">
                 <Text size="sm">
-                  {t(
-                    'require_verified_email_smtp_off',
-                    'The mail server is off, so nobody can get the link that verifies their address.'
-                  )}
+                  {required
+                    ? t(
+                        'require_verified_email_smtp_off',
+                        'The mail server is off, so nobody can get the link that verifies their address.'
+                      )
+                    : t('require_verified_email_needs_smtp', 'This needs a mail server.')}
                 </Text>
-              )}
-              <Anchor component={Link} to="/settings#mail-server" size="sm">
-                {t('require_verified_email_needs_smtp', 'Set up the mail server to use this')}
-              </Anchor>
+                <Button component={Link} to="/settings#mail-server" size="xs" ml="auto">
+                  {t('require_verified_email_set_up_smtp', 'Set up the mail server')}
+                </Button>
+              </Stack>
             </Alert>
           )}
           {oidcSignups && (
