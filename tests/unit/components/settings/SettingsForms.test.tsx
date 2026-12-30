@@ -422,16 +422,16 @@ describe('Require verified email', () => {
     expect(screen.getByRole('switch')).toBeEnabled();
   });
 
-  it.each(['sso', 'everyone'])('says that the provider verifies addresses when %s can sign up', async (who) => {
+  it.each(['oidc', 'everyone'])('says that the provider verifies addresses when %s can sign up', async (who) => {
     show({ enabled: true }, { who });
     expect(await screen.findByText(/the provider has to verify the email address/)).toBeInTheDocument();
   });
 });
 
 describe('How people sign up and sign in', () => {
-  const sso = (name = 'oidc', enabled = true) => ({ enabled, providers: [{ name }] });
+  const provider = (name = 'oidc', enabled = true) => ({ enabled, providers: [{ name }] });
   const choice = (name: string) => screen.getByRole('radio', { name });
-  const show = (userModel?: { who: string }, passwordLogin = userModel?.who !== 'sso') =>
+  const show = (userModel?: { who: string }, passwordLogin = userModel?.who !== 'oidc') =>
     renderSetting(
       <SignupSettings
         userModel={userModel && ({ passwordAuth: { enabled: passwordLogin }, ...userModel } as never)}
@@ -446,81 +446,88 @@ describe('How people sign up and sign in', () => {
 
   it.each([
     ['Sign-up form only', 'public'],
-    ['Sign-up form or SSO', 'everyone'],
+    ['Sign-up form or OIDC', 'everyone'],
   ])('saves the choice %s', async (label, who) => {
-    show({ who: 'administrators', oauth2: sso() } as never);
-    expect(choice('Administrators only')).toBeChecked();
+    show({ who: 'administrators', oauth2: provider() } as never);
+    expect(choice('Invitation only')).toBeChecked();
 
     await userEvent.click(screen.getByText(label));
 
     expect(api.setWhoCanSignUp).toHaveBeenCalledWith(who);
   });
 
-  it('asks before SSO only turns password login off', async () => {
-    show({ who: 'administrators', oauth2: sso() } as never);
+  it('asks before OIDC only turns password login off', async () => {
+    show({ who: 'administrators', oauth2: provider() } as never);
 
-    await userEvent.click(screen.getByText('SSO (OIDC) only'));
+    await userEvent.click(screen.getByText('OIDC only'));
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(api.setWhoCanSignUp).not.toHaveBeenCalled();
-    expect(choice('Administrators only')).toBeChecked();
+    expect(choice('Invitation only')).toBeChecked();
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(screen.getByText('SSO (OIDC) only'));
+    await userEvent.click(screen.getByText('OIDC only'));
     await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
-    expect(api.setWhoCanSignUp).toHaveBeenCalledWith('sso');
+    expect(api.setWhoCanSignUp).toHaveBeenCalledWith('oidc');
   });
 
   it.each([
     ['invitations and no password login', 'administrators', false],
-    ['SSO signups and password login', 'sso', true],
+    ['OIDC signups and password login', 'oidc', true],
     ['a rule from the dashboard', 'custom', true],
   ])('keeps a setup that is none of the choices: %s', (_, who, passwordLogin) => {
-    show({ who, oauth2: sso() } as never, passwordLogin);
+    show({ who, oauth2: provider() } as never, passwordLogin);
     expect(screen.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([]);
     expect(screen.getByText(/none of the choices above/)).toBeInTheDocument();
     expect(!!screen.queryByText(/Password login is off/)).toBe(!passwordLogin);
   });
 
   it.each([
-    ['is off', sso('oidc', false)],
+    ['is off', provider('oidc', false)],
     ['has no provider', { enabled: true, providers: [] }],
-  ])('does not offer SSO while it %s', (_, oauth2) => {
+  ])('does not offer OIDC while it %s', (_, oauth2) => {
     show({ who: 'administrators', oauth2 } as never);
-    expect(choice('SSO (OIDC) only')).toBeDisabled();
-    expect(choice('Sign-up form or SSO')).toBeDisabled();
+    expect(choice('OIDC only')).toBeDisabled();
+    expect(choice('Sign-up form or OIDC')).toBeDisabled();
     expect(choice('Sign-up form only')).toBeEnabled();
-    expect(screen.getByRole('link', { name: /Set up single sign-on/ })).toHaveAttribute('href', '/settings#sso');
+    expect(screen.getByRole('link', { name: /Set up OIDC/ })).toHaveAttribute('href', '/settings#oidc');
   });
 
-  it.each([true, false])('says that SSO makes no accounts with public signup, if SSO is on: %s', (enabled) => {
-    show({ who: 'public', oauth2: sso('oidc', enabled) } as never);
-    expect(!!screen.queryByText(/SSO only signs in people/)).toBe(enabled);
+  it.each([true, false])('says that OIDC makes no accounts with public signup, if OIDC is on: %s', (enabled) => {
+    show({ who: 'public', oauth2: provider('oidc', enabled) } as never);
+    expect(!!screen.queryByText(/OIDC only signs in people/)).toBe(enabled);
   });
 
-  it('says so when SSO was chosen and turned off since', () => {
-    show({ who: 'sso', oauth2: sso('oidc', false) } as never);
-    expect(choice('SSO (OIDC) only')).toBeChecked();
+  it('says so when OIDC was chosen and turned off since', () => {
+    show({ who: 'oidc', oauth2: provider('oidc', false) } as never);
+    expect(choice('OIDC only')).toBeChecked();
     expect(screen.getByText(/only administrators can sign in/)).toBeInTheDocument();
   });
 
   it('warns about a provider where anyone can have an account', () => {
     const warning = () => screen.queryByText(/Anyone who can sign in with/);
-    const { unmount } = show({ who: 'sso', oauth2: sso('google') } as never);
+    const { unmount } = show({ who: 'oidc', oauth2: provider('google') } as never);
     expect(warning()).not.toBeNull();
     unmount();
 
-    show({ who: 'sso', oauth2: sso('oidc') } as never);
+    show({ who: 'oidc', oauth2: provider('oidc') } as never);
     expect(warning()).toBeNull();
   });
 
   it.each([
     [true, 'signup is public', { who: 'public', authRule: '' }],
-    [true, 'signup is public and through SSO', { who: 'everyone', authRule: '' }],
+    [true, 'signup is public and through OIDC', { who: 'everyone', authRule: '' }],
     [false, 'verified email is required', { who: 'everyone', authRule: 'verified = true' }],
     [false, 'signup is not public', { who: 'administrators', authRule: '' }],
     [false, 'the settings are still loading', undefined],
   ])('warns about unverified addresses: %s when %s', (warns, _, userModel) => {
     show(userModel as never);
     expect(!!screen.queryByText(/Anyone can sign up with someone else/)).toBe(warns);
+  });
+
+  it('puts warnings above the explanation', () => {
+    show({ who: 'public', authRule: '' } as never);
+    const [first, second] = screen.getAllByRole('alert');
+    expect(first).toHaveTextContent(/someone else/);
+    expect(second).toHaveTextContent(/Anyone who can open this site/);
   });
 });

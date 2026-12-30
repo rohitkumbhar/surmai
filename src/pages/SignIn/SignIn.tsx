@@ -77,24 +77,24 @@ export const SignIn = () => {
       .then(() => navigate('/'))
       .catch((err) => {
         const { message, data } = err.response || {};
-        // There is no account to sign in to, and the signup rule does not let SSO make one
+        // There is no account to sign in to, and the signup rule does not let OIDC make one
         const refused = message === 'Failed to create record.' && !Object.keys(data || {}).length;
         if (err.status === 403 || refused) {
           setApiError(
             signupsEnabled
               ? t(
-                  'sso_create_account_first',
+                  'oidc_create_account_first',
                   'There is no account for you here yet. Create one first, with the same email address.'
                 )
               : t(
-                  'sso_no_account',
+                  'oidc_no_account',
                   'There is no account for you here yet. Ask an administrator of this server to invite you.'
                 )
           );
         } else if (err.response?.data?.email?.code === 'validation_required') {
           setApiError(
             t(
-              'sso_email_not_verified',
+              'oidc_email_not_verified',
               '{{ name }} has not verified your email address, so no account could be created.',
               {
                 name: displayName,
@@ -103,7 +103,7 @@ export const SignIn = () => {
           );
         } else {
           setApiError(
-            t('sso_failed', 'Signing in with {{ name }} did not work. Please try again.', { name: displayName })
+            t('oidc_failed', 'Signing in with {{ name }} did not work. Please try again.', { name: displayName })
           );
         }
       });

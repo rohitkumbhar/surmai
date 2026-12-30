@@ -62,7 +62,7 @@ export interface PasswordAuthSettings {
 }
 
 /** Who can create an account without an invitation. Custom is a rule set in the PocketBase dashboard. */
-export type WhoCanSignUp = 'administrators' | 'sso' | 'public' | 'everyone' | 'custom';
+export type WhoCanSignUp = 'administrators' | 'oidc' | 'public' | 'everyone' | 'custom';
 
 export type UserModel = {
   authRule?: string;

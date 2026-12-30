@@ -60,13 +60,13 @@ export const updateAdminUser = (data: object) => {
 
 const signupRules = {
   administrators: null,
-  sso: '@request.context = "oauth2"',
+  oidc: '@request.context = "oauth2"',
   public: '@request.context != "oauth2"',
   everyone: '',
 };
 
 export const whoCanSignUp = ({ createRule = null, oauth2 }: UserModel): WhoCanSignUp => {
-  // Without SSO, letting in everyone leaves only the form
+  // Without OIDC, letting in everyone leaves only the form
   if (createRule === '' && !(oauth2?.enabled && oauth2.providers?.length)) {
     return 'public';
   }
@@ -78,7 +78,7 @@ export const setWhoCanSignUp = (who: keyof typeof signupRules) => {
   return pbAdmin.collections.update('users', {
     createRule: signupRules[who],
     // Administrators keep their password, which PocketBase stores apart from the users
-    passwordAuth: { enabled: who !== 'sso' },
+    passwordAuth: { enabled: who !== 'oidc' },
   });
 };
 

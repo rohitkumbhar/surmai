@@ -19,7 +19,7 @@ const oauthProviders = [
   { label: 'Google', value: 'google' },
   { label: 'Apple', value: 'apple' },
   { label: 'Microsoft', value: 'microsoft' },
-  { label: 'OAuth2 Provider', value: 'oidc' },
+  { label: 'OIDC Provider', value: 'oidc' },
 ];
 
 export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormProps) => {
@@ -53,15 +53,15 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
       .then(() => refetch())
       .then(() => {
         showSaveSuccessNotification({
-          title: t('oauth2_settings_form', 'OAuth2 Settings'),
-          message: t('oauth_settings_updated', 'OAuth2 Settings updated'),
+          title: t('oauth2_settings_form', 'OIDC Settings'),
+          message: t('oauth_settings_updated', 'OIDC Settings updated'),
         });
       })
       .catch((err) => {
         showErrorNotification({
           error: err,
-          title: t('oauth2_settings_form', 'OAuth2 Settings'),
-          message: t('oauth_settings_update_failed', 'OAuth2 Settings could not be updated'),
+          title: t('oauth2_settings_form', 'OIDC Settings'),
+          message: t('oauth_settings_update_failed', 'OIDC Settings could not be updated'),
         });
       });
   };
@@ -69,8 +69,8 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
   return (
     <form onSubmit={form.onSubmit(handleSubmission)}>
       <SettingCard
-        title={t('enable_oauth2_action', 'Enable OAuth2 Login')}
-        description={t('enable_oauth2_action_description', 'Allow users to sign in via SSO')}
+        title={t('enable_oauth2_action', 'Enable OIDC Login')}
+        description={t('enable_oauth2_action_description', 'Allow users to sign in via OIDC')}
         toggleKey={form.key('enabled')}
         toggle={form.getInputProps('enabled', { type: 'checkbox' })}
         expanded={opened}
@@ -87,7 +87,13 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
           </>
         }
       >
-        <Alert title={t('oauth2_callback_url', 'Callback URL')} icon={<IconWebhook />} mb="md">
+        <Alert
+          color="blue"
+          variant="light"
+          title={t('oauth2_callback_url', 'Callback URL')}
+          icon={<IconWebhook />}
+          mb="md"
+        >
           {t('callback_url_desc', 'The callback url for your setup is: ')}
           <Code>{`${apiUrl}/api/oauth2-redirect`}</Code>
         </Alert>
@@ -95,11 +101,11 @@ export const OAuth2SettingsForm = ({ oauthConfig, refetch }: OAuth2SettingsFormP
         <Grid>
           <Grid.Col span={{ base: 12, md: 6 }}>
             <Select
-              label={t('oauth_provider_label', 'OAuth2 Provider')}
-              description={t('oauth_provider_description', 'Select OAuth2 Provider')}
+              label={t('oauth_provider_label', 'OIDC Provider')}
+              description={t('oauth_provider_description', 'Select OIDC Provider')}
               data={oauthProviders.map((provider) =>
                 provider.value === 'oidc'
-                  ? { ...provider, label: t('oauth_provider_label', 'OAuth2 Provider') }
+                  ? { ...provider, label: t('oauth_provider_label', 'OIDC Provider') }
                   : provider
               )}
               key={form.key('name')}

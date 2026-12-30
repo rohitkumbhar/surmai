@@ -1,5 +1,5 @@
 import { Alert, Anchor, Stack, Text } from '@mantine/core';
-import { IconMail } from '@tabler/icons-react';
+import { IconInfoCircle, IconMail } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -16,7 +16,7 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
   // the same query as the mail settings form, so saving that form updates this switch
   const { data: smtp } = useQuery({ queryKey: ['getSmtpSettings'], queryFn: () => getSmtpSettings() });
   const mailIsOff = !!smtp && !smtp.enabled;
-  const ssoSignups = !!userModel && ['sso', 'everyone'].includes(whoCanSignUp(userModel));
+  const oidcSignups = !!userModel && ['oidc', 'everyone'].includes(whoCanSignUp(userModel));
   const title = t('require_verified_email_title', 'Require Verified Email');
 
   const change = (enabled: boolean) => {
@@ -54,16 +54,8 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
         onChange: (event) => change(event.currentTarget.checked),
       }}
     >
-      {(mailIsOff || ssoSignups) && (
+      {(mailIsOff || oidcSignups) && (
         <Stack gap="sm">
-          {ssoSignups && (
-            <Text size="sm">
-              {t(
-                'require_verified_email_sso',
-                'For accounts made through SSO, the provider has to verify the email address. Surmai does not send them a link.'
-              )}
-            </Text>
-          )}
           {mailIsOff && (
             <Alert color="orange" variant="light" icon={<IconMail size={18} />}>
               {required && (
@@ -77,6 +69,14 @@ export const RequireVerifiedEmail = ({ userModel, refetch }: { userModel?: UserM
               <Anchor component={Link} to="/settings#mail-server" size="sm">
                 {t('require_verified_email_needs_smtp', 'Set up the mail server to use this')}
               </Anchor>
+            </Alert>
+          )}
+          {oidcSignups && (
+            <Alert color="blue" variant="light" icon={<IconInfoCircle size={18} />}>
+              {t(
+                'require_verified_email_oidc',
+                'For accounts made through OIDC, the provider has to verify the email address. Surmai does not send them a link.'
+              )}
             </Alert>
           )}
         </Stack>

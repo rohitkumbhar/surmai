@@ -21,7 +21,7 @@ import { Datasets } from '@src/components/settings/Datasets.tsx';
 import { ImmichSettingsCard } from '@src/components/settings/ImmichSettings.tsx';
 import { McpServerSettings } from '@src/components/settings/McpServerSettings.tsx';
 import { PushNotificationSettings } from '@src/components/settings/PushNotificationSettings.tsx';
-import { SignInSection, SsoSection } from '@src/components/settings/SignInConfiguration.tsx';
+import { OidcSection, SignInSection } from '@src/components/settings/SignInConfiguration.tsx';
 import { SmtpSettingsForm } from '@src/components/settings/SmtpSettingsForm.tsx';
 import { FlightIntegration, MapIntegration } from '@src/components/settings/ThirdPartyIntegrations.tsx';
 import { TravellerAdmin } from '@src/components/settings/TravellerAdmin.tsx';
@@ -62,7 +62,7 @@ export const settingsSections: SettingsSection[] = [
     component: TravellerAdmin,
   },
   {
-    // The id it had when this, single sign-on and the mail server were one section
+    // The id it had when this, OIDC and the mail server were one section
     id: 'configuration',
     group: 'people',
     icon: IconLogin2,
@@ -71,12 +71,12 @@ export const settingsSections: SettingsSection[] = [
     component: SignInSection,
   },
   {
-    id: 'sso',
+    id: 'oidc',
     group: 'people',
     icon: IconKey,
-    label: (t) => t('sso_section', 'Single sign-on'),
-    description: (t) => t('sso_section_desc', 'Sign in with Google, Apple, Microsoft or your own provider'),
-    component: SsoSection,
+    label: (t) => t('oidc_section', 'OIDC'),
+    description: (t) => t('oidc_section_desc', 'Sign in with Google, Apple, Microsoft or your own provider'),
+    component: OidcSection,
   },
   {
     id: 'announcements',

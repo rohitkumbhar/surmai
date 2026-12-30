@@ -33,7 +33,7 @@ export const SignInSection = () => {
   );
 };
 
-export const SsoSection = () => {
+export const OidcSection = () => {
   const { t } = useTranslation();
   const { isPending, data: userModel, refetch } = useUserModel();
 
@@ -42,7 +42,7 @@ export const SsoSection = () => {
       <Loading visible={isPending} />
       {userModel?.oauth2?.enabled && !userModel.passwordAuth?.enabled && (
         <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />}>
-          {t('sso_is_only_way', 'Password login is off. If you turn this off too, only administrators can sign in.')}
+          {t('oidc_is_only_way', 'Password login is off. If you turn this off too, only administrators can sign in.')}
         </Alert>
       )}
       {userModel && <OAuth2SettingsForm oauthConfig={userModel.oauth2} refetch={refetch} />}
