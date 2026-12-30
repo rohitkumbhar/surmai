@@ -20,7 +20,7 @@ import { FormActions } from '@src/components/util/FormActions.tsx';
 import { saveTransportation, updateTrip } from '@src/lib/api';
 import { cruiseOf, newPortCall, placeToKeep, portCallsToSave } from '@src/lib/cruise.ts';
 import { cruisePorts, withCruisePorts } from '@src/lib/cruiseDestinations.ts';
-import { fromStored } from '@src/lib/localTime.ts';
+import { fromStored, toStored } from '@src/lib/localTime.ts';
 import { showSaveErrorNotification } from '@src/lib/notifications.tsx';
 import { fakeAsUtcString, getFormatDateTimeString, getTimePickerFormat } from '@src/lib/time.ts';
 
@@ -192,8 +192,10 @@ export const CruiseForm = ({
 
       await saveTransportation(trip.id, payload, files);
       if (addDestinations && !offline) {
-        // From the form, so a destination keeps the time zone its port is saved without
-        const calls = values.portCalls.map((call) => call.place);
+        // From the form, so a destination keeps the time zone its port is saved without, sorted as the cruise saves them
+        const calls = [...values.portCalls]
+          .sort((a, b) => toStored(a.arrival).localeCompare(toStored(b.arrival)))
+          .map((call) => call.place);
         const ports = cruisePorts([values.origin, ...calls, values.destination]);
         const { destinations, changed } = withCruisePorts(trip.destinations, ports);
         // The cruise is saved by now. Keeping the form open would save it a second time.

@@ -425,6 +425,28 @@ describe('CruiseForm', () => {
       expect(notifications.showSaveErrorNotification).toHaveBeenCalledTimes(1);
     });
 
+    it('follow the order the ship sails in, not the order the ports were entered', async () => {
+      const onSuccess = renderForm();
+      // Entered last, but the ship calls there first
+      await userEvent.click(screen.getByRole('button', { name: 'Add port' }));
+      const port = screen.getAllByTestId('port-call')[2];
+      await userEvent.type(within(port).getByRole('textbox', { name: /^Port/ }), 'Roa');
+      const options = await screen.findAllByRole('option', { name: /Roatan/, hidden: true });
+      await userEvent.click(options[options.length - 1]);
+      await userEvent.click(within(port).getByTestId('port-arrival'));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: '7 March 2027' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Submit Date' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await userEvent.click(destinationsBox());
+      await save();
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      expect(savedPorts()).toEqual(['Roatan', 'Cozumel', 'Belize City']);
+      const [, data] = vi.mocked(api.updateTrip).mock.calls[0];
+      expect(data.destinations?.map((place) => place.name)).toEqual(['Tampa', 'Roatan', 'Cozumel', 'Belize City']);
+    });
+
     it('are not saved when every port is there already', async () => {
       const known = structuredClone(cruise);
       known.metadata.portCalls = [portCall('p3', 'Roatán', '08')];
