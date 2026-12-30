@@ -34,6 +34,8 @@ export const CreateNewTrip = () => {
     },
     validate: basicInfoFormValidation,
   });
+  // The form does not render again for the second date, and the button would stay disabled
+  form.useWatchValue('dateRange');
 
   return (
     <Container py="sm" px={0} size="xl">
