@@ -444,6 +444,41 @@ func TestACruiseStaysInPortForTwoNights(t *testing.T) {
 	}
 }
 
+// An all-aboard time far off, as a typo can make it, marks only the days of the cruise as in port
+func TestACruiseWithAnAllAboardFarOff(t *testing.T) {
+	s := newServer(t)
+	cruise := testutil.CreateRecord(t, s.app, "transportations", map[string]any{
+		"trip": tripId, "type": "cruise", "origin": "Tampa", "destination": "Tampa",
+		"departureTime": "2096-06-02 16:00:00.000Z", "arrivalTime": "2096-06-07 07:00:00.000Z",
+		"metadata": map[string]any{"ship": "Aurora", "portCalls": []map[string]any{
+			{"place": map[string]any{"name": "Roatán"}, "arrival": "2096-06-04T09:00:00Z", "allAboard": "9999-12-31T15:30:00Z"},
+		}},
+	})
+
+	var out mcpserver.ItineraryOutput
+	s.ok(tokens["owner"], "get_itinerary", map[string]any{"tripId": tripId}, &out)
+	events := []string{}
+	for _, day := range out.Days {
+		for _, e := range day.Entries {
+			if e.Id == cruise.Id {
+				events = append(events, strings.TrimSpace(fmt.Sprintf("%s %s %s: %s", day.Date, e.Time, e.Event, e.Title)))
+			}
+		}
+	}
+	want := []string{
+		"2096-06-02 16:00 departure: Cruise on Aurora departs from Tampa",
+		"2096-06-03  at sea: At sea: Cruise on Aurora",
+		"2096-06-04 09:00 in port: In port: Roatán",
+		"2096-06-05  in port: In port: Roatán",
+		"2096-06-06  in port: In port: Roatán",
+		"2096-06-07 07:00 arrival: Cruise on Aurora arrives at Tampa",
+		"9999-12-31 15:30 in port: All aboard in Roatán",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("expected\n%s\ngot\n%s", strings.Join(want, "\n"), strings.Join(events, "\n"))
+	}
+}
+
 func TestListExpenses(t *testing.T) {
 	s := newServer(t)
 

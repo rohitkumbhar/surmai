@@ -252,8 +252,6 @@ func addCruise(days *calendar, r *core.Record, departure, arrival types.DateTime
 	})
 	calls := cruises.PortCalls(metadata)
 	inPort := map[string]bool{}
-	// the days a ship spends whole in a port, between the day it comes in and the day it leaves
-	wholeDays := map[string]string{}
 	for _, call := range calls {
 		if call.Arrival.IsZero() {
 			continue
@@ -271,9 +269,6 @@ func addCruise(days *calendar, r *core.Record, departure, arrival types.DateTime
 		if !call.AllAboard.IsZero() && !sameDay(call.Arrival, call.AllAboard, days.loc) {
 			days.add(call.AllAboard, true, Entry{Kind: "transportation", Event: "in port", Id: r.Id, Title: "All aboard in " + call.Port, Detail: "ship time"})
 			inPort[call.AllAboard.Format(dateLayout)] = true
-			for day := call.Arrival.AddDate(0, 0, 1); day.Format(dateLayout) < call.AllAboard.Format(dateLayout); day = day.AddDate(0, 0, 1) {
-				wholeDays[day.Format(dateLayout)] = call.Port
-			}
 		}
 	}
 	days.eachDay(departure, arrival, func(day time.Time) {
@@ -281,9 +276,12 @@ func addCruise(days *calendar, r *core.Record, departure, arrival types.DateTime
 		if sameDay(day, departure.Time(), days.loc) || sameDay(day, arrival.Time(), days.loc) || inPort[date] {
 			return
 		}
-		if port, ok := wholeDays[date]; ok {
-			days.add(day, false, Entry{Kind: "transportation", Event: "in port", Id: r.Id, Title: "In port: " + port})
-			return
+		// a day the ship spends whole in a port, between the day it comes in and the day it leaves
+		for _, call := range calls {
+			if !call.Arrival.IsZero() && call.Arrival.Format(dateLayout) < date && date < call.AllAboard.Format(dateLayout) {
+				days.add(day, false, Entry{Kind: "transportation", Event: "in port", Id: r.Id, Title: "In port: " + call.Port})
+				return
+			}
 		}
 		// without ports, whether a day is at sea is not known
 		if len(calls) == 0 {
