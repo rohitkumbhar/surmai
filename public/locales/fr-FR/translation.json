@@ -1552,7 +1552,7 @@
     "signups_oidc_confirm_desc": "Tout le monde, sauf les administrateurs, devra se connecter via {{ name }}. Chacun garde son compte si {{ name }} a la même adresse e-mail vérifiée. Sinon, un nouveau compte vide est créé.",
     "signups_oidc_confirm_title": "Désactiver la connexion par mot de passe ?",
     "signups_oidc_desc": "La première connexion via OIDC crée un compte. Le formulaire d'inscription est désactivé.",
-    "signups_oidc_needs_setup": "Configurez OIDC pour permettre l'inscription par ce moyen",
+    "signups_oidc_needs_setup": "Configurer OIDC",
     "signups_oidc_off": "OIDC est aussi désactivé, seuls les administrateurs peuvent donc se connecter.",
     "signups_password_off": "La connexion par mot de passe est désactivée. Les administrateurs utilisent « Connexion administrateur » sur la page de connexion.",
     "signups_password_on": "Les personnes qui ont un mot de passe peuvent toujours l'utiliser pour se connecter.",

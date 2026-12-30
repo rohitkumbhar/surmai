@@ -1497,7 +1497,7 @@
     "signups_oidc_confirm_desc": "Alle außer Administratoren müssen sich dann über {{ name }} anmelden. Sie behalten ihr Konto, wenn {{ name }} dieselbe bestätigte E-Mail-Adresse für sie hat. Sonst erhalten sie ein neues, leeres.",
     "signups_oidc_confirm_title": "Anmeldung per Passwort deaktivieren?",
     "signups_oidc_desc": "Die erste Anmeldung über OIDC erstellt ein Konto. Das Registrierungsformular ist deaktiviert.",
-    "signups_oidc_needs_setup": "OIDC einrichten, um die Registrierung darüber zu erlauben",
+    "signups_oidc_needs_setup": "OIDC einrichten",
     "signups_oidc_off": "Auch OIDC ist deaktiviert, daher können sich nur Administratoren anmelden.",
     "signups_password_off": "Die Anmeldung per Passwort ist deaktiviert. Administratoren nutzen „Anmeldung für Administratoren“ auf der Anmeldeseite.",
     "signups_password_on": "Wer ein Passwort hat, kann sich weiterhin damit anmelden.",

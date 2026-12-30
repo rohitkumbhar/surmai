@@ -1544,7 +1544,7 @@
     "signups_oidc_confirm_desc": "Todos, excepto los administradores, tendrán que iniciar sesión mediante {{ name }}. Conservan su cuenta si {{ name }} tiene el mismo email verificado para ellos. Si no, obtienen una nueva y vacía.",
     "signups_oidc_confirm_title": "¿Desactivar el inicio de sesión con clave?",
     "signups_oidc_desc": "Iniciar sesión mediante OIDC por primera vez crea una cuenta. El formulario de inscripción está desactivado.",
-    "signups_oidc_needs_setup": "Configure OIDC para permitir el registro por ese medio",
+    "signups_oidc_needs_setup": "Configurar OIDC",
     "signups_oidc_off": "OIDC también está desactivado, así que solo los administradores pueden iniciar sesión.",
     "signups_password_off": "El inicio de sesión con clave está desactivado. Los administradores usan «Acceso de administradores» en la página de inicio de sesión.",
     "signups_password_on": "Quienes tienen una clave pueden seguir iniciando sesión con ella.",

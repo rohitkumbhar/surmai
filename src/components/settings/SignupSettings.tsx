@@ -1,4 +1,4 @@
-import { Alert, Anchor, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, SegmentedControl, Stack, Text } from '@mantine/core';
 import { openConfirmModal } from '@mantine/modals';
 import { IconAlertTriangle, IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -161,9 +161,9 @@ export const SignupSettings = ({ userModel, refetch }: { userModel?: UserModel; 
                 </Text>
               )}
               {!provider && passwordLogin && (
-                <Anchor component={Link} to="/settings#oidc" size="sm">
-                  {t('signups_oidc_needs_setup', 'Set up OIDC to let people sign up through it')}
-                </Anchor>
+                <Button component={Link} to="/settings#oidc" size="xs" ml="auto">
+                  {t('signups_oidc_needs_setup', 'Set up OIDC')}
+                </Button>
               )}
             </Stack>
           </Alert>

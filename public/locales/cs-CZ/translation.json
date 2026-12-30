@@ -1605,7 +1605,7 @@
     "signups_oidc_confirm_desc": "Všichni kromě správců se budou muset přihlašovat přes {{ name }}. Svůj účet si ponechají, pokud u nich má {{ name }} stejnou ověřenou e-mailovou adresu. Jinak dostanou nový, prázdný.",
     "signups_oidc_confirm_title": "Vypnout přihlašování heslem?",
     "signups_oidc_desc": "První přihlášení přes OIDC vytvoří účet. Registrační formulář je vypnutý.",
-    "signups_oidc_needs_setup": "Chcete-li povolit registraci přes OIDC, nastavte jej",
+    "signups_oidc_needs_setup": "Nastavit OIDC",
     "signups_oidc_off": "Vypnuté je i OIDC, takže se mohou přihlásit jen správci.",
     "signups_password_off": "Přihlašování heslem je vypnuté. Správci použijí „Přihlášení správce“ na přihlašovací stránce.",
     "signups_password_on": "Lidé, kteří mají heslo, se jím mohou dál přihlašovat.",

@@ -1447,7 +1447,7 @@
     "signups_oidc_confirm_desc": "管理者以外の全員が{{ name }}でサインインする必要があります。{{ name }}に同じ確認済みメールアドレスがあれば、今のアカウントをそのまま使えます。なければ、新しい空のアカウントになります。",
     "signups_oidc_confirm_title": "パスワードログインを無効にしますか？",
     "signups_oidc_desc": "初めてOIDCでサインインするとアカウントが作成されます。登録フォームは無効です。",
-    "signups_oidc_needs_setup": "OIDCでの登録を許可するにはOIDCを設定してください",
+    "signups_oidc_needs_setup": "OIDCを設定",
     "signups_oidc_off": "OIDCも無効なため、管理者だけがサインインできます。",
     "signups_password_off": "パスワードログインは無効です。管理者はサインインページの「管理者のサインイン」を使います。",
     "signups_password_on": "パスワードを持っている人は、引き続きパスワードでサインインできます。",
