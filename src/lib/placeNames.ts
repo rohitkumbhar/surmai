@@ -1,7 +1,7 @@
 import type { Place } from '@src/types/trips.ts';
 
 /** The way people without its accents type a name, as the server stores them; see SearchText in ascii_names.go. */
-const plain = (name: string) =>
+export const plain = (name: string) =>
   name
     .toLowerCase()
     .normalize('NFD')

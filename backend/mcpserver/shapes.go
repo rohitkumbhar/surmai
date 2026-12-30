@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"backend/cruises"
 	"backend/expenses"
 	"backend/localtime"
 	"strings"
@@ -58,7 +59,16 @@ type Transportation struct {
 	DestinationTimezone string         `json:"destinationTimezone,omitempty"`
 	Cost                *Money         `json:"cost,omitempty"`
 	Link                string         `json:"link,omitempty"`
-	Details             map[string]any `json:"details,omitempty" jsonschema:"extra fields such as provider, flightNumber, reservation, seats or notes"`
+	Details             map[string]any `json:"details,omitempty" jsonschema:"extra fields such as provider, flightNumber, reservation, seats or notes; for a cruise also ship and cabin"`
+	PortCalls           []PortCall     `json:"portCalls,omitempty" jsonschema:"for a cruise, the ports it calls at in order"`
+}
+
+// PortCall is a stop of a cruise.
+type PortCall struct {
+	Port      string `json:"port"`
+	Arrival   string `json:"arrival,omitempty" jsonschema:"ship time: the time on board, with no time zone"`
+	AllAboard string `json:"allAboard,omitempty" jsonschema:"when everyone has to be back on board, in ship time"`
+	Tender    bool   `json:"tender,omitempty" jsonschema:"whether small boats take people to the shore"`
 }
 
 // Lodging is a stay at a hotel, rental or other place.
@@ -237,7 +247,32 @@ func toTransportation(r *core.Record, index map[string]*core.Record) Transportat
 		Cost:                linkedCost(r, index),
 		Link:                r.GetString("link"),
 		Details:             details(r),
+		PortCalls:           portCalls(r),
 	}
+}
+
+// portCalls gives the ports of a cruise, and nothing for other journeys.
+func portCalls(r *core.Record) []PortCall {
+	if r.GetString("type") != "cruise" {
+		return nil
+	}
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return nil
+	}
+	var out []PortCall
+	for _, call := range cruises.PortCalls(metadata) {
+		out = append(out, PortCall{Port: call.Port, Arrival: wallText(call.Arrival), AllAboard: wallText(call.AllAboard), Tender: call.Tender})
+	}
+	return out
+}
+
+// wallText gives a wall-clock time as local times are given, or "" when unset.
+func wallText(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(localtime.Layout)
 }
 
 func toLodging(r *core.Record, index map[string]*core.Record) Lodging {

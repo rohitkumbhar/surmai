@@ -412,3 +412,90 @@ func TestCalendarNeverEndsAnEventBeforeItStarts(t *testing.T) {
 		t.Errorf("unexpected flight times\n%s", ics)
 	}
 }
+
+func TestCalendarGivesACruiseItsShipAndPorts(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	trip := testutil.CreateTrip(t, app, owner, nil)
+	testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"type": "cruise", "origin": "Tampa", "destination": "Tampa",
+		"departureTime": "2026-06-01 16:00:00.000Z",
+		"arrivalTime":   "2026-06-06 07:00:00.000Z",
+		"trip":          trip.Id,
+		"metadata": map[string]any{
+			"provider": "Example Cruises", "ship": "Aurora", "cabin": "8234",
+			"origin":      map[string]any{"timezone": "America/New_York"},
+			"destination": map[string]any{"timezone": "America/New_York"},
+			"portCalls": []map[string]any{
+				{"place": map[string]any{"name": "Roatan"}, "arrival": "2026-06-04T09:00:00Z", "allAboard": "2026-06-05T15:30:00Z", "tender": true},
+				{"place": map[string]any{"name": "Cozumel"}, "arrival": "2026-06-03T08:00:00Z", "allAboard": "2026-06-03T16:30:00Z"},
+			},
+		},
+	})
+
+	ics, _ := calendarFor(t, app, trip, owner)
+	// Long lines are folded, and new lines in a description are written as \n
+	unfolded := strings.NewReplacer(`\n`, "\n", `\,`, ",").Replace(strings.NewReplacer("\r\n ", "", "\n ", "").Replace(ics))
+
+	for _, want := range []string{
+		"SUMMARY:Cruise on Aurora from Tampa to Tampa",
+		"Provider: Example Cruises",
+		"Cabin: 8234",
+		"Ports of call (ship time):\n- Wed Jun 3 08:00–16:30 Cozumel\n- Thu Jun 4 09:00 – Fri Jun 5 15:30 Roatan (tender)",
+	} {
+		if !strings.Contains(unfolded, want) {
+			t.Errorf("calendar is missing %q\n%s", want, unfolded)
+		}
+	}
+	// The ports are only in the description: their times are ship time, with no zone
+	if count := strings.Count(ics, "BEGIN:VEVENT"); count != 2 {
+		t.Errorf("expected the trip and the cruise as events, got %d", count)
+	}
+}
+
+// A cruise's ports are in the calendar only for those who may have it
+func TestCalendarOfACruiseOnlyForThoseWithAccess(t *testing.T) {
+	app := testutil.NewApp(t)
+	owner := testutil.CreateUser(t, app, "owner@example.com")
+	stranger := testutil.CreateUser(t, app, "stranger@example.com")
+	former := testutil.CreateUser(t, app, "former@example.com")
+	traveller := testutil.CreateUser(t, app, "traveller@example.com")
+	profile := testutil.CreateRecord(t, app, "traveller_profiles", map[string]any{
+		"email": "traveller@example.com", "legalName": "Tia Traveller", "ownerId": owner.Id,
+	})
+	trip := testutil.CreateTrip(t, app, owner, map[string]any{"collaborators": []string{former.Id}, "travellers": []string{profile.Id}})
+	testutil.CreateRecord(t, app, "transportations", map[string]any{
+		"type": "cruise", "origin": "Tampa", "destination": "Tampa", "trip": trip.Id,
+		"departureTime": "2026-06-01 16:00:00.000Z", "arrivalTime": "2026-06-06 07:00:00.000Z",
+		"metadata": map[string]any{"ship": "Aurora", "portCalls": []map[string]any{
+			{"place": map[string]any{"name": "Cozumel"}, "arrival": "2026-06-03T08:00:00Z"},
+		}},
+	})
+	// The collaborator lost access
+	trip.Set("collaborators", []string{})
+	if err := app.Save(trip); err != nil {
+		t.Fatal(err)
+	}
+
+	client := testutil.NewClient(t, app)
+	for name, test := range map[string]struct {
+		user *core.Record
+		want int
+	}{
+		"the owner":                        {owner, http.StatusOK},
+		"signed out":                       {nil, http.StatusUnauthorized},
+		"a stranger":                       {stranger, http.StatusForbidden},
+		"someone who lost access":          {former, http.StatusForbidden},
+		"a traveller, who may only read it": {traveller, http.StatusForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := client.Request(http.MethodPost, "/api/surmai/trip/"+trip.Id+"/calendar", "", test.user)
+			if recorder.Code != test.want {
+				t.Errorf("status %d, want %d", recorder.Code, test.want)
+			}
+			if leaked := strings.Contains(testutil.Body(t, recorder), "Cozumel"); leaked {
+				t.Error("the answer names a port")
+			}
+		})
+	}
+}

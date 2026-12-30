@@ -13,6 +13,8 @@ import { BikeData } from '@src/components/trip/transportation/BikeData.tsx';
 import { BikeForm } from '@src/components/trip/transportation/BikeForm.tsx';
 import { CarRentalData } from '@src/components/trip/transportation/CarRentalData.tsx';
 import { CarRentalForm } from '@src/components/trip/transportation/CarRentalForm.tsx';
+import { CruiseData } from '@src/components/trip/transportation/CruiseData.tsx';
+import { CruiseForm } from '@src/components/trip/transportation/CruiseForm.tsx';
 import { FlightData } from '@src/components/trip/transportation/FlightData.tsx';
 import { FlightForm } from '@src/components/trip/transportation/FlightForm.tsx';
 import { GenericTransportationData } from '@src/components/trip/transportation/GenericTransportationData.tsx';
@@ -44,6 +46,7 @@ export const TransportationPanel = ({
   const [flightFormOpened, { open: openFlightForm, close: closeFlightForm }] = useDisclosure(false);
   const [bikeFormOpened, { open: openBikeForm, close: closeBikeForm }] = useDisclosure(false);
   const [parkingFormOpened, { open: openParkingForm, close: closeParkingForm }] = useDisclosure(false);
+  const [cruiseFormOpened, { open: openCruiseForm, close: closeCruiseForm }] = useDisclosure(false);
 
   const [newTransportationType, setNewTransportationType] = useState<string>('flight');
   // What a new entry starts from: a copy of another, or the dates from a link
@@ -78,6 +81,8 @@ export const TransportationPanel = ({
       openBikeForm();
     } else if (type === 'parking') {
       openParkingForm();
+    } else if (type === 'cruise') {
+      openCruiseForm();
     } else {
       setNewTransportationType(type);
       openForm();
@@ -227,6 +232,29 @@ export const TransportationPanel = ({
         />
       </Modal>
 
+      <Modal
+        opened={cruiseFormOpened}
+        size="xl"
+        fullScreen={isMobile}
+        title={t('transportation_add_cruise', 'Add cruise')}
+        onClose={() => {
+          closeCruiseForm();
+        }}
+      >
+        <CruiseForm
+          cruise={prefill}
+          trip={trip}
+          expenseMap={expenseMap}
+          tripTravellers={tripTravellers}
+          onSuccess={() => {
+            refetchData().then(() => closeCruiseForm());
+          }}
+          onCancel={() => {
+            closeCruiseForm();
+          }}
+        />
+      </Modal>
+
       {(data || []).length === 0 && (
         <SectionEmpty>
           {t('transportation_none', 'No travel booked yet. Add a flight, train, car or anything else above.')}
@@ -264,6 +292,17 @@ export const TransportationPanel = ({
                   tripAttachments={tripAttachments}
                   trip={trip}
                   transportation={t}
+                  expenseMap={expenseMap}
+                  tripTravellers={tripTravellers}
+                  onDuplicate={() => duplicate(t)}
+                />
+              )}
+              {t.type === 'cruise' && (
+                <CruiseData
+                  refetch={refetchData}
+                  tripAttachments={tripAttachments}
+                  trip={trip}
+                  cruise={t}
                   expenseMap={expenseMap}
                   tripTravellers={tripTravellers}
                   onDuplicate={() => duplicate(t)}

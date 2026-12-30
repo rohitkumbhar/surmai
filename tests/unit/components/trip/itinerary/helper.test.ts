@@ -255,3 +255,26 @@ describe('itineraryDays', () => {
     expect(listed[3].lines.map((line) => line.id)).toEqual(['museum', 'long']);
   });
 });
+
+describe('a cruise among other plans', () => {
+  it('goes by the time in port, so a plan before it comes first', () => {
+    const cruise = {
+      id: 'c1',
+      type: 'cruise',
+      departureTime: '2026-06-01T16:00:00',
+      arrivalTime: '2026-06-05T07:00:00',
+      metadata: { portCalls: [{ place: { id: 'p', name: 'Port' }, arrival: '2026-06-03T10:00:00Z' }] },
+    } as unknown as Transportation;
+    const plans = [
+      { id: 'dive', name: 'Dive', startDate: '2026-06-03T11:00:00' },
+      { id: 'yoga', name: 'Yoga', startDate: '2026-06-03T07:00:00' },
+    ] as unknown as Activity[];
+    const days = itineraryDays(
+      { startDate: '2026-06-01', endDate: '2026-06-05' },
+      buildTransportationIndex([cruise]),
+      {},
+      buildActivitiesIndex(plans)
+    );
+    expect(days[2].lines.map((line) => line.id)).toEqual(['yoga', 'c1', 'dive']);
+  });
+});

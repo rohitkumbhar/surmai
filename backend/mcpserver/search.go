@@ -182,6 +182,15 @@ func (c *caller) searchableEntries() ([]searchable, error) {
 
 func searchableTransportation(r *core.Record) searchable {
 	values := details(r)
+	// "AT123" also finds the flight saved as "AT 123"
+	fields := []string{r.GetString("type"), withoutSpaces(values["flightNumber"])}
+	if r.GetString("type") == "cruise" {
+		ship, _ := values["ship"].(string)
+		fields = append(fields, ship)
+		for _, call := range portCalls(r) {
+			fields = append(fields, call.Port)
+		}
+	}
 	return searchable{
 		result: SearchResult{
 			Kind:   "transportation",
@@ -189,8 +198,7 @@ func searchableTransportation(r *core.Record) searchable {
 			Date:   localDate(r.GetDateTime("departureTime")),
 			Detail: summarizeDetails(values),
 		},
-		// "AT123" also finds the flight saved as "AT 123"
-		fields: []string{r.GetString("type"), withoutSpaces(values["flightNumber"])},
+		fields: fields,
 		texts:  noteTexts(values),
 	}
 }

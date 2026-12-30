@@ -19,7 +19,7 @@ import { ThingsToDo } from '@src/components/trip/activities/explorer/ThingsToDo.
 import { useBottomSheet } from '@src/components/trip/activities/explorer/useBottomSheet.ts';
 import classes from '@src/components/trip/map/TripMap.module.css';
 import { entryLink } from '@src/components/trip/map/tripMapData.ts';
-import { kindLabel, missingLabel } from '@src/components/trip/map/tripMapLabels.ts';
+import { cruiseTimesAt, kindLabel, missingLabel, unplacedName } from '@src/components/trip/map/tripMapLabels.ts';
 import { ENTRY_COLORS, iconForEntry } from '@src/components/trip/map/tripMarkerIcons.ts';
 import { monthDayFormat } from '@src/lib/dateLanguage.ts';
 import { formatDateTime } from '@src/lib/time.ts';
@@ -72,11 +72,14 @@ const WholeTrip = ({
   const { t } = useTranslation();
   const { user } = useCurrentUser();
 
-  const planned = (stop: TripStop) => {
+  /** What happens at a stop: when a cruise is there, and how many activities, or that nothing is planned yet */
+  const planned = (stop: TripStop): string[] => {
     const count = stop.entries.filter((entry) => entry.entryType === 'activity').length;
-    return count
-      ? t('plan_activities', '{{count}} planned', { count })
-      : t('plan_nothing_planned', 'Nothing planned yet');
+    const cruise = cruiseTimesAt(t, stop, user);
+    if (!count && cruise.length === 0) {
+      return [t('plan_nothing_planned', 'Nothing planned yet')];
+    }
+    return [...cruise, ...(count ? [t('plan_activities', '{{count}} planned', { count })] : [])];
   };
   const staying = ({ stay, entries }: TripStop) => {
     if (!stay) {
@@ -118,7 +121,9 @@ const WholeTrip = ({
                     <UnstyledButton className={classes.rowButton} onClick={() => onOpen(stop)}>
                       <Row icon={number} name={stop.destination.name}>
                         {staying(stop) && <span>{staying(stop)}</span>}
-                        <span>{planned(stop)}</span>
+                        {planned(stop).map((line, index) => (
+                          <span key={`${index}-${line}`}>{line}</span>
+                        ))}
                       </Row>
                       <IconChevronRight size={17} color="var(--mantine-color-dimmed)" aria-hidden />
                     </UnstyledButton>
@@ -144,13 +149,14 @@ const WholeTrip = ({
             )}
           </Text>
           <ul className={classes.rows}>
-            {unplaced.map((entry) => (
-              <li key={`${entry.id}-${entry.missing}`} className={classes.row}>
+            {unplaced.map((entry, index) => (
+              // A cruise can call at the same port twice, so the place in the list tells its rows apart
+              <li key={`${entry.id}-${entry.missing}-${index}`} className={classes.row}>
                 <Row
                   icon={<EntryIcon entry={entry} muted />}
                   name={
                     <Anchor component={Link} to={entryLink(tripId, entry)} inherit c="inherit">
-                      {entry.name}
+                      {unplacedName(t, entry)}
                     </Anchor>
                   }
                 >

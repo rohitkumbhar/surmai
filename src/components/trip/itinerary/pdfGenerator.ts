@@ -5,12 +5,14 @@ import pdfFonts from 'pdfmake/build/vfs_fonts';
 
 import { whereToFind } from '@src/components/places/placeAddress.ts';
 import { formatCost } from '@src/components/trip/expenses/helper.ts';
+import { cruiseDayTexts } from '@src/components/trip/itinerary/cruiseDayTexts.ts';
 import {
   buildActivitiesIndex,
   buildLodgingIndex,
   buildTransportationIndex,
   itineraryDays,
 } from '@src/components/trip/itinerary/helper.ts';
+import { isCruise } from '@src/lib/cruise.ts';
 import { dayString } from '@src/lib/localTime.ts';
 import { countNights, formatTime } from '@src/lib/time.ts';
 import { formatTripDates, tripDays } from '@src/lib/tripPhase.ts';
@@ -101,6 +103,21 @@ const rowsFor = (
     const leaves = sameDay(transportation.departureTime, day);
     const arrives = sameDay(transportation.arrivalTime, day);
     const travellers = travellerNames(transportation.travellers, tripTravellers);
+
+    if (isCruise(transportation)) {
+      return cruiseDayTexts(t, transportation, day, user).map((row) => {
+        const departs = row.type === 'departs';
+        return {
+          time: row.time,
+          type: t('transportation_cruise', 'Cruise'),
+          tone: TONES.transportation,
+          title: row.title,
+          meta: [...row.meta, departs && cost(transportation.cost)],
+          travellers: departs ? travellers : undefined,
+          notes: departs ? metadata.notes : undefined,
+        };
+      });
+    }
 
     if (transportation.type === 'rental_car') {
       const company = getName(metadata.rentalCompany) || t('unknown', 'Unknown');

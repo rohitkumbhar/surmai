@@ -119,14 +119,14 @@ curl https://surmai.example.com/api/surmai/mcp \
 
 ## Tools
 
-| Tool            | What it returns                                                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.                    |
-| `get_trip`      | One trip: description, notes and lists, budget, traveller names, transportations, lodgings, activities, expense totals.                       |
-| `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities. Pass `date` for one day.                                |
-| `list_expenses` | Expenses with their converted cost, totals by currency and category, the total in the trip's currency, and what is left of the budget.        |
-| `search_trips`  | Whatever matches some words on any trip you can see: bookings, activities, expenses, list entries and notes. "hotel lisbon", a flight number. |
-| `check_trip`    | What is worth sorting out on a trip that is still ahead; see below.                                                                           |
+| Tool            | What it returns                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_trips`    | Your trips with dates, destinations, whether they are upcoming, ongoing or past, and your role. Filter by `when`, `query`.                       |
+| `get_trip`      | One trip: description, notes and lists, budget, traveller names, transportations, lodgings, activities, expense totals.                          |
+| `get_itinerary` | The trip day by day: departures, arrivals, check-ins, check-outs, nights, activities, a cruise's ports and days at sea. Pass `date` for one day. |
+| `list_expenses` | Expenses with their converted cost, totals by currency and category, the total in the trip's currency, and what is left of the budget.           |
+| `search_trips`  | Whatever matches some words on any trip you can see: bookings, activities, expenses, list entries and notes. "hotel lisbon", a flight number.    |
+| `check_trip`    | What is worth sorting out on a trip that is still ahead; see below.                                                                              |
 
 With **Allow assistants to make changes** on, there are also:
 
@@ -159,6 +159,10 @@ Surmai stores the time of a journey, a stay or an activity, and the day of an ex
 and shows it the same wherever you open it. The tools do the same: a flight that leaves New York at 08:00 and lands in
 Paris at 21:00 shows those two times, with no UTC offset. A transportation also names the time zones of its two ends
 when Surmai knows them (`originTimezone`, `destinationTimezone`).
+
+A cruise also gives its ship and cabin in `details`, and its ports of call in `portCalls`, each with its arrival and
+all-aboard times. Those are ship time, the time on board, and have no time zone. `get_itinerary` gives each day the ship
+spends in a port, and `search_trips` finds a cruise by its ship or any of its ports, accents aside.
 
 A trip's start and end dates are the one exception: they are given in the time zone set under **Preferences** in your
 profile, named in the `timezone` field, or in UTC when you have not set one. The **AI Assistants** tab explains this and

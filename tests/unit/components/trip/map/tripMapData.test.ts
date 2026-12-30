@@ -248,3 +248,76 @@ describe('entryLink', () => {
     );
   });
 });
+
+describe('a cruise on the map', () => {
+  const at = (name: string, latitude?: string, longitude?: string) => ({ id: name, name, latitude, longitude });
+  const tampa = at('Tampa', '27.9', '-82.4');
+  const port = (place: unknown, day: string) => ({ place, arrival: `2026-06-${day}T08:00:00Z` });
+  const cruise = (portCalls: unknown[], metadata = {}) =>
+    aTransportation({
+      type: 'cruise',
+      metadata: { origin: tampa, destination: tampa, ship: 'Aurora', portCalls, ...metadata },
+    });
+  const cozumel = at('Cozumel', '20.5', '-86.9');
+  const roatan = at('Roatan', '16.3', '-86.5');
+
+  it('goes from port to port and back', () => {
+    const data = buildTripMapData({ transportations: [cruise([port(cozumel, '03'), port(roatan, '04')])] });
+    expect(data.routes.map(({ from, to }) => [from[0], to[0]])).toEqual([
+      [27.9, 20.5],
+      [20.5, 16.3],
+      [16.3, 27.9],
+    ]);
+    expect(new Set(data.routes.map((route) => route.key)).size).toBe(3);
+    expect(data.markers.filter((m) => m.role === 'place').map((m) => m.placeName)).toEqual(['Cozumel', 'Roatan']);
+    expect(data.markers[0]).toMatchObject({ kind: 'cruise', name: 'Aurora' });
+  });
+
+  it('skips a port without coordinates and says which one it is', () => {
+    const data = buildTripMapData({ transportations: [cruise([port(at('Typed in'), '03'), port(roatan, '04')])] });
+    expect(data.routes).toHaveLength(2);
+    expect(data.unplaced).toMatchObject([{ name: 'Aurora', missing: 'place', port: { name: 'Typed in', role: 'call' } }]);
+  });
+
+  it('names an embarkation or disembarkation port without coordinates', () => {
+    const typedIn = at('Typed in');
+    const leaving = buildTripMapData({ transportations: [cruise([port(cozumel, '03')], { origin: typedIn })] });
+    expect(leaving.unplaced).toEqual([
+      expect.objectContaining({ name: 'Aurora', missing: 'origin', port: { name: 'Typed in', role: 'embarkation' } }),
+    ]);
+    const ending = buildTripMapData({ transportations: [cruise([port(cozumel, '03')], { destination: typedIn })] });
+    expect(ending.unplaced).toEqual([
+      expect.objectContaining({ name: 'Aurora', missing: 'destination', port: { name: 'Typed in', role: 'disembarkation' } }),
+    ]);
+  });
+
+  it('lists both ends and the ports in the order of the cruise when none has coordinates', () => {
+    const nowhere = aTransportation({
+      type: 'cruise',
+      origin: 'Old Port',
+      destination: 'New Port',
+      departureTime: '2026-06-01T16:00:00',
+      arrivalTime: '2026-06-05T07:00:00',
+      metadata: {
+        origin: 'Old Port',
+        destination: at('New Port'),
+        ship: 'Aurora',
+        portCalls: [port(at('Typed in'), '03')],
+      },
+    });
+    const { unplaced, routes } = buildTripMapData({ transportations: [nowhere] });
+    expect(unplaced.map((entry) => [entry.missing, entry.port])).toEqual([
+      ['origin', { name: 'Old Port', role: 'embarkation' }],
+      ['place', { name: 'Typed in', role: 'call' }],
+      ['destination', { name: 'New Port', role: 'disembarkation' }],
+    ]);
+    expect(routes).toEqual([]);
+  });
+
+  it('still lists a journey that is not a cruise once, by its name', () => {
+    const boat = aTransportation({ type: 'boat', metadata: { origin: at('Here'), destination: at('There') } });
+    const { unplaced } = buildTripMapData({ transportations: [boat] });
+    expect(unplaced).toEqual([expect.objectContaining({ name: 'Here → There', missing: 'place' })]);
+    expect(unplaced[0].port).toBeUndefined();
+  });
+});

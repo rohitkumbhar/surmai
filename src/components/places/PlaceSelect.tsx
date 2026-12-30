@@ -1,7 +1,7 @@
 import { Anchor, Combobox, Group, Text, TextInput, useCombobox } from '@mantine/core';
 import { useClickOutside } from '@mantine/hooks';
 import { nanoid } from 'nanoid';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { PlaceOption } from '@src/components/places/PlaceOption.tsx';
@@ -9,6 +9,7 @@ import { searchPlaces } from '@src/lib/api';
 
 import type { UseFormReturnType } from '@mantine/form';
 import type { Place } from '@src/types/trips';
+import type { ReactNode } from 'react';
 
 export function PlaceSelect({
   propName,
@@ -16,18 +17,32 @@ export function PlaceSelect({
   presetDestinations,
   label,
   description,
+  error,
+  requirePick = false,
+  below,
+  onPick,
 }: {
+  /** The form field, which can be in a list, such as ports.0.place */
   propName: string;
   form: UseFormReturnType<unknown>;
   presetDestinations: Place[];
   label: string;
   description: string;
+  error?: ReactNode;
+  /**
+   * Typing in the field drops the place, so a changed name is not saved with the old place: one has to be
+   * picked again. Changing the text back to the name of the place keeps it. Off unless asked for.
+   */
+  requirePick?: boolean;
+  /** Shown under the field for the place that is in it, such as whether it can be put on a map */
+  below?: (place: Place | string | undefined) => ReactNode;
+  /** Called with a place picked from the list or created, after it is set in the form */
+  onPick?: (place: Place) => void;
 }) {
   const { t } = useTranslation();
   const formValues = form.getValues();
 
-  // @ts-expect-error its ok
-  const selectedPlace = formValues[propName];
+  const selectedPlace = propName.split('.').reduce<any>((value, key) => value?.[key], formValues);
   let selectedPlaceName = undefined;
   if (selectedPlace && typeof selectedPlace === 'object') {
     selectedPlaceName = selectedPlace.name;
@@ -41,6 +56,7 @@ export function PlaceSelect({
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [fieldValue, setFieldValue] = useState<string | undefined>(selectedPlaceName);
+  const picked = useRef<Place | string | undefined>(selectedPlace);
   const combobox = useCombobox({ defaultOpened: false });
   const dropdownRef = useClickOutside(() => combobox.closeDropdown());
 
@@ -71,32 +87,46 @@ export function PlaceSelect({
     if (val === 'create_new') {
       const updatedValues = { id: `create_new_${nanoid()}`, name: search };
       setFieldValue(updatedValues.name);
+      picked.current = updatedValues as Place;
       form.setFieldValue(propName, updatedValues);
+      onPick?.(updatedValues as Place);
     } else {
       const selection = [...searchResults, ...presetDestinations].find((item) => item.id === val);
       if (selection) {
         // The names it was found by are only for the search
         const { translations: _, ...place } = selection;
         setFieldValue(place.name);
+        picked.current = place;
         form.setFieldValue(propName, place);
+        onPick?.(place);
       }
     }
     combobox.closeDropdown();
   };
 
   return (
+    <>
     <Combobox store={combobox} onOptionSubmit={handleValueSelect} size={'md'}>
       <Combobox.Target>
         <TextInput
           defaultValue={fieldValue}
           label={label}
           description={description}
+          error={error}
           withAsterisk
           required
           onClick={() => combobox.toggleDropdown()}
           onChange={(event) => {
-            setSearch(event.currentTarget.value);
+            const text = event.currentTarget.value;
+            setSearch(text);
             setPage(1);
+            if (requirePick) {
+              const place = picked.current;
+              const name = typeof place === 'object' ? place?.name : place;
+              const unchanged = !!name && text.trim() === name.trim();
+              // Without forceUpdate, the field keeps what is being typed
+              form.setFieldValue(propName, unchanged ? place : undefined, { forceUpdate: false });
+            }
           }}
         />
       </Combobox.Target>
@@ -127,5 +157,7 @@ export function PlaceSelect({
         </Combobox.Options>
       </Combobox.Dropdown>
     </Combobox>
+    {below?.(selectedPlace)}
+    </>
   );
 }
