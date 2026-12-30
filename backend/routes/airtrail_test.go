@@ -170,6 +170,23 @@ func TestSuggestingAirTrailFlights(t *testing.T) {
 	}
 }
 
+func TestASuggestionHasTheAirlineThatHadTheCodeThatDay(t *testing.T) {
+	f := newAirTrailFixture(t)
+	f.connect(testutil.AirTrailKey)
+	testutil.CreateRecord(t, f.app, "airlines", map[string]any{"name": "Alitalia", "code": "AZ", "until": "2021-10-15"})
+	testutil.CreateRecord(t, f.app, "airlines", map[string]any{"name": "ITA Airways", "code": "AZ"})
+	for day, want := range map[string]string{"2026-08-06": "ITA Airways", "2019-08-06": "Alitalia"} {
+		flight := testutil.AirTrailFlight(73, day)
+		flight["airline"] = map[string]any{"id": 1, "name": "As AirTrail names it", "iata": "AZ"}
+		f.fake.Flights = []map[string]any{flight}
+		flights := f.send(http.MethodGet, "/api/surmai/trip/"+f.trip.Id+"/airtrail/flights?date="+day, nil, f.owner)["flights"].([]any)
+		provider, _ := flights[0].(map[string]any)["provider"].(map[string]any)
+		if provider["name"] != want || provider["code"] != "AZ" {
+			t.Errorf("on %s: %v, want %s", day, provider, want)
+		}
+	}
+}
+
 func TestAddingAFlightToAirTrail(t *testing.T) {
 	f := newAirTrailFixture(t)
 	path := "/api/surmai/trip/" + f.trip.Id + "/airtrail/flights"

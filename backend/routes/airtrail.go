@@ -3,6 +3,7 @@ package routes
 import (
 	"backend/airtrail"
 	"backend/cache"
+	"backend/datasets"
 	"backend/localtime"
 	"backend/settings"
 	"context"
@@ -427,7 +428,10 @@ func ListAirTrailFlights(e *core.RequestEvent) error {
 		if flight.Airline != nil {
 			suggestion.AirlineName = flight.Airline.Name
 			if flight.Airline.Iata != "" {
-				suggestion.Provider = surmaiRecord(e.App, "airlines", "code = {:code}", dbx.Params{"code": strings.ToUpper(flight.Airline.Iata)})
+				// Codes are used again, so it is the airline that had it that day
+				if airline := datasets.FindAirline(e.App, strings.ToUpper(flight.Airline.Iata), flight.Date); airline != nil {
+					suggestion.Provider = map[string]any{"id": airline.Id, "name": airline.GetString("name"), "code": airline.GetString("code")}
+				}
 			}
 			if suggestion.Provider == nil && flight.Airline.Name != "" {
 				suggestion.Provider = surmaiRecord(e.App, "airlines", "name = {:name}", dbx.Params{"name": flight.Airline.Name})
