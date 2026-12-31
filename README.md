@@ -125,6 +125,8 @@ The [installation guide](https://surmai.app/documentation/installation) covers H
 
   [![Self-host on Simafri](https://www.simafri.com/assets/img/self-host-on-simafri.svg)](https://www.simafri.com/en/guides/self-host-surmai/)
 
+- **[PlayNHost](https://playnhost.com/apps/surmai/):** managed hosting, with HTTPS, closed sign-ups and nightly backups
+
 ## Mobile apps
 
 There is nothing to download from an app store. Surmai is a
