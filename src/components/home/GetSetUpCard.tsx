@@ -1,5 +1,6 @@
-import { Button, Text } from '@mantine/core';
-import { IconCircle, IconCircleCheck } from '@tabler/icons-react';
+import { ActionIcon, Button, Text } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
+import { IconCircle, IconCircleCheck, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -9,16 +10,19 @@ import { myTravelInfoLink } from '@src/lib/tripLinks.ts';
 
 import type { ReactNode } from 'react';
 
-const installed = () => typeof window !== 'undefined' && !!window.matchMedia?.('(display-mode: standalone)').matches;
-
 /**
  * The few things that make Surmai more useful, worked out from what is
- * already set: a profile of your own, a home currency, offline use. Only
- * what is still open shows, and the card goes once everything is done.
+ * already set: a profile of your own and a home currency. The card goes once
+ * everything is done, or when it is dismissed on this device.
  */
 export const GetSetUpCard = ({ hasOwnProfile }: { hasOwnProfile: boolean | undefined }) => {
   const { t } = useTranslation();
   const { user } = useCurrentUser();
+  const [dismissed, setDismissed] = useLocalStorage({
+    key: 'surmai-get-set-up-dismissed',
+    defaultValue: false,
+    getInitialValueInEffect: false,
+  });
 
   const steps: { done: boolean; title: string; detail: string; action?: ReactNode }[] = [
     {
@@ -41,17 +45,9 @@ export const GetSetUpCard = ({ hasOwnProfile }: { hasOwnProfile: boolean | undef
         </Button>
       ),
     },
-    {
-      done: installed(),
-      title: t('setup_offline', 'Use it offline'),
-      detail: t(
-        'setup_offline_detail',
-        'Install Surmai from your browser menu; trips saved on this device open without a connection'
-      ),
-    },
   ];
   const open = steps.filter((step) => !step.done);
-  if (hasOwnProfile === undefined || open.length === 0) return null;
+  if (dismissed || hasOwnProfile === undefined || open.length === 0) return null;
 
   return (
     <section className={classes.panel} aria-labelledby="setup-title">
@@ -62,6 +58,15 @@ export const GetSetUpCard = ({ hasOwnProfile }: { hasOwnProfile: boolean | undef
         <span className={classes.count}>
           {t('setup_progress', '{{done}} of {{total}}', { done: steps.length - open.length, total: steps.length })}
         </span>
+        <span className={classes.grow} />
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label={t('dismiss', 'Dismiss')}
+          onClick={() => setDismissed(true)}
+        >
+          <IconX size={16} />
+        </ActionIcon>
       </header>
       {steps.map((step) => (
         <div key={step.title} className={classes.panelRow}>

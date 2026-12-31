@@ -1445,8 +1445,6 @@
     "settle_who_pays": "誰が誰に支払うか",
     "setup_currency": "主に使う通貨",
     "setup_currency_detail": "旅行とトラベルボードの合計がこの通貨で表示されます",
-    "setup_offline": "オフラインで使う",
-    "setup_offline_detail": "ブラウザのメニューからSurmaiをインストールすると、このデバイスに保存した旅行を接続なしで開けます",
     "setup_profile": "あなたの旅行者プロフィール",
     "setup_profile_detail": "正式名称とパスポートを登録すると、期限が切れる前に旅行で警告されます",
     "setup_progress": "{{done}} / {{total}}",

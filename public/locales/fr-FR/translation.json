@@ -1546,8 +1546,6 @@
     "settle_who_pays": "Qui paie qui",
     "setup_currency": "Devise principale",
     "setup_currency_detail": "Les totaux des voyages et du tableau de voyage s'affichent dans cette devise",
-    "setup_offline": "Utiliser hors ligne",
-    "setup_offline_detail": "Installez Surmai depuis le menu de votre navigateur ; les voyages enregistrés sur cet appareil s'ouvrent sans connexion",
     "setup_profile": "Votre profil de voyageur",
     "setup_profile_detail": "Nom officiel et passeport, pour être prévenu avant qu'un passeport expire",
     "setup_progress": "{{done}} sur {{total}}",

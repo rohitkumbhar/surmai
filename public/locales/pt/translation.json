@@ -1538,8 +1538,6 @@
     "settle_who_pays": "Quem paga a quem",
     "setup_currency": "Moeda principal",
     "setup_currency_detail": "Os totais das viagens e do Painel de viagens são mostrados nela",
-    "setup_offline": "Usar offline",
-    "setup_offline_detail": "Instale o Surmai a partir do menu do navegador; as viagens guardadas neste dispositivo abrem sem ligação",
     "setup_profile": "O seu perfil de viajante",
     "setup_profile_detail": "Nome legal e passaporte, para as viagens avisarem antes de um passaporte expirar",
     "setup_progress": "{{done}} de {{total}}",

@@ -1531,8 +1531,6 @@
   "settle_who_pays": "Who pays whom",
   "setup_currency": "Home currency",
   "setup_currency_detail": "Totals on trips and the Travel Board are shown in it",
-  "setup_offline": "Use it offline",
-  "setup_offline_detail": "Install Surmai from your browser menu; trips saved on this device open without a connection",
   "setup_profile": "Your traveler profile",
   "setup_profile_detail": "Legal name and passport, so trips warn before a passport runs out",
   "setup_progress": "{{done}} of {{total}}",
