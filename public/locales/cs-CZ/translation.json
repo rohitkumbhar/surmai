@@ -1597,8 +1597,6 @@
     "settle_who_pays": "Kdo komu zaplatí",
     "setup_currency": "Domácí měna",
     "setup_currency_detail": "Zobrazují se v ní součty u výletů a na cestovní nástěnce",
-    "setup_offline": "Používejte ho offline",
-    "setup_offline_detail": "Nainstalujte si Surmai z nabídky prohlížeče; výlety uložené v tomto zařízení se otevřou i bez připojení",
     "setup_profile": "Váš profil cestovatele",
     "setup_profile_detail": "Oficiální jméno a pas, aby vás výlety varovaly, než pasu skončí platnost",
     "setup_progress": "{{done}} z {{total}}",

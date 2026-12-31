@@ -1493,8 +1493,6 @@
     "settle_who_pays": "Wer zahlt wem",
     "setup_currency": "Heimatwährung",
     "setup_currency_detail": "Summen bei Reisen und in „Übersicht Reisen“ werden darin angezeigt",
-    "setup_offline": "Offline nutzen",
-    "setup_offline_detail": "Installieren Sie Surmai über das Browsermenü; auf diesem Gerät gespeicherte Reisen lassen sich ohne Verbindung öffnen",
     "setup_profile": "Ihr Reisendenprofil",
     "setup_profile_detail": "Offizieller Name und Reisepass, damit Sie gewarnt werden, bevor ein Reisepass abläuft",
     "setup_progress": "{{done}} von {{total}}",
